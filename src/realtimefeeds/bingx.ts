@@ -129,9 +129,9 @@ class BingxFuturesPremiumIndexClient extends PoolingClientBase {
     const { data: response } = await getJSON<BingxResponse<{ symbol: string }[]>>(`${this._httpURL}/openApi/swap/v2/quote/premiumIndex`, {
       timeout: 5000
     })
-    // if (response.code !== 0 || !Array.isArray(response.data)) {
-    //   throw new Error(`BingX premiumIndex: ${response.code} ${response.msg}`)
-    // }
+    if (response.code !== 0 || !Array.isArray(response.data)) {
+      throw new Error(`BingX premiumIndex: ${response.code} ${response.msg}`)
+    }
     for (const data of response.data) {
       if (!output.destroyed && this._symbols.has(data.symbol)) {
         output.write({
