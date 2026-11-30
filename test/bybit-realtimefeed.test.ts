@@ -8,8 +8,7 @@ import { createTestWebSocketServer } from './helpers/websocket.ts'
 for (const [exchange, symbol, channel] of [
   ['bybit', 'BTCUSDT', 'orderbook.50'],
   ['bybit-spot', 'BTCUSDT', 'orderbook.50'],
-  ['bybit-options', 'BTC-6NOV26-80000-C-USDT', 'orderbook.25'],
-  ['bybit-spread', 'BTCUSDT-06NOV26_BTCUSDT', 'orderbook.25']
+  ['bybit-options', 'BTC-6NOV26-80000-C-USDT', 'orderbook.25']
 ] as const) {
   for (const withDisconnectMessages of [false, true]) {
     test(
@@ -83,8 +82,7 @@ for (const [exchange, symbol, channel] of [
   ['bybit', 'BTCUSD', 'orderbook.50'],
   ['bybit', 'BTCPERP', 'orderbook.50'],
   ['bybit-spot', 'BTCUSDT', 'orderbook.50'],
-  ['bybit-options', 'BTC-6NOV26-80000-C-USDT', 'orderbook.25'],
-  ['bybit-spread', 'BTCUSDT-06NOV26_BTCUSDT', 'orderbook.25']
+  ['bybit-options', 'BTC-6NOV26-80000-C-USDT', 'orderbook.25']
 ] as const) {
   for (const validateSequence of [undefined, false]) {
     test(

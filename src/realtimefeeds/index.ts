@@ -15,7 +15,7 @@ import { BitflyerRealTimeFeed } from './bitflyer.ts'
 import { BithumbRealTimeFeed } from './bithumb.ts'
 import { BitstampRealTimeFeed } from './bitstamp.ts'
 import { BitvavoRealTimeFeed } from './bitvavo.ts'
-import { BybitOptionsRealTimeDataFeed, BybitRealTimeDataFeed, BybitSpotRealTimeDataFeed, BybitSpreadRealTimeDataFeed } from './bybit.ts'
+import { BybitOptionsRealTimeDataFeed, BybitRealTimeDataFeed, BybitSpotRealTimeDataFeed } from './bybit.ts'
 import { CoinbaseRealTimeFeed } from './coinbase.ts'
 import { CoinbaseDerivativesRealTimeFeed } from './coinbasederivatives.ts'
 import { CryptofacilitiesRealTimeFeed } from './cryptofacilities.ts'
@@ -47,7 +47,6 @@ import { StarAtlasRealTimeFeed } from './staratlas.ts'
 import { MangoRealTimeFeed } from './mango.ts'
 import { CryptoComRealTimeFeed } from './cryptocom.ts'
 import { KucoinRealTimeFeed } from './kucoin.ts'
-import { BitnomialRealTimeFeed } from './bitnomial.ts'
 import { WooxRealTimeFeed } from './woox.ts'
 import { BlockchainComRealTimeFeed } from './blockchaincom.ts'
 import { BinanceEuropeanOptionsRealTimeFeed } from './binanceeuropeanoptions.ts'
@@ -119,10 +118,8 @@ const realTimeFeedsMap: {
   mango: MangoRealTimeFeed,
   'bybit-spot': BybitSpotRealTimeDataFeed,
   'bybit-options': BybitOptionsRealTimeDataFeed,
-  'bybit-spread': BybitSpreadRealTimeDataFeed,
   'crypto-com': CryptoComRealTimeFeed,
   kucoin: KucoinRealTimeFeed,
-  bitnomial: BitnomialRealTimeFeed,
   'woo-x': WooxRealTimeFeed,
   'blockchain-com': BlockchainComRealTimeFeed,
   'binance-european-options': BinanceEuropeanOptionsRealTimeFeed,
