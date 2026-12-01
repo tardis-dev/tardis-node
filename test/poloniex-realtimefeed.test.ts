@@ -18,6 +18,12 @@ for (const validateSequence of [true, false]) {
       depth('update', 105, 100),
       depth('snapshot', 500, 499),
       depth('update', 505, 500),
+      depth('snapshot', 80745095, 80745095),
+      depth('update', 80745094, 80745091),
+      depth('update', 80745096, 80745091),
+      depth('update', 80745097, 80745096),
+      depth('snapshot', 50359489, 50359489),
+      depth('update', 50359543, 50359484),
       depth('snapshot', 0, -1),
       depth('update', 1, 0),
       depth('snapshot', 800, 799, 'ETH_USDT'),
@@ -69,3 +75,41 @@ for (const validateSequence of [true, false]) {
     }
   })
 }
+
+test('Poloniex depth continuity detects forward gap right after a snapshot', { timeout: 10000 }, async () => {
+  const depth = (action: string, id: number, lastId: number) => ({
+    channel: 'book_lv2',
+    action,
+    data: [{ symbol: 'SUNDOG_USDT', id, lastId, bids: [], asks: [], createTime: 1794300000000, ts: 1794300000000 }]
+  })
+  const snapshot = depth('snapshot', 900, 900)
+  const forwardGap = depth('update', 905, 902)
+  const errors: Error[] = []
+  const { server, cleanup } = await createTestWebSocketServer('poloniex')
+  server.on('connection', (socket) =>
+    socket.once('message', () => {
+      socket.send(JSON.stringify(snapshot))
+      socket.send(JSON.stringify(forwardGap))
+    })
+  )
+  const messages = stream({
+    exchange: 'poloniex',
+    filters: [{ channel: 'book_lv2', symbols: ['SUNDOG_USDT'] }],
+    timeoutIntervalMS: 0,
+    validateSequence: true,
+    withDisconnects: true,
+    onError: (error) => errors.push(error)
+  })
+  try {
+    assert.deepStrictEqual((await messages.next()).value?.message, snapshot)
+    assert.strictEqual((await messages.next()).value, undefined)
+    assert.strictEqual(errors.length, 1)
+    assert.ok(errors[0] instanceof SequenceGapError)
+    assert.strictEqual(errors[0].expectedPreviousSequence, 900)
+    assert.strictEqual(errors[0].previousSequence, 902)
+    assert.strictEqual(errors[0].sequence, 905)
+  } finally {
+    await messages.return?.()
+    await cleanup()
+  }
+})
