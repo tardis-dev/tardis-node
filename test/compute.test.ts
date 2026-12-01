@@ -451,4 +451,81 @@ describe('compute(messages, types)', () => {
 
     snapshot(bufferedMessages)
   })
+
+  test('groups negative and decimal boundary prices outward without -0', async () => {
+    const spreadMessages = async function* (): AsyncIterableIterator<BookChange> {
+      yield createBookChange(
+        [
+          { price: -50, amount: 0.3 },
+          { price: -51, amount: 0.2 },
+          { price: -70, amount: 1 }
+        ],
+        [
+          { price: -5, amount: 1 },
+          { price: 0, amount: 2 }
+        ],
+        true
+      )
+      yield createBookChange([{ price: -50, amount: 0.8 }], [])
+    }
+
+    const spreadSnapshots = []
+    for await (const message of compute(spreadMessages(), computeBookSnapshots({ depth: 2, grouping: 20, interval: 0 }))) {
+      if (message.type === 'book_snapshot') spreadSnapshots.push(message)
+    }
+
+    assert.deepStrictEqual(
+      spreadSnapshots.map(({ bids, asks }) => ({ bids, asks })),
+      [
+        {
+          bids: [
+            { price: -60, amount: 0.5 },
+            { price: -80, amount: 1 }
+          ],
+          asks: [
+            { price: 0, amount: 3 },
+            { price: undefined, amount: undefined }
+          ]
+        },
+        {
+          bids: [
+            { price: -60, amount: 1 },
+            { price: -80, amount: 1 }
+          ],
+          asks: [
+            { price: 0, amount: 3 },
+            { price: undefined, amount: undefined }
+          ]
+        }
+      ]
+    )
+
+    const boundaryMessages = async function* (): AsyncIterableIterator<BookChange> {
+      yield createBookChange(
+        [
+          { price: 0.29, amount: 1 },
+          { price: 0.28, amount: 2 }
+        ],
+        [
+          { price: -0.29, amount: 3 },
+          { price: -0.28, amount: 4 }
+        ],
+        true
+      )
+    }
+
+    const boundarySnapshots = []
+    for await (const message of compute(boundaryMessages(), computeBookSnapshots({ depth: 2, grouping: 0.01, interval: 0 }))) {
+      if (message.type === 'book_snapshot') boundarySnapshots.push(message)
+    }
+
+    assert.deepStrictEqual(boundarySnapshots[0].bids, [
+      { price: 0.29, amount: 1 },
+      { price: 0.28, amount: 2 }
+    ])
+    assert.deepStrictEqual(boundarySnapshots[0].asks, [
+      { price: -0.29, amount: 3 },
+      { price: -0.28, amount: 4 }
+    ])
+  })
 })
