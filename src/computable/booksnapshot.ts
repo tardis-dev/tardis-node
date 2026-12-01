@@ -195,17 +195,14 @@ class BookSnapshotComputable implements Computable<BookSnapshot> {
   }
 
   private _getGroupedPrice(price: number, roundUp: boolean) {
-    if (this._groupingDecimalPlaces === 0) {
-      const remainder = price % this._grouping!
-      return price - remainder + (roundUp && remainder > 0 ? this._grouping! : 0)
-    }
-
     const pow = Math.pow(10, this._groupingDecimalPlaces!)
-    const pricePow = price * pow
-    const groupPow = this._grouping! * pow
-    const remainder = (pricePow % groupPow) / pow
-
-    return (pricePow - remainder * pow + (roundUp && remainder > 0 ? groupPow : 0)) / pow
+    let step = Math.round(price / this._grouping!)
+    const grouped = Math.round(step * this._grouping! * pow) / pow
+    if (roundUp ? grouped < price : grouped > price) {
+      step += roundUp ? 1 : -1
+      return Math.round(step * this._grouping! * pow) / pow + 0
+    }
+    return grouped + 0
   }
 
   private _updateSideGrouped(
