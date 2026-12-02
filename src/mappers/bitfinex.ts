@@ -1,4 +1,4 @@
-import { upperCaseSymbols } from '../handy.ts'
+import { asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, FilterForExchange, Liquidation, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -149,7 +149,7 @@ class BitfinexBookChangeMapper implements Mapper<'bitfinex' | 'bitfinex-derivati
       return
     }
 
-    const isSnapshot = Array.isArray(message[1][0])
+    const isSnapshot = message[1].length === 0 || Array.isArray(message[1][0])
     const bookLevels = (isSnapshot ? message[1] : [message[1]]) as BitfinexBookLevel[]
 
     const asks = bookLevels.filter((level) => level[2] < 0)
@@ -395,16 +395,18 @@ class BitfinexBookTickerMapper implements Mapper<'bitfinex' | 'bitfinex-derivati
       return
     }
 
-    const [bidPrice, bidAmount, askPrice, askAmount] = tickerData
+    const [rawBidPrice, rawBidAmount, rawAskPrice, rawAskAmount] = tickerData
+    const ask = asQuoteSideOrUndefined(rawAskPrice, rawAskAmount)
+    const bid = asQuoteSideOrUndefined(rawBidPrice, rawBidAmount)
 
     const ticker: BookTicker = {
       type: 'book_ticker',
       symbol,
       exchange: this._exchange,
-      askAmount,
-      askPrice,
-      bidPrice,
-      bidAmount,
+      askAmount: ask?.amount,
+      askPrice: ask?.price,
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
       timestamp: new Date(message[3]),
       localTimestamp: localTimestamp
     }

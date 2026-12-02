@@ -1,4 +1,11 @@
-import { asNonZeroNumberOrUndefined, lowerCaseSymbols, upperCaseSymbols } from '../handy.ts'
+import {
+  asNonZeroNumberOrUndefined,
+  asNumberOrUndefined,
+  asPositiveNumberOrUndefined,
+  asQuoteSideOrUndefined,
+  lowerCaseSymbols,
+  upperCaseSymbols
+} from '../handy.ts'
 import { BookChange, BookTicker, OptionSummary, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -403,17 +410,17 @@ class BinanceEuropeanOptionSummaryMapperV2 implements Mapper<'binance-european-o
       const isPut = optionType === 'P'
       const underlyingIndex = `${base}USDT`
 
-      const bestBidPrice = asNonZeroNumberOrUndefined(markData.bo)
-      const bestBidIV = bestBidPrice !== undefined ? asNonZeroNumberOrUndefined(markData.b) : undefined
-      const bestAskPrice = asNonZeroNumberOrUndefined(markData.ao)
-      const bestAskIV = bestAskPrice !== undefined ? asNonZeroNumberOrUndefined(markData.a) : undefined
+      const bid = asQuoteSideOrUndefined(markData.bo, markData.bq)
+      const ask = asQuoteSideOrUndefined(markData.ao, markData.aq)
+      const bestBidIV = bid !== undefined ? asPositiveNumberOrUndefined(markData.b) : undefined
+      const bestAskIV = ask !== undefined ? asPositiveNumberOrUndefined(markData.a) : undefined
 
-      const markPrice = asNonZeroNumberOrUndefined(markData.mp)
+      const markPrice = asNumberOrUndefined(markData.mp)
       const markIV = asNonZeroNumberOrUndefined(markData.vo)
-      const delta = asNonZeroNumberOrUndefined(markData.d)
-      const gamma = asNonZeroNumberOrUndefined(markData.g)
-      const vega = asNonZeroNumberOrUndefined(markData.v)
-      const theta = asNonZeroNumberOrUndefined(markData.t)
+      const delta = asNumberOrUndefined(markData.d)
+      const gamma = asNumberOrUndefined(markData.g)
+      const vega = asNumberOrUndefined(markData.v)
+      const theta = asNumberOrUndefined(markData.t)
       const underlyingPrice = asNonZeroNumberOrUndefined(markData.i) // Index price is included in mark price data
 
       const optionSummary: OptionSummary = {
@@ -424,13 +431,13 @@ class BinanceEuropeanOptionSummaryMapperV2 implements Mapper<'binance-european-o
         strikePrice: Number(strikePrice),
         expirationDate,
 
-        bestBidPrice,
-        bestBidAmount: asNonZeroNumberOrUndefined(markData.bq),
-        bestBidIV: bestBidIV === -1 ? undefined : bestBidIV,
+        bestBidPrice: bid?.price,
+        bestBidAmount: bid?.amount,
+        bestBidIV,
 
-        bestAskPrice,
-        bestAskAmount: asNonZeroNumberOrUndefined(markData.aq),
-        bestAskIV: bestAskIV === -1 ? undefined : bestAskIV,
+        bestAskPrice: ask?.price,
+        bestAskAmount: ask?.amount,
+        bestAskIV,
 
         lastPrice: this._lastPrices.get(markData.s),
 

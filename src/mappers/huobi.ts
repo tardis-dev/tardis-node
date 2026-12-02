@@ -1,4 +1,4 @@
-import { asNonZeroNumberOrUndefined, CircularBuffer, upperCaseSymbols } from '../handy.ts'
+import { asNonZeroNumberOrUndefined, asNumberOrUndefined, CircularBuffer, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, FilterForExchange, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -329,7 +329,7 @@ class HuobiDerivativeTickerMapper implements Mapper<'huobi-dm' | 'huobi-dm-swap'
 
       pendingTickerInfo.updateFundingRate(Number(fundingInfo.funding_rate))
       pendingTickerInfo.updateFundingTimestamp(new Date(Number(fundingInfo.settlement_time)))
-      pendingTickerInfo.updatePredictedFundingRate(Number(fundingInfo.estimated_rate))
+      pendingTickerInfo.updatePredictedFundingRate(asNumberOrUndefined(fundingInfo.estimated_rate))
       pendingTickerInfo.updateTimestamp(new Date(message.ts))
 
       if (pendingTickerInfo.hasChanged()) {
@@ -666,7 +666,7 @@ type HuobiFundingRateNotification = {
   data: {
     settlement_time: string
     funding_rate: string
-    estimated_rate: string
+    estimated_rate: string | null
     contract_code: string
   }[]
 }

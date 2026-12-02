@@ -1,4 +1,10 @@
-import { asNonZeroNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
+import {
+  asNonZeroNumberOrUndefined,
+  asNumberOrUndefined,
+  asPositiveNumberOrUndefined,
+  asQuoteSideOrUndefined,
+  upperCaseSymbols
+} from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { BybitSpotBookChangeMapper, BybitSpotBookTickerMapper, BybitSpotTradesMapper } from './bybitspot.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
@@ -379,6 +385,9 @@ class BybitV5OptionSummaryMapper implements Mapper<'bybit-options', OptionSummar
     const expirationDate = new Date(symbolParts[1] + 'Z')
     expirationDate.setUTCHours(8)
 
+    const bid = asQuoteSideOrUndefined(message.data.bidPrice, message.data.bidSize)
+    const ask = asQuoteSideOrUndefined(message.data.askPrice, message.data.askSize)
+
     const optionSummary: OptionSummary = {
       type: 'option_summary',
       symbol: message.data.symbol,
@@ -387,24 +396,24 @@ class BybitV5OptionSummaryMapper implements Mapper<'bybit-options', OptionSummar
       strikePrice,
       expirationDate,
 
-      bestBidPrice: asNonZeroNumberOrUndefined(message.data.bidPrice),
-      bestBidAmount: asNonZeroNumberOrUndefined(message.data.bidSize),
-      bestBidIV: asNonZeroNumberOrUndefined(message.data.bidIv),
+      bestBidPrice: bid?.price,
+      bestBidAmount: bid?.amount,
+      bestBidIV: bid !== undefined ? asNonZeroNumberOrUndefined(message.data.bidIv) : undefined,
 
-      bestAskPrice: asNonZeroNumberOrUndefined(message.data.askPrice),
-      bestAskAmount: asNonZeroNumberOrUndefined(message.data.askSize),
-      bestAskIV: asNonZeroNumberOrUndefined(message.data.askIv),
+      bestAskPrice: ask?.price,
+      bestAskAmount: ask?.amount,
+      bestAskIV: ask !== undefined ? asNonZeroNumberOrUndefined(message.data.askIv) : undefined,
 
-      lastPrice: asNonZeroNumberOrUndefined(message.data.lastPrice),
-      openInterest: asNonZeroNumberOrUndefined(message.data.openInterest),
+      lastPrice: asPositiveNumberOrUndefined(message.data.lastPrice),
+      openInterest: asNumberOrUndefined(message.data.openInterest),
 
-      markPrice: asNonZeroNumberOrUndefined(message.data.markPrice),
+      markPrice: asNumberOrUndefined(message.data.markPrice),
       markIV: asNonZeroNumberOrUndefined(message.data.markPriceIv),
 
-      delta: asNonZeroNumberOrUndefined(message.data.delta),
-      gamma: asNonZeroNumberOrUndefined(message.data.gamma),
-      vega: asNonZeroNumberOrUndefined(message.data.vega),
-      theta: asNonZeroNumberOrUndefined(message.data.theta),
+      delta: asNumberOrUndefined(message.data.delta),
+      gamma: asNumberOrUndefined(message.data.gamma),
+      vega: asNumberOrUndefined(message.data.vega),
+      theta: asNumberOrUndefined(message.data.theta),
       rho: undefined,
 
       underlyingPrice: asNonZeroNumberOrUndefined(message.data.underlyingPrice),

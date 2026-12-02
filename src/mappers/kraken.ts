@@ -1,4 +1,4 @@
-import { asNonZeroNumberOrUndefined, parseμs } from '../handy.ts'
+import { asNonZeroNumberOrUndefined, asQuoteSideOrUndefined, parseμs } from '../handy.ts'
 import { BookChange, BookTicker, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -271,6 +271,9 @@ class KrakenV2BookChangeMapper implements Mapper<'kraken', BookChange> {
   *map(message: KrakenV2Book, localTimestamp: Date): IterableIterator<BookChange> {
     for (const book of message.data) {
       const timestamp = new Date(book.timestamp)
+      if (timestamp.valueOf() === 0) {
+        continue
+      }
       timestamp.μs = parseμs(book.timestamp)
 
       yield {
@@ -312,14 +315,17 @@ class KrakenV2BookTickerMapper implements Mapper<'kraken', BookTicker> {
       }
       timestamp.μs = parseμs(tickerMessage.timestamp)
 
+      const ask = asQuoteSideOrUndefined(tickerMessage.ask, tickerMessage.ask_qty)
+      const bid = asQuoteSideOrUndefined(tickerMessage.bid, tickerMessage.bid_qty)
+
       yield {
         type: 'book_ticker',
         symbol: tickerMessage.symbol,
         exchange: 'kraken',
-        askAmount: tickerMessage.ask_qty === 0 ? undefined : tickerMessage.ask_qty,
-        askPrice: tickerMessage.ask === 0 ? undefined : tickerMessage.ask,
-        bidPrice: tickerMessage.bid === 0 ? undefined : tickerMessage.bid,
-        bidAmount: tickerMessage.bid_qty === 0 ? undefined : tickerMessage.bid_qty,
+        askAmount: ask?.amount,
+        askPrice: ask?.price,
+        bidPrice: bid?.price,
+        bidAmount: bid?.amount,
         timestamp,
         localTimestamp
       }

@@ -1,4 +1,4 @@
-import { asNonZeroNumberOrUndefined, asNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
+import { asNonZeroNumberOrUndefined, asNumberOrUndefined, asPositiveNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -157,7 +157,7 @@ class CryptofacilitiesDerivativeTickerMapper implements Mapper<'cryptofacilities
     pendingTickerInfo.updateIndexPrice(ticker.index)
     pendingTickerInfo.updateMarkPrice(ticker.markPrice)
     pendingTickerInfo.updateOpenInterest(ticker.openInterest)
-    pendingTickerInfo.updateLastPrice(ticker.last)
+    pendingTickerInfo.updateLastPrice(asPositiveNumberOrUndefined(ticker.last))
     pendingTickerInfo.updateTimestamp(new Date(ticker.time))
 
     if (pendingTickerInfo.hasChanged()) {
@@ -200,7 +200,7 @@ class CryptofacilitiesOptionsSummaryMapper implements Mapper<'cryptofacilities',
       bestAskAmount: asNonZeroNumberOrUndefined(ticker.ask_size),
       bestAskIV: asNonZeroNumberOrUndefined(ticker.ask_iv),
 
-      lastPrice: asNonZeroNumberOrUndefined(ticker.last),
+      lastPrice: asPositiveNumberOrUndefined(ticker.last),
       openInterest: asNumberOrUndefined(ticker.openInterest),
 
       markPrice: asNumberOrUndefined(ticker.markPrice),

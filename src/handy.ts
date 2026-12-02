@@ -1107,10 +1107,8 @@ export function asNumberOrUndefined(val: string | number | undefined | null) {
 }
 
 /**
- * Parses optional numeric fields where:
- * * `0`, `undefined`, `null`, `NaN`, `Infinity`, and `-Infinity` are treated as not valid and mapped to `undefined`.
- *
- * Use for empty quote/top-of-book values that exchanges encode as zero.
+ * Parses optional numeric fields where `0` means no value while negative values may be real.
+ * `0`, `undefined`, `null`, `''`, `NaN`, `Infinity`, and `-Infinity` map to `undefined`.
  */
 export function asNonZeroNumberOrUndefined(val: string | number | undefined | null) {
   if (val === undefined || val === null || val === '' || val === 0) {
@@ -1123,6 +1121,40 @@ export function asNonZeroNumberOrUndefined(val: string | number | undefined | nu
 
   const asNumber = Number(val)
   return Number.isFinite(asNumber) && asNumber !== 0 ? asNumber : undefined
+}
+
+/**
+ * Parses optional numeric fields where only strictly positive numbers (`> 0`) are valid.
+ * `0`, negative values, `undefined`, `null`, `''`, `NaN`, `Infinity`, and `-Infinity` map to `undefined`.
+ *
+ * Use for quote sizes, single-instrument prices, and `lastPrice` where `0` or negative values mean no value.
+ */
+export function asPositiveNumberOrUndefined(val: string | number | undefined | null) {
+  const asNumber = asNumberOrUndefined(val)
+  return asNumber !== undefined && asNumber > 0 ? asNumber : undefined
+}
+
+/**
+ * Parses a quote side (`price` + `amount`) as one pair.
+ * Returns `{ price, amount }` only when `amount > 0` and `price` is valid; otherwise `undefined`.
+ * Set `allowNonPositivePrice` to `true` for spreads and combos where `0` or negative prices are real.
+ */
+export function asQuoteSideOrUndefined(
+  rawPrice: string | number | undefined | null,
+  rawAmount: string | number | undefined | null,
+  allowNonPositivePrice = false
+): { price: number; amount: number } | undefined {
+  const amount = asPositiveNumberOrUndefined(rawAmount)
+  if (amount === undefined) {
+    return
+  }
+
+  const price = allowNonPositivePrice ? asNumberOrUndefined(rawPrice) : asPositiveNumberOrUndefined(rawPrice)
+  if (price === undefined) {
+    return
+  }
+
+  return { price, amount }
 }
 
 export function upperCaseSymbols(symbols: string[]) {

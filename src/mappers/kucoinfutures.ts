@@ -1,5 +1,5 @@
 import { debug } from '../debug.ts'
-import { asNonZeroNumberOrUndefined, CircularBuffer, upperCaseSymbols } from '../handy.ts'
+import { asNonZeroNumberOrUndefined, asQuoteSideOrUndefined, CircularBuffer, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
@@ -261,19 +261,17 @@ class KucoinFuturesBookTickerMapper implements Mapper<'kucoin-futures', BookTick
 
   *map(message: KucoinFuturesTickerMessage, localTimestamp: Date) {
     const symbol = message.topic.split(':')[1]
+    const ask = asQuoteSideOrUndefined(message.data.bestAskPrice, message.data.bestAskSize)
+    const bid = asQuoteSideOrUndefined(message.data.bestBidPrice, message.data.bestBidSize)
 
     const bookTicker: BookTicker = {
       type: 'book_ticker',
       symbol,
       exchange: 'kucoin-futures',
-      askAmount: message.data.bestAskSize !== undefined && message.data.bestAskSize !== null ? message.data.bestAskSize : undefined,
-      askPrice:
-        message.data.bestAskPrice !== undefined && message.data.bestAskPrice !== null ? Number(message.data.bestAskPrice) : undefined,
-
-      bidPrice:
-        message.data.bestBidPrice !== undefined && message.data.bestBidPrice !== null ? Number(message.data.bestBidPrice) : undefined,
-
-      bidAmount: message.data.bestBidSize !== undefined && message.data.bestBidSize !== null ? message.data.bestBidSize : undefined,
+      askAmount: ask?.amount,
+      askPrice: ask?.price,
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
       timestamp: new Date(message.data.ts / 1000000),
       localTimestamp: localTimestamp
     }
