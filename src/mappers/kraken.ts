@@ -272,10 +272,7 @@ class KrakenV2BookChangeMapper implements Mapper<'kraken', BookChange> {
     for (const book of message.data) {
       let timestamp = new Date(book.timestamp)
       if (timestamp.valueOf() === 0) {
-        if (message.type !== 'snapshot') {
-          continue
-        }
-        // Keep epoch-0 snapshots with localTimestamp so OrderBook still initializes/resets.
+        // Never drop L2 book messages on epoch-0 event time so OrderBook never misses a reset or level change.
         timestamp = localTimestamp
       } else {
         timestamp.μs = parseμs(book.timestamp)

@@ -420,7 +420,7 @@ describe('numeric parser contracts', () => {
     assert.deepStrictEqual(bfxSnap.bids, [])
     assert.deepStrictEqual(bfxSnap.asks, [])
 
-    // Kraken V2 epoch-0 empty snapshot preserves OrderBook initialization/reset with localTimestamp; epoch-0 updates are skipped.
+    // Kraken V2 epoch-0 book messages use localTimestamp so OrderBook never misses a reset or level deletion.
     const krakenBookMapper = normalizeBookChanges('kraken', localTimestamp)
     const [krakenSnap] = [
       ...krakenBookMapper.map(
@@ -463,17 +463,20 @@ describe('numeric parser contracts', () => {
     krakenOrderBook.update(krakenDelta)
     assert.deepStrictEqual(krakenOrderBook.bestBid(), { price: 11, amount: 2 })
 
-    const krakenEpochUpdate = [
+    // Synthetic check: an epoch-0 L2 update removing the best bid must still apply via localTimestamp.
+    const [krakenEpochDelete] = [
       ...krakenBookMapper.map(
         {
           channel: 'book',
           type: 'update',
-          data: [{ symbol: 'WBDSPV/USD', bids: [], asks: [], timestamp: '1970-01-01T00:00:00.000000Z' }]
+          data: [{ symbol: 'WBDSPV/USD', bids: [{ price: 11, qty: 0 }], asks: [], timestamp: '1970-01-01T00:00:00.000000Z' }]
         },
         localTimestamp
       )!
     ]
-    assert.strictEqual(krakenEpochUpdate.length, 0)
+    assert.strictEqual(krakenEpochDelete.timestamp, localTimestamp)
+    krakenOrderBook.update(krakenEpochDelete)
+    assert.strictEqual(krakenOrderBook.bestBid(), undefined)
 
     const orderBook = new OrderBook()
     orderBook.update({
