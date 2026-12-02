@@ -19,46 +19,43 @@ The Bitvavo parser quotes only 19-digit values in these timestamp fields. The ma
 
 ## Parser Choices
 
-| Case                                | Parser                              | Use when                                                                                                                        |
-| ----------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Required numeric field              | `Number(value)`                     | The exchange contract and recorded payloads guarantee a non-null numeric value (never `null`, `""`, or missing).                |
-| Optional numeric field, `0` valid   | `asNumberOrUndefined(value)`        | Missing/null/empty/non-finite values map to `undefined`, and `0` is a real market value that must be emitted or cached.         |
-| Optional numeric field, `0` invalid | `asNonZeroNumberOrUndefined(value)` | Missing/null/empty/non-finite values and `0` map to `undefined` (for example outright prices where `0` signals no trade/quote). |
+| Case                                | Parser                              | Use when                                                                                              |
+| ----------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Required numeric field              | `Number(value)`                     | The exchange contract requires the field and invalid data should be visible during testing/debugging. |
+| Optional numeric field, `0` valid   | `asNumberOrUndefined(value)`        | Missing/null/empty/non-finite values map to `undefined`, but `0` must be emitted or cached.           |
+| Optional numeric field, `0` invalid | `asNonZeroNumberOrUndefined(value)` | Missing/null/empty/non-finite values and `0` map to `undefined`.                                      |
 
-Never pass a nullable or optional field through bare `Number(value)` — in JavaScript `Number(null)` and `Number('')` silently evaluate to `0`.
+Never pass a field that can be `null` or `""` through bare `Number(value)`: both evaluate to `0`, fabricating a value the exchange never sent.
 
-## Field Domains
+`asNonZeroNumberOrUndefined` fits single fields where `0` means no value (for example outright `lastPrice` before the first trade), or an outright top-of-book feed where an absent side always sends `0` for both price and amount. It accepts negative numbers and drops a real `0` price on spreads or combos.
 
-Choose the parser by normalized field domain, not by ad-hoc exchange guesses:
+## What `0` Means
 
-| Normalized field group                                                            | Meaning of `0` / negative                        | Rule / parser                                                                                   |
-| --------------------------------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
-| `openInterest`, `fundingRate`, `predictedFundingRate`, option `markPrice`, greeks | `0` is a real state; rates and greeks are signed | `asNumberOrUndefined` (never zero-filter)                                                       |
-| Spread and combo prices (bid, ask, last, mark, trade, L2)                         | `0` and negative prices are real                 | `asNumberOrUndefined` (size `> 0` decides top-of-book side presence)                            |
-| Outright `lastPrice`, `indexPrice`, `markPrice`, `underlyingPrice`                | `0` is an absence placeholder                    | `asNonZeroNumberOrUndefined`                                                                    |
-| Top-of-book quote sides (`book_ticker`, `option_summary` bid/ask)                 | size `<= 0` means the side is absent             | Parse size and price with `asNumberOrUndefined`; emit side only when size `> 0` and price valid |
-| Option implied volatilities (`bestBidIV`, `bestAskIV`, `markIV`)                  | `<= 0` (including `-1`) means unavailable        | Parse with `asNumberOrUndefined`, require `> 0`; gate `bestBidIV`/`bestAskIV` on side presence  |
-| Timestamps (`timestamp`, `fundingTimestamp`, `expirationDate`)                    | epoch `0` (`1970-01-01`) is invalid              | Fall back to `localTimestamp` for `timestamp`, `undefined` for `fundingTimestamp`, drop expiry  |
+| Field                                                                              | `0` from the exchange | Rule / parser                |
+| ---------------------------------------------------------------------------------- | --------------------- | ---------------------------- |
+| `openInterest`, `fundingRate`, `predictedFundingRate`, option `markPrice`, greeks  | Real value            | `asNumberOrUndefined`        |
+| Prices on spreads and combos (futures spreads, option combos; `0` and `< 0` valid) | Real value            | `asNumberOrUndefined`        |
+| Outright `lastPrice` before first trade                                            | No trade yet          | `asNonZeroNumberOrUndefined` |
+| Top-of-book quote side size (`book_ticker`, `option_summary`)                      | Side is absent        | Quote side pattern below     |
+| L2 `book_change` level amount                                                      | Remove the level      | `Number(value)`              |
 
-### Top-of-Book Side Pattern
+## Quote Side Pattern
 
-On feeds that carry sizes, use an allocation-free side check so both fields are emitted together or both are `undefined`, without blacklisting venue placeholder prices (such as `0`, `1`, or `999999999`) and without dropping `0` or negative spread quotes:
+When a feed can publish spread/combo prices at `<= 0` or a non-zero price with a zero or negative size (such as a placeholder price or exchange floating-point residue), gate the side on `amount > 0`:
 
 ```ts
-const rawBidAmount = asNumberOrUndefined(raw.bidSize)
-const bidPrice = rawBidAmount !== undefined && rawBidAmount > 0 ? asNumberOrUndefined(raw.bidPrice) : undefined
-const bidAmount = bidPrice !== undefined ? rawBidAmount : undefined
+const bidAmount = asNumberOrUndefined(raw.bidSize)
+const bidPrice = bidAmount !== undefined && bidAmount > 0 ? asNumberOrUndefined(raw.bidPrice) : undefined
+// emit { bidPrice, bidAmount: bidPrice !== undefined ? bidAmount : undefined }
 ```
 
-On feeds without a size field (for example Polymarket `best_bid_ask`, where valid prices lie strictly inside `(0, 1)`), validate the price against the venue's bounds/sentinels and leave the amount `undefined`.
+Where an outright feed encodes an absent side strictly as `0` price with `0` size (for example BingX Futures), `asNonZeroNumberOrUndefined` on all four fields produces the same result.
 
 ## Stateful Mapper Note
 
-`PendingTickerInfoHelper` update methods ignore `undefined`. When a cached field can legitimately change to zero, use `asNumberOrUndefined` so the zero overwrites the previous non-zero value:
+`PendingTickerInfoHelper` update methods ignore `undefined`. When a cached field can legitimately change to zero, use `asNumberOrUndefined` so the zero clears the previous non-zero value:
 
 ```ts
 pendingTickerInfo.updateFundingRate(asNumberOrUndefined(message.data.fundingRate))
 pendingTickerInfo.updateOpenInterest(asNumberOrUndefined(message.data.openInterest))
 ```
-
-Do not pass bare `Number(nullableField)` into cached setters (`Number(null)` fabricates `0`). When an authoritative message explicitly withdraws a previously cached field (for example `null` on a previously populated forecast), clear the cached field rather than leaving the old value behind.
