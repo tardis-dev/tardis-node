@@ -1107,16 +1107,6 @@ export function asNumberOrUndefined(val: string | number | undefined | null) {
 }
 
 /**
- * Legacy optional numeric helper kept for untouched older mappers (including historical option greeks
- * that can be negative while using `0` as a sentinel).
- * For new and modified mappers, use `asNumberOrUndefined` or `asPositiveNumberOrUndefined`.
- */
-export function asNonZeroNumberOrUndefined(val: string | number | undefined | null) {
-  const asNumber = asNumberOrUndefined(val)
-  return asNumber !== undefined && asNumber !== 0 ? asNumber : undefined
-}
-
-/**
  * Parses optional numeric fields where only strictly positive numbers (`> 0`) are valid.
  * `0`, negative values, `undefined`, `null`, `''`, `NaN`, `Infinity`, and `-Infinity` map to `undefined`.
  *

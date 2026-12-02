@@ -1,8 +1,60 @@
 # Exchange Numeric Field Mapping
 
-How to parse exchange numbers in TypeScript mappers. [NORMALIZED_MAPPING_GUIDELINES.md](NORMALIZED_MAPPING_GUIDELINES.md) describes what each normalized field means.
+How to parse exchange numbers in TypeScript mappers and preserve precision before mapping. For what `0`, `< 0`, `undefined`, and quote sides mean on each normalized field, see [Missing, Zero and Negative Values](NORMALIZED_MAPPING_GUIDELINES.md#missing-zero-and-negative-values).
 
-These defaults apply to new and modified mappers. Before choosing a parser, confirm the exchange contract for the field against official docs and recorded data: is `0` or a negative value a real market value, or does the exchange use it to mean "no value"?
+## Parser Helpers
+
+Use built-in `Number(value)` for required numeric fields, and the three shared helpers in [src/handy.ts](src/handy.ts) for optional fields and paired quote sides:
+
+| Parser                                            | Source         | Returns `undefined` for                                           | Use for                                                                              |
+| ------------------------------------------------- | -------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `Number(value)`                                   | built-in JS    | never (invalid input becomes `NaN`)                               | Required fields (trade price/amount, L2 levels), so bad input surfaces in tests.     |
+| `asNumberOrUndefined(value)`                      | `src/handy.ts` | missing, `null`, `''`, `NaN`, `Infinity`, `-Infinity`             | Optional fields where `0` and negative values are real (funding, OI, greeks, mark).  |
+| `asPositiveNumberOrUndefined(value)`              | `src/handy.ts` | missing, `null`, `''`, `NaN`, `Infinity`, `-Infinity`, `0`, `< 0` | Optional fields where only `> 0` is real (`lastPrice`, IV, `underlyingPrice`).       |
+| `asQuoteSideOrUndefined(price, amount, options?)` | `src/handy.ts` | absent side (`amount <= 0` or invalid `price`)                    | Paired quote sides in `book_ticker` and `option_summary` (with both price and size). |
+
+> **Warning:** never pass an optional field that can be `null` or `''` to bare `Number(value)`. `Number(null)` and `Number('')` both return `0`, fabricating a market value the exchange never sent.
+
+## Real Exchange Examples
+
+| Recorded exchange payload                                | Market meaning                      | Parser                                                           | Normalized output                             |
+| -------------------------------------------------------- | ----------------------------------- | ---------------------------------------------------------------- | --------------------------------------------- |
+| HTX `funding_rate`: `"estimated_rate": null`             | Not published                       | `asNumberOrUndefined`                                            | `predictedFundingRate: undefined` (not `0`)   |
+| OKX options: `"open_interest": "0"`, `"delta": "-∞"`     | Real zero OI; non-finite delta      | `asNumberOrUndefined`                                            | `openInterest: 0`, `delta: undefined`         |
+| Binance options: `"d": "1", "g": "0", "b": "-1.0"`       | Deep ITM zero gamma; unavailable IV | `asNumberOrUndefined` (greeks), `asPositiveNumberOrUndefined` IV | `delta: 1, gamma: 0`, `bestBidIV: undefined`  |
+| CryptoFacilities `ticker`: `"last": 0`                   | No trade yet                        | `asPositiveNumberOrUndefined`                                    | `lastPrice: undefined`                        |
+| Binance `REU` `"0.00000000"` / Gate.io `a: ""`           | Empty ask side                      | `asQuoteSideOrUndefined(price, amount)`                          | `askPrice: undefined`, `askAmount: undefined` |
+| Kraken V2 `ticker`: `bid: 293.44, bid_qty: 0`            | Stale price on empty bid side       | `asQuoteSideOrUndefined(price, amount)`                          | `bidPrice: undefined`, `bidAmount: undefined` |
+| Deribit spread: `best_bid_price: 0, best_bid_amount: 6k` | Valid zero-price spread quote       | `asQuoteSideOrUndefined(p, a, ALLOW_NON_POSITIVE_PRICE)`         | `bidPrice: 0`, `bidAmount: 6000`              |
+| Huobi options: `mark_price: 0, delta: 0, bid_one: 57.98` | Unpriced model (exchange-specific)  | Gate greeks on `markPrice !== undefined`                         | `markPrice: undefined`, `delta: undefined`    |
+
+For spreads and combos where `0` and negative prices are valid, reuse a module-level options object to avoid per-message allocations (see [src/mappers/deribit.ts](src/mappers/deribit.ts) and [src/mappers/kraken.ts](src/mappers/kraken.ts)):
+
+```ts
+const ALLOW_NON_POSITIVE_PRICE = { allowNonPositivePrice: true } as const
+const bid = asQuoteSideOrUndefined(data.best_bid_price, data.best_bid_amount, ALLOW_NON_POSITIVE_PRICE)
+```
+
+For feeds that send partial ticker updates (such as Bitvavo, where omitted fields keep the previous cached value), merge incoming fields into cached state before validating a side. For price-only BBO feeds without sizes (such as Polymarket), validate the price range directly and leave amounts `undefined`.
+
+## L2 Negative Amounts
+
+Add negative-amount handling only when recorded data shows negative L2 sizes:
+
+- If the sign encodes the book side (Bitfinex, Gate.io Futures), emit `Math.abs(value)` on that side.
+- If the exchange emits negative floating-point dust on cleared levels (BingX Spot), clamp with `Math.max(0, Number(value))` so `0` removes the level. `OrderBook` also treats `amount <= 0` as removal as a safety net against corrupted or historical inputs.
+
+## Stateful Mapper Note
+
+- `PendingTickerInfoHelper` update methods ignore `undefined` (leaving the previous cached value unchanged — a cached field cannot be cleared to `undefined`), and `updateTimestamp` ignores timestamps older than the current pending timestamp (`_pendingTicker.timestamp`) to keep output monotonic.
+- `Map`-based caches (such as option `openInterest` or `markPrice`) typically skip storing `undefined`.
+
+When a cached field can legitimately change to `0`, parse it with `asNumberOrUndefined` so `0` replaces the previous non-zero value:
+
+```ts
+pendingTickerInfo.updateFundingRate(asNumberOrUndefined(message.data.fundingRate))
+pendingTickerInfo.updateOpenInterest(asNumberOrUndefined(message.data.openInterest))
+```
 
 ## Preserve Precision Before Mapping
 
@@ -18,65 +70,3 @@ Bitvavo Market Data Pro uses different units for the same field name:
 | [Get order book](https://docs.bitvavo.com/docs/ws-market-data-pro-api/get-order-book/) | `response.timestamp` | nanoseconds  | string        |
 
 The Bitvavo parser quotes only 19-digit values in these timestamp fields. The mapper removes the last three digits, then converts the remaining microseconds to a number. Millisecond trade timestamps remain numeric. `replay({ skipDecoding: true })` preserves the original message bytes.
-
-## Parser Helpers
-
-All shared numeric helpers live in [src/handy.ts](src/handy.ts). New and modified mappers use two optional numeric parsers plus the quote-side pair helper:
-
-| Helper                                            | Returns `undefined` for                                           | Use for                                                                                                                  |
-| ------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `Number(value)`                                   | never (invalid input becomes `NaN`)                               | Required fields, where invalid data should be visible in tests and debugging.                                            |
-| `asNumberOrUndefined(value)`                      | missing, `null`, `''`, `NaN`, `Infinity`, `-Infinity`             | Optional fields where `0` and negative values are real.                                                                  |
-| `asPositiveNumberOrUndefined(value)`              | missing, `null`, `''`, `NaN`, `Infinity`, `-Infinity`, `0`, `< 0` | Optional fields where only values greater than `0` are real (for example `lastPrice`, IV, `underlyingPrice`).            |
-| `asQuoteSideOrUndefined(price, amount, options?)` | absent side (`amount <= 0` or invalid `price`)                    | Quote sides in `book_ticker` and `option_summary`; enforces [Quote Sides](NORMALIZED_MAPPING_GUIDELINES.md#quote-sides). |
-
-`asNonZeroNumberOrUndefined(value)` is a legacy helper kept for untouched older mappers (including historical option greeks where negative values were valid while `0` acted as a sentinel). Do not use it in new or modified mappers.
-
-> **Warning:** never pass a field that can be `null` or `''` to bare `Number(value)`. `Number(null)` and `Number('')` both return `0`, a value the exchange never sent (for example HTX `estimated_rate: null` or Gate.io `book_ticker` `a: ''`).
-
-## Default Parser by Field
-
-| Field                                                 | Default parser                          | Notes on `0` and `< 0`                                                                                                           |
-| ----------------------------------------------------- | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `fundingRate`, `predictedFundingRate`, greeks         | `asNumberOrUndefined`                   | Keeps both `0` and negative values.                                                                                              |
-| `openInterest`, option `markPrice`                    | `asNumberOrUndefined`                   | Keeps `0`. Passes negative values through unchanged; clamp or reject only if recorded data shows bad negatives.                  |
-| `bestBidIV`, `bestAskIV`, `markIV`, `underlyingPrice` | `asPositiveNumberOrUndefined`           | Drops `0` and negative sentinels (such as Binance `-1.0`).                                                                       |
-| `lastPrice` on non-spread instruments                 | `asPositiveNumberOrUndefined`           | Drops `0` sent before the first trade.                                                                                           |
-| Quote sides (`book_ticker`, `option_summary`)         | `asQuoteSideOrUndefined(price, amount)` | Pass `{ allowNonPositivePrice: true }` for spreads and combos (see [Quote Sides](NORMALIZED_MAPPING_GUIDELINES.md#quote-sides)). |
-| L2 `book_change` level amount                         | `Number(value)`                         | See L2 negative-amount note below.                                                                                               |
-
-**L2 negative amounts:** add negative-amount handling only when recorded data shows negative values:
-
-- If the sign encodes the book side (Bitfinex, Gate.io Futures), emit `Math.abs(value)` on that side.
-- If the exchange emits negative floating-point dust on cleared levels (BingX Spot), clamp with `Math.max(0, Number(value))` so `0` removes the level. `OrderBook` also treats `amount <= 0` as removal as a safety net against corrupted or historical inputs.
-
-## Quote Side Example
-
-```ts
-// Non-spread instruments:
-const bid = asQuoteSideOrUndefined(raw.bidPrice, raw.bidSize)
-const ask = asQuoteSideOrUndefined(raw.askPrice, raw.askSize)
-
-// Spreads and combos where 0 and negative prices are real (reuse a module-level const):
-const ALLOW_NON_POSITIVE_PRICE = { allowNonPositivePrice: true } as const
-const spreadBid = asQuoteSideOrUndefined(raw.bidPrice, raw.bidSize, ALLOW_NON_POSITIVE_PRICE)
-
-const ticker = {
-  bidPrice: bid?.price,
-  bidAmount: bid?.amount,
-  askPrice: ask?.price,
-  askAmount: ask?.amount
-}
-```
-
-## Stateful Mapper Note
-
-- `PendingTickerInfoHelper` update methods ignore `undefined` (leaving the previous cached value unchanged — a cached field cannot be cleared to `undefined`), and `updateTimestamp` ignores timestamps older than the last emitted timestamp to keep output monotonic.
-- `Map`-based caches (such as option `openInterest` or `markPrice`) typically skip storing `undefined`.
-
-When a cached field can legitimately change to `0`, parse it with `asNumberOrUndefined` so the `0` replaces the previous non-zero value:
-
-```ts
-pendingTickerInfo.updateFundingRate(asNumberOrUndefined(message.data.fundingRate))
-pendingTickerInfo.updateOpenInterest(asNumberOrUndefined(message.data.openInterest))
-```

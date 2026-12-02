@@ -1,5 +1,5 @@
 import { describe, test } from 'node:test'
-import { asNonZeroNumberOrUndefined, asNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined } from '../dist/handy.js'
+import { asNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined } from '../dist/handy.js'
 import {
   normalizeBookChanges,
   normalizeBookTickers,
@@ -19,13 +19,6 @@ describe('numeric parser contracts', () => {
     assert.strictEqual(asNumberOrUndefined(Number.NaN), undefined)
     assert.strictEqual(asNumberOrUndefined(''), undefined)
     assert.strictEqual(asNumberOrUndefined(null), undefined)
-
-    assert.strictEqual(asNonZeroNumberOrUndefined(0), undefined)
-    assert.strictEqual(asNonZeroNumberOrUndefined('0'), undefined)
-    assert.strictEqual(asNonZeroNumberOrUndefined('0.0'), undefined)
-    assert.strictEqual(asNonZeroNumberOrUndefined('-0.5'), -0.5)
-    assert.strictEqual(asNonZeroNumberOrUndefined(''), undefined)
-    assert.strictEqual(asNonZeroNumberOrUndefined('1.25'), 1.25)
 
     assert.strictEqual(asPositiveNumberOrUndefined(0), undefined)
     assert.strictEqual(asPositiveNumberOrUndefined('0.00'), undefined)
@@ -83,6 +76,51 @@ describe('numeric parser contracts', () => {
     ]
     assert.strictEqual(cf.lastPrice, undefined)
     assert.strictEqual(cf.openInterest, 5126)
+
+    // KuCoin Futures contractDetails cache must accept an update to openInterest: "0" instead of staying frozen on the old value.
+    const kucoinDerivMapper = normalizeDerivativeTickers('kucoin-futures', localTimestamp)
+    ;[
+      ...kucoinDerivMapper.map(
+        {
+          subject: 'contractDetails',
+          topic: '/contract/instrument:XBTUSDTM',
+          data: { symbol: 'XBTUSDTM', openInterest: '125' }
+        },
+        localTimestamp
+      )!
+    ]
+    const [kucoinOiNonZero] = [
+      ...kucoinDerivMapper.map(
+        {
+          subject: 'mark.index.price',
+          topic: '/contract/instrument:XBTUSDTM',
+          data: { granularity: 1000, indexPrice: 90000, markPrice: 90001, timestamp: 1795996801000 }
+        },
+        localTimestamp
+      )!
+    ]
+    assert.strictEqual(kucoinOiNonZero.openInterest, 125)
+    ;[
+      ...kucoinDerivMapper.map(
+        {
+          subject: 'contractDetails',
+          topic: '/contract/instrument:XBTUSDTM',
+          data: { symbol: 'XBTUSDTM', openInterest: '0' }
+        },
+        localTimestamp
+      )!
+    ]
+    const [kucoinOiZero] = [
+      ...kucoinDerivMapper.map(
+        {
+          subject: 'mark.index.price',
+          topic: '/contract/instrument:XBTUSDTM',
+          data: { granularity: 1000, indexPrice: 90000, markPrice: 90002, timestamp: 1795996802000 }
+        },
+        localTimestamp
+      )!
+    ]
+    assert.strictEqual(kucoinOiZero.openInterest, 0)
   })
 
   test('book_ticker mappers treat each quote side as a unit and preserve zero spread prices', () => {
@@ -410,6 +448,71 @@ describe('numeric parser contracts', () => {
     assert.strictEqual(deribitOpt.bestBidAmount, undefined)
     assert.strictEqual(deribitOpt.bestBidIV, undefined)
     assert.strictEqual(deribitOpt.bestAskIV, 55.2)
+
+    // Recorded Huobi DM Options (2020-12-01 BTC-USDT-201211-P-15000 vs 2021-03-05 BTC-USDT-210305-C-34000):
+    // when mark_price is 0 (uncomputed pricing model), zero greeks are placeholders -> undefined;
+    // when mark_price > 0 (computed deep ITM model), genuine zero greeks are preserved.
+    const huobiOptMapper = normalizeOptionsSummary('huobi-dm-options', new Date('2020-12-01T12:00:00.000Z'))
+    const [huobiUncomputed] = [
+      ...huobiOptMapper.map(
+        {
+          ch: 'market.BTC-USDT-201211-P-15000.option_market_index',
+          ts: 1606824000000,
+          data: {
+            contract_code: 'BTC-USDT-201211-P-15000',
+            option_right_type: 'P',
+            bid_one: 57.98,
+            ask_one: 0,
+            iv_bid_one: 0,
+            iv_ask_one: 0,
+            last_price: 108.61,
+            mark_price: 0,
+            iv_mark_price: 0,
+            delta: 0,
+            gamma: 0,
+            vega: 0,
+            theta: 0
+          }
+        },
+        new Date('2020-12-01T12:00:00.000Z')
+      )!
+    ]
+    assert.strictEqual(huobiUncomputed.bestBidPrice, 57.98)
+    assert.strictEqual(huobiUncomputed.markPrice, undefined)
+    assert.strictEqual(huobiUncomputed.delta, undefined)
+    assert.strictEqual(huobiUncomputed.gamma, undefined)
+    assert.strictEqual(huobiUncomputed.vega, undefined)
+    assert.strictEqual(huobiUncomputed.theta, undefined)
+
+    const [huobiComputed] = [
+      ...huobiOptMapper.map(
+        {
+          ch: 'market.BTC-USDT-210305-C-34000.option_market_index',
+          ts: 1614931140000,
+          data: {
+            contract_code: 'BTC-USDT-210305-C-34000',
+            option_right_type: 'C',
+            bid_one: 13500,
+            ask_one: 14500,
+            iv_bid_one: 0,
+            iv_ask_one: 0,
+            last_price: 14000,
+            mark_price: 14125.5,
+            iv_mark_price: 0.9,
+            delta: 1,
+            gamma: 0,
+            vega: 0,
+            theta: 0
+          }
+        },
+        new Date('2021-03-05T07:59:00.000Z')
+      )!
+    ]
+    assert.strictEqual(huobiComputed.markPrice, 14125.5)
+    assert.strictEqual(huobiComputed.delta, 1)
+    assert.strictEqual(huobiComputed.gamma, 0)
+    assert.strictEqual(huobiComputed.vega, 0)
+    assert.strictEqual(huobiComputed.theta, 0)
   })
 
   test('empty L2 snapshots and negative OrderBook amounts are handled consistently', () => {
@@ -477,6 +580,37 @@ describe('numeric parser contracts', () => {
     assert.strictEqual(krakenEpochDelete.timestamp, localTimestamp)
     krakenOrderBook.update(krakenEpochDelete)
     assert.strictEqual(krakenOrderBook.bestBid(), undefined)
+
+    // Coinbase L2 update with invalid 0001-01-01 timestamp right after snapshot must never be dropped.
+    const coinbaseMapper = normalizeBookChanges('coinbase', localTimestamp)
+    const [cbSnap] = [
+      ...coinbaseMapper.map(
+        {
+          type: 'snapshot',
+          product_id: 'BTC-EUR',
+          bids: [['9000', '1']],
+          asks: [['9010', '2']]
+        },
+        localTimestamp
+      )!
+    ]
+    const cbUpdateLocalTs = new Date('2026-11-30T00:00:00.100Z')
+    const [cbColdUpdate] = [
+      ...coinbaseMapper.map(
+        {
+          type: 'l2update',
+          product_id: 'BTC-EUR',
+          time: '0001-01-01T00:00:00.000000Z',
+          changes: [['buy', '9000', '0']]
+        },
+        cbUpdateLocalTs
+      )!
+    ]
+    assert.strictEqual(cbColdUpdate.timestamp, cbUpdateLocalTs)
+    const cbOrderBook = new OrderBook()
+    cbOrderBook.update(cbSnap)
+    cbOrderBook.update(cbColdUpdate)
+    assert.strictEqual(cbOrderBook.bestBid(), undefined)
 
     const orderBook = new OrderBook()
     orderBook.update({

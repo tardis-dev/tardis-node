@@ -1,4 +1,4 @@
-import { asNonZeroNumberOrUndefined, asQuoteSideOrUndefined, parseμs } from '../handy.ts'
+import { asPositiveNumberOrUndefined, asQuoteSideOrUndefined, parseμs } from '../handy.ts'
 import { BookChange, BookTicker, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -168,11 +168,11 @@ const krakenBookTickerMapper: Mapper<'kraken', BookTicker> = {
       symbol: message[3],
       exchange: 'kraken',
 
-      askAmount: asNonZeroNumberOrUndefined(askVolume),
-      askPrice: asNonZeroNumberOrUndefined(ask),
+      askAmount: asPositiveNumberOrUndefined(askVolume),
+      askPrice: asPositiveNumberOrUndefined(ask),
 
-      bidPrice: asNonZeroNumberOrUndefined(bid),
-      bidAmount: asNonZeroNumberOrUndefined(bidVolume),
+      bidPrice: asPositiveNumberOrUndefined(bid),
+      bidAmount: asPositiveNumberOrUndefined(bidVolume),
       timestamp,
       localTimestamp: localTimestamp
     }

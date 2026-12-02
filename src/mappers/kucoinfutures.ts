@@ -1,5 +1,5 @@
 import { debug } from '../debug.ts'
-import { asNonZeroNumberOrUndefined, asQuoteSideOrUndefined, CircularBuffer, upperCaseSymbols } from '../handy.ts'
+import { asNumberOrUndefined, asQuoteSideOrUndefined, CircularBuffer, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
@@ -323,7 +323,7 @@ class KucoinFuturesDerivativeTickerMapper implements Mapper<'kucoin-futures', De
     }
 
     if (message.subject === 'contractDetails') {
-      const openInterestValue = asNonZeroNumberOrUndefined(message.data.openInterest)
+      const openInterestValue = asNumberOrUndefined(message.data.openInterest)
       if (openInterestValue === undefined) {
         return
       }

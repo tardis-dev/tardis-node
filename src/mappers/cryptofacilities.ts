@@ -1,4 +1,4 @@
-import { asNonZeroNumberOrUndefined, asNumberOrUndefined, asPositiveNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
+import { asNumberOrUndefined, asPositiveNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -192,13 +192,13 @@ class CryptofacilitiesOptionsSummaryMapper implements Mapper<'cryptofacilities',
       strikePrice: Number(symbolParts.at(-2)),
       expirationDate: new Date(ticker.maturityTime),
 
-      bestBidPrice: asNonZeroNumberOrUndefined(ticker.bid),
-      bestBidAmount: asNonZeroNumberOrUndefined(ticker.bid_size),
-      bestBidIV: asNonZeroNumberOrUndefined(ticker.bid_iv),
+      bestBidPrice: asPositiveNumberOrUndefined(ticker.bid),
+      bestBidAmount: asPositiveNumberOrUndefined(ticker.bid_size),
+      bestBidIV: asPositiveNumberOrUndefined(ticker.bid_iv),
 
-      bestAskPrice: asNonZeroNumberOrUndefined(ticker.ask),
-      bestAskAmount: asNonZeroNumberOrUndefined(ticker.ask_size),
-      bestAskIV: asNonZeroNumberOrUndefined(ticker.ask_iv),
+      bestAskPrice: asPositiveNumberOrUndefined(ticker.ask),
+      bestAskAmount: asPositiveNumberOrUndefined(ticker.ask_size),
+      bestAskIV: asPositiveNumberOrUndefined(ticker.ask_iv),
 
       lastPrice: asPositiveNumberOrUndefined(ticker.last),
       openInterest: asNumberOrUndefined(ticker.openInterest),
@@ -272,10 +272,10 @@ class CryptofacilitiesBookTickerMapper implements Mapper<'cryptofacilities', Boo
       type: 'book_ticker',
       symbol: cryptofacilitiesTicker.product_id,
       exchange: 'cryptofacilities',
-      askAmount: asNonZeroNumberOrUndefined(cryptofacilitiesTicker.ask_size),
-      askPrice: asNonZeroNumberOrUndefined(cryptofacilitiesTicker.ask),
-      bidPrice: asNonZeroNumberOrUndefined(cryptofacilitiesTicker.bid),
-      bidAmount: asNonZeroNumberOrUndefined(cryptofacilitiesTicker.bid_size),
+      askAmount: asPositiveNumberOrUndefined(cryptofacilitiesTicker.ask_size),
+      askPrice: asPositiveNumberOrUndefined(cryptofacilitiesTicker.ask),
+      bidPrice: asPositiveNumberOrUndefined(cryptofacilitiesTicker.bid),
+      bidAmount: asPositiveNumberOrUndefined(cryptofacilitiesTicker.bid_size),
       timestamp: new Date(cryptofacilitiesTicker.time),
       localTimestamp: localTimestamp
     }

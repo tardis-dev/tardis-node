@@ -1,10 +1,4 @@
-import {
-  asNonZeroNumberOrUndefined,
-  asNumberOrUndefined,
-  asPositiveNumberOrUndefined,
-  asQuoteSideOrUndefined,
-  upperCaseSymbols
-} from '../handy.ts'
+import { asNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { getOkexOptionsFamilyOrIndex, getOkexOptionsUnderlyingIndex } from '../okexsymbols.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
@@ -363,11 +357,11 @@ class OkexV5BookTickerMapper implements Mapper<OKEX_EXCHANGES, BookTicker> {
         symbol: okexTicker.instId,
         exchange: this._exchange,
 
-        askAmount: asNonZeroNumberOrUndefined(okexTicker.askSz),
-        askPrice: asNonZeroNumberOrUndefined(okexTicker.askPx),
+        askAmount: asPositiveNumberOrUndefined(okexTicker.askSz),
+        askPrice: asPositiveNumberOrUndefined(okexTicker.askPx),
 
-        bidPrice: asNonZeroNumberOrUndefined(okexTicker.bidPx),
-        bidAmount: asNonZeroNumberOrUndefined(okexTicker.bidSz),
+        bidPrice: asPositiveNumberOrUndefined(okexTicker.bidPx),
+        bidAmount: asPositiveNumberOrUndefined(okexTicker.bidSz),
         timestamp: new Date(Number(okexTicker.ts)),
         localTimestamp: localTimestamp
       }
@@ -1128,24 +1122,24 @@ class OkexOptionSummaryMapper implements Mapper<'okex-options', OptionSummary> {
         strikePrice,
         expirationDate,
 
-        bestBidPrice: asNonZeroNumberOrUndefined(summary.best_bid),
-        bestBidAmount: asNonZeroNumberOrUndefined(summary.best_bid_size),
-        bestBidIV: asNonZeroNumberOrUndefined(summary.bid_vol),
+        bestBidPrice: asPositiveNumberOrUndefined(summary.best_bid),
+        bestBidAmount: asPositiveNumberOrUndefined(summary.best_bid_size),
+        bestBidIV: asPositiveNumberOrUndefined(summary.bid_vol),
 
-        bestAskPrice: asNonZeroNumberOrUndefined(summary.best_ask),
-        bestAskAmount: asNonZeroNumberOrUndefined(summary.best_ask_size),
-        bestAskIV: asNonZeroNumberOrUndefined(summary.ask_vol),
+        bestAskPrice: asPositiveNumberOrUndefined(summary.best_ask),
+        bestAskAmount: asPositiveNumberOrUndefined(summary.best_ask_size),
+        bestAskIV: asPositiveNumberOrUndefined(summary.ask_vol),
 
-        lastPrice: asNonZeroNumberOrUndefined(summary.last),
-        openInterest: asNonZeroNumberOrUndefined(summary.open_interest),
+        lastPrice: asPositiveNumberOrUndefined(summary.last),
+        openInterest: asNumberOrUndefined(summary.open_interest),
 
-        markPrice: asNonZeroNumberOrUndefined(summary.mark_price),
-        markIV: asNonZeroNumberOrUndefined(summary.mark_vol),
+        markPrice: asNumberOrUndefined(summary.mark_price),
+        markIV: asPositiveNumberOrUndefined(summary.mark_vol),
 
-        delta: asNonZeroNumberOrUndefined(summary.delta),
-        gamma: asNonZeroNumberOrUndefined(summary.gamma),
-        vega: asNonZeroNumberOrUndefined(summary.vega),
-        theta: asNonZeroNumberOrUndefined(summary.theta),
+        delta: asNumberOrUndefined(summary.delta),
+        gamma: asNumberOrUndefined(summary.gamma),
+        vega: asNumberOrUndefined(summary.vega),
+        theta: asNumberOrUndefined(summary.theta),
         rho: undefined,
 
         underlyingPrice: lastUnderlyingPrice,
@@ -1235,11 +1229,11 @@ class OkexBookTickerMapper implements Mapper<OKEX_EXCHANGES, BookTicker> {
         symbol: okexTicker.instrument_id,
         exchange: this._exchange,
 
-        askAmount: asNonZeroNumberOrUndefined(okexTicker.best_ask_size),
-        askPrice: asNonZeroNumberOrUndefined(okexTicker.best_ask),
+        askAmount: asPositiveNumberOrUndefined(okexTicker.best_ask_size),
+        askPrice: asPositiveNumberOrUndefined(okexTicker.best_ask),
 
-        bidPrice: asNonZeroNumberOrUndefined(okexTicker.best_bid),
-        bidAmount: asNonZeroNumberOrUndefined(okexTicker.best_bid_size),
+        bidPrice: asPositiveNumberOrUndefined(okexTicker.best_bid),
+        bidAmount: asPositiveNumberOrUndefined(okexTicker.best_bid_size),
         timestamp: new Date(okexTicker.timestamp),
         localTimestamp: localTimestamp
       }

@@ -1,4 +1,4 @@
-import { asNonZeroNumberOrUndefined, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
+import { asPositiveNumberOrUndefined, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -179,10 +179,10 @@ class GeminiV3BookTickerMapper implements Mapper<'gemini', BookTicker> {
       type: 'book_ticker',
       symbol: message.s.toUpperCase(),
       exchange: 'gemini',
-      askAmount: asNonZeroNumberOrUndefined(message.A),
-      askPrice: asNonZeroNumberOrUndefined(message.a),
-      bidAmount: asNonZeroNumberOrUndefined(message.B),
-      bidPrice: asNonZeroNumberOrUndefined(message.b),
+      askAmount: asPositiveNumberOrUndefined(message.A),
+      askPrice: asPositiveNumberOrUndefined(message.a),
+      bidAmount: asPositiveNumberOrUndefined(message.B),
+      bidPrice: asPositiveNumberOrUndefined(message.b),
       timestamp: fromMicroSecondsToDate(Math.floor(message.E / 1000)),
       localTimestamp
     }

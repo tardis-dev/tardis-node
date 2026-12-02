@@ -1,11 +1,4 @@
-import {
-  asNonZeroNumberOrUndefined,
-  asNumberOrUndefined,
-  asPositiveNumberOrUndefined,
-  asQuoteSideOrUndefined,
-  lowerCaseSymbols,
-  upperCaseSymbols
-} from '../handy.ts'
+import { asNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined, lowerCaseSymbols, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, OptionSummary, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -292,10 +285,10 @@ class BinanceEuropeanOptionSummaryMapper implements Mapper<'binance-european-opt
 
     const underlyingIndex = `${base}USDT`
 
-    const bestBidPrice = asNonZeroNumberOrUndefined(optionInfo.bo)
-    const bestBidIV = bestBidPrice !== undefined ? asNonZeroNumberOrUndefined(optionInfo.b) : undefined
-    const bestAskPrice = asNonZeroNumberOrUndefined(optionInfo.ao)
-    const bestAskIV = bestAskPrice !== undefined ? asNonZeroNumberOrUndefined(optionInfo.a) : undefined
+    const bestBidPrice = asPositiveNumberOrUndefined(optionInfo.bo)
+    const bestBidIV = bestBidPrice !== undefined ? asPositiveNumberOrUndefined(optionInfo.b) : undefined
+    const bestAskPrice = asPositiveNumberOrUndefined(optionInfo.ao)
+    const bestAskIV = bestAskPrice !== undefined ? asPositiveNumberOrUndefined(optionInfo.a) : undefined
 
     const optionSummary: OptionSummary = {
       type: 'option_summary',
@@ -306,24 +299,24 @@ class BinanceEuropeanOptionSummaryMapper implements Mapper<'binance-european-opt
       expirationDate,
 
       bestBidPrice,
-      bestBidAmount: asNonZeroNumberOrUndefined(optionInfo.bq),
-      bestBidIV: bestBidIV === -1 ? undefined : bestBidIV,
+      bestBidAmount: asPositiveNumberOrUndefined(optionInfo.bq),
+      bestBidIV,
 
       bestAskPrice,
-      bestAskAmount: asNonZeroNumberOrUndefined(optionInfo.aq),
-      bestAskIV: bestAskIV === -1 ? undefined : bestAskIV,
+      bestAskAmount: asPositiveNumberOrUndefined(optionInfo.aq),
+      bestAskIV,
 
-      lastPrice: asNonZeroNumberOrUndefined(optionInfo.c),
+      lastPrice: asPositiveNumberOrUndefined(optionInfo.c),
 
       openInterest: this._openInterests.get(optionInfo.s),
 
-      markPrice: asNonZeroNumberOrUndefined(optionInfo.mp),
+      markPrice: asNumberOrUndefined(optionInfo.mp),
       markIV: undefined,
 
-      delta: asNonZeroNumberOrUndefined(optionInfo.d),
-      gamma: asNonZeroNumberOrUndefined(optionInfo.g),
-      vega: asNonZeroNumberOrUndefined(optionInfo.v),
-      theta: asNonZeroNumberOrUndefined(optionInfo.t),
+      delta: asNumberOrUndefined(optionInfo.d),
+      gamma: asNumberOrUndefined(optionInfo.g),
+      vega: asNumberOrUndefined(optionInfo.v),
+      theta: asNumberOrUndefined(optionInfo.t),
       rho: undefined,
 
       underlyingPrice: this._indexPrices.get(underlyingIndex),

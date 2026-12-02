@@ -1,4 +1,4 @@
-import { asNonZeroNumberOrUndefined, asNumberOrUndefined, CircularBuffer, upperCaseSymbols } from '../handy.ts'
+import { asNumberOrUndefined, asPositiveNumberOrUndefined, CircularBuffer, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, FilterForExchange, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -511,6 +511,7 @@ class HuobiOptionsSummaryMapper implements Mapper<'huobi-dm-options', OptionSumm
 
     const lastUnderlyingPrice = this._indexPrices.get(underlying)
     const openInterest = this._openInterest.get(marketIndexMessage.data.contract_code)
+    const markPrice = asPositiveNumberOrUndefined(marketIndexMessage.data.mark_price)
 
     const optionSummary: OptionSummary = {
       type: 'option_summary',
@@ -520,26 +521,27 @@ class HuobiOptionsSummaryMapper implements Mapper<'huobi-dm-options', OptionSumm
       strikePrice: Number(symbolParts[4]),
       expirationDate,
 
-      bestBidPrice: asNonZeroNumberOrUndefined(marketIndexMessage.data.bid_one),
+      bestBidPrice: asPositiveNumberOrUndefined(marketIndexMessage.data.bid_one),
 
       bestBidAmount: undefined,
-      bestBidIV: asNonZeroNumberOrUndefined(marketIndexMessage.data.iv_bid_one),
+      bestBidIV: asPositiveNumberOrUndefined(marketIndexMessage.data.iv_bid_one),
 
-      bestAskPrice: asNonZeroNumberOrUndefined(marketIndexMessage.data.ask_one),
+      bestAskPrice: asPositiveNumberOrUndefined(marketIndexMessage.data.ask_one),
       bestAskAmount: undefined,
-      bestAskIV: asNonZeroNumberOrUndefined(marketIndexMessage.data.iv_ask_one),
+      bestAskIV: asPositiveNumberOrUndefined(marketIndexMessage.data.iv_ask_one),
 
-      lastPrice: asNonZeroNumberOrUndefined(marketIndexMessage.data.last_price),
+      lastPrice: asPositiveNumberOrUndefined(marketIndexMessage.data.last_price),
 
       openInterest,
 
-      markPrice: marketIndexMessage.data.mark_price > 0 ? asNonZeroNumberOrUndefined(marketIndexMessage.data.mark_price) : undefined,
-      markIV: asNonZeroNumberOrUndefined(marketIndexMessage.data.iv_mark_price),
+      markPrice,
+      markIV: asPositiveNumberOrUndefined(marketIndexMessage.data.iv_mark_price),
 
-      delta: asNonZeroNumberOrUndefined(marketIndexMessage.data.delta),
-      gamma: asNonZeroNumberOrUndefined(marketIndexMessage.data.gamma),
-      vega: asNonZeroNumberOrUndefined(marketIndexMessage.data.vega),
-      theta: asNonZeroNumberOrUndefined(marketIndexMessage.data.theta),
+      // When Huobi did not price an option, it emitted 0 for mark_price, iv_mark_price, and all greeks.
+      delta: markPrice !== undefined ? asNumberOrUndefined(marketIndexMessage.data.delta) : undefined,
+      gamma: markPrice !== undefined ? asNumberOrUndefined(marketIndexMessage.data.gamma) : undefined,
+      vega: markPrice !== undefined ? asNumberOrUndefined(marketIndexMessage.data.vega) : undefined,
+      theta: markPrice !== undefined ? asNumberOrUndefined(marketIndexMessage.data.theta) : undefined,
       rho: undefined,
 
       underlyingPrice: lastUnderlyingPrice,
@@ -586,11 +588,11 @@ class HuobiBookTickerMapper implements Mapper<'huobi' | 'huobi-dm' | 'huobi-dm-s
         symbol,
         exchange: this._exchange,
 
-        askAmount: asNonZeroNumberOrUndefined(message.tick.askSize),
-        askPrice: asNonZeroNumberOrUndefined(message.tick.ask),
+        askAmount: asPositiveNumberOrUndefined(message.tick.askSize),
+        askPrice: asPositiveNumberOrUndefined(message.tick.ask),
 
-        bidPrice: asNonZeroNumberOrUndefined(message.tick.bid),
-        bidAmount: asNonZeroNumberOrUndefined(message.tick.bidSize),
+        bidPrice: asPositiveNumberOrUndefined(message.tick.bid),
+        bidAmount: asPositiveNumberOrUndefined(message.tick.bidSize),
         timestamp: new Date(message.tick.quoteTime),
         localTimestamp: localTimestamp
       }
@@ -600,11 +602,11 @@ class HuobiBookTickerMapper implements Mapper<'huobi' | 'huobi-dm' | 'huobi-dm-s
         symbol,
         exchange: this._exchange,
 
-        askAmount: asNonZeroNumberOrUndefined(message.tick.ask?.[1]),
-        askPrice: asNonZeroNumberOrUndefined(message.tick.ask?.[0]),
+        askAmount: asPositiveNumberOrUndefined(message.tick.ask?.[1]),
+        askPrice: asPositiveNumberOrUndefined(message.tick.ask?.[0]),
 
-        bidPrice: asNonZeroNumberOrUndefined(message.tick.bid?.[0]),
-        bidAmount: asNonZeroNumberOrUndefined(message.tick.bid?.[1]),
+        bidPrice: asPositiveNumberOrUndefined(message.tick.bid?.[0]),
+        bidAmount: asPositiveNumberOrUndefined(message.tick.bid?.[1]),
         timestamp: new Date(message.tick.ts),
         localTimestamp: localTimestamp
       }
