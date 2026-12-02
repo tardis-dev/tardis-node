@@ -270,11 +270,16 @@ class KrakenV2BookChangeMapper implements Mapper<'kraken', BookChange> {
 
   *map(message: KrakenV2Book, localTimestamp: Date): IterableIterator<BookChange> {
     for (const book of message.data) {
-      const timestamp = new Date(book.timestamp)
+      let timestamp = new Date(book.timestamp)
       if (timestamp.valueOf() === 0) {
-        continue
+        if (message.type !== 'snapshot') {
+          continue
+        }
+        // Keep epoch-0 snapshots with localTimestamp so OrderBook still initializes/resets.
+        timestamp = localTimestamp
+      } else {
+        timestamp.μs = parseμs(book.timestamp)
       }
-      timestamp.μs = parseμs(book.timestamp)
 
       yield {
         type: 'book_change',

@@ -416,12 +416,12 @@ class BinanceEuropeanOptionSummaryMapperV2 implements Mapper<'binance-european-o
       const bestAskIV = ask !== undefined ? asPositiveNumberOrUndefined(markData.a) : undefined
 
       const markPrice = asNumberOrUndefined(markData.mp)
-      const markIV = asNonZeroNumberOrUndefined(markData.vo)
+      const markIV = asPositiveNumberOrUndefined(markData.vo)
       const delta = asNumberOrUndefined(markData.d)
       const gamma = asNumberOrUndefined(markData.g)
       const vega = asNumberOrUndefined(markData.v)
       const theta = asNumberOrUndefined(markData.t)
-      const underlyingPrice = asNonZeroNumberOrUndefined(markData.i) // Index price is included in mark price data
+      const underlyingPrice = asPositiveNumberOrUndefined(markData.i) // Index price is included in mark price data
 
       const optionSummary: OptionSummary = {
         type: 'option_summary',

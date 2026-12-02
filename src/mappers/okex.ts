@@ -640,7 +640,7 @@ class OkexV5OptionSummaryMapper implements Mapper<'okex-options', OptionSummary>
       for (const dataMessage of message.data) {
         const indexTickerMessage = dataMessage as OkexV5IndexTickerMessage['data'][0]
 
-        const lastIndexPrice = asNonZeroNumberOrUndefined(indexTickerMessage.idxPx)
+        const lastIndexPrice = asPositiveNumberOrUndefined(indexTickerMessage.idxPx)
         if (lastIndexPrice !== undefined) {
           this._indexPrices.set(indexTickerMessage.instId, lastIndexPrice)
         }
@@ -713,17 +713,18 @@ class OkexV5OptionSummaryMapper implements Mapper<'okex-options', OptionSummary>
 
           bestBidPrice: bid?.price,
           bestBidAmount: bid?.amount,
-          bestBidIV: lastTickerInfo === undefined || bid !== undefined ? asNonZeroNumberOrUndefined(summary.bidVol) : undefined,
+          // OKX sends quotes (tickers) and IV (opt-summary) on separate async channels; keep opt-summary IV directly.
+          bestBidIV: asPositiveNumberOrUndefined(summary.bidVol),
 
           bestAskPrice: ask?.price,
           bestAskAmount: ask?.amount,
-          bestAskIV: lastTickerInfo === undefined || ask !== undefined ? asNonZeroNumberOrUndefined(summary.askVol) : undefined,
+          bestAskIV: asPositiveNumberOrUndefined(summary.askVol),
 
           lastPrice: asPositiveNumberOrUndefined(lastTickerInfo?.last),
           openInterest: lastOpenInterest,
 
           markPrice: lastMarkPrice,
-          markIV: asNonZeroNumberOrUndefined(summary.markVol),
+          markIV: asPositiveNumberOrUndefined(summary.markVol),
 
           delta: asNumberOrUndefined(summary.delta),
           gamma: asNumberOrUndefined(summary.gamma),

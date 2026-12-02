@@ -1,10 +1,4 @@
-import {
-  asNonZeroNumberOrUndefined,
-  asNumberOrUndefined,
-  asPositiveNumberOrUndefined,
-  asQuoteSideOrUndefined,
-  upperCaseSymbols
-} from '../handy.ts'
+import { asNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { BybitSpotBookChangeMapper, BybitSpotBookTickerMapper, BybitSpotTradesMapper } from './bybitspot.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
@@ -398,17 +392,17 @@ class BybitV5OptionSummaryMapper implements Mapper<'bybit-options', OptionSummar
 
       bestBidPrice: bid?.price,
       bestBidAmount: bid?.amount,
-      bestBidIV: bid !== undefined ? asNonZeroNumberOrUndefined(message.data.bidIv) : undefined,
+      bestBidIV: bid !== undefined ? asPositiveNumberOrUndefined(message.data.bidIv) : undefined,
 
       bestAskPrice: ask?.price,
       bestAskAmount: ask?.amount,
-      bestAskIV: ask !== undefined ? asNonZeroNumberOrUndefined(message.data.askIv) : undefined,
+      bestAskIV: ask !== undefined ? asPositiveNumberOrUndefined(message.data.askIv) : undefined,
 
       lastPrice: asPositiveNumberOrUndefined(message.data.lastPrice),
       openInterest: asNumberOrUndefined(message.data.openInterest),
 
       markPrice: asNumberOrUndefined(message.data.markPrice),
-      markIV: asNonZeroNumberOrUndefined(message.data.markPriceIv),
+      markIV: asPositiveNumberOrUndefined(message.data.markPriceIv),
 
       delta: asNumberOrUndefined(message.data.delta),
       gamma: asNumberOrUndefined(message.data.gamma),
@@ -416,7 +410,7 @@ class BybitV5OptionSummaryMapper implements Mapper<'bybit-options', OptionSummar
       theta: asNumberOrUndefined(message.data.theta),
       rho: undefined,
 
-      underlyingPrice: asNonZeroNumberOrUndefined(message.data.underlyingPrice),
+      underlyingPrice: asPositiveNumberOrUndefined(message.data.underlyingPrice),
       underlyingIndex: '',
       timestamp: new Date(message.ts),
       localTimestamp: localTimestamp

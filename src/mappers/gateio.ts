@@ -1,5 +1,5 @@
 import { debug } from '../debug.ts'
-import { CircularBuffer, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
+import { asQuoteSideOrUndefined, CircularBuffer, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, Exchange, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -269,15 +269,17 @@ class GateIOV4BookTickerMapper implements Mapper<'gate-io', BookTicker> {
 
   *map(bookTickerResponse: GateV4BookTicker, localTimestamp: Date) {
     const gateBookTicker = bookTickerResponse.result
+    const ask = asQuoteSideOrUndefined(gateBookTicker.a, gateBookTicker.A)
+    const bid = asQuoteSideOrUndefined(gateBookTicker.b, gateBookTicker.B)
 
     const ticker: BookTicker = {
       type: 'book_ticker',
       symbol: gateBookTicker.s,
       exchange: this._exchange,
-      askAmount: gateBookTicker.A !== undefined ? Number(gateBookTicker.A) : undefined,
-      askPrice: gateBookTicker.a !== undefined ? Number(gateBookTicker.a) : undefined,
-      bidPrice: gateBookTicker.b !== undefined ? Number(gateBookTicker.b) : undefined,
-      bidAmount: gateBookTicker.B !== undefined ? Number(gateBookTicker.B) : undefined,
+      askAmount: ask?.amount,
+      askPrice: ask?.price,
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
       timestamp: gateBookTicker.t !== undefined ? new Date(gateBookTicker.t) : localTimestamp,
       localTimestamp: localTimestamp
     }

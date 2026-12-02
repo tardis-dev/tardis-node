@@ -1,4 +1,4 @@
-import { asNonZeroNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined } from '../handy.ts'
+import { asPositiveNumberOrUndefined, asQuoteSideOrUndefined } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -225,17 +225,17 @@ class DeribitOptionSummaryMapper implements Mapper<'deribit', OptionSummary> {
 
       bestBidPrice: bid?.price,
       bestBidAmount: bid?.amount,
-      bestBidIV: bid !== undefined ? asNonZeroNumberOrUndefined(optionInfo.bid_iv) : undefined,
+      bestBidIV: bid !== undefined ? asPositiveNumberOrUndefined(optionInfo.bid_iv) : undefined,
 
       bestAskPrice: ask?.price,
       bestAskAmount: ask?.amount,
-      bestAskIV: ask !== undefined ? asNonZeroNumberOrUndefined(optionInfo.ask_iv) : undefined,
+      bestAskIV: ask !== undefined ? asPositiveNumberOrUndefined(optionInfo.ask_iv) : undefined,
 
       lastPrice: asPositiveNumberOrUndefined(optionInfo.last_price),
       openInterest: optionInfo.open_interest,
 
       markPrice: optionInfo.mark_price,
-      markIV: optionInfo.mark_iv,
+      markIV: asPositiveNumberOrUndefined(optionInfo.mark_iv),
 
       delta: optionInfo.greeks.delta,
       gamma: optionInfo.greeks.gamma,
@@ -243,7 +243,7 @@ class DeribitOptionSummaryMapper implements Mapper<'deribit', OptionSummary> {
       theta: optionInfo.greeks.theta,
       rho: optionInfo.greeks.rho,
 
-      underlyingPrice: optionInfo.underlying_price,
+      underlyingPrice: asPositiveNumberOrUndefined(optionInfo.underlying_price),
       underlyingIndex: optionInfo.underlying_index,
 
       timestamp: new Date(optionInfo.timestamp),
@@ -302,6 +302,8 @@ const deribitLiquidationsMapper: Mapper<'deribit', Liquidation> = {
   }
 }
 
+const ALLOW_NON_POSITIVE_PRICE = { allowNonPositivePrice: true } as const
+
 const deribitBookTickerMapper: Mapper<'deribit', BookTicker> = {
   canHandle(message: any) {
     const channel = message.params !== undefined ? (message.params.channel as string | undefined) : undefined
@@ -326,8 +328,8 @@ const deribitBookTickerMapper: Mapper<'deribit', BookTicker> = {
   *map(message: DeribitTickerMessage, localTimestamp: Date): IterableIterator<BookTicker> {
     const deribitTicker = message.params.data
     // Deribit combos and futures spreads can quote at 0 or negative prices; size > 0 decides side presence.
-    const ask = asQuoteSideOrUndefined(deribitTicker.best_ask_price, deribitTicker.best_ask_amount, true)
-    const bid = asQuoteSideOrUndefined(deribitTicker.best_bid_price, deribitTicker.best_bid_amount, true)
+    const ask = asQuoteSideOrUndefined(deribitTicker.best_ask_price, deribitTicker.best_ask_amount, ALLOW_NON_POSITIVE_PRICE)
+    const bid = asQuoteSideOrUndefined(deribitTicker.best_bid_price, deribitTicker.best_bid_amount, ALLOW_NON_POSITIVE_PRICE)
 
     const ticker: BookTicker = {
       type: 'book_ticker',

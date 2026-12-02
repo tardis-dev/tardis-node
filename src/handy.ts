@@ -1088,10 +1088,10 @@ export function decimalPlaces(n: number) {
 
 /**
  * Parses optional numeric fields where:
- * * `0` **is valid and preserved**
- * * `undefined`, `null`, `NaN`, `Infinity`, and `-Infinity` are treated as not valid and mapped to `undefined`
+ * * `0` and negative values **are valid and preserved**
+ * * `undefined`, `null`, `''`, `NaN`, `Infinity`, and `-Infinity` map to `undefined`
  *
- * Use for nullable/optional numeric fields such as open interest, funding rates, and greeks.
+ * Use for nullable/optional numeric fields such as open interest, option mark prices, funding rates, and greeks.
  */
 export function asNumberOrUndefined(val: string | number | undefined | null) {
   if (val === undefined || val === null || val === '') {
@@ -1107,27 +1107,20 @@ export function asNumberOrUndefined(val: string | number | undefined | null) {
 }
 
 /**
- * Parses optional numeric fields where `0` means no value while negative values may be real.
- * `0`, `undefined`, `null`, `''`, `NaN`, `Infinity`, and `-Infinity` map to `undefined`.
+ * Legacy optional numeric helper kept for untouched older mappers (including historical option greeks
+ * that can be negative while using `0` as a sentinel).
+ * For new and modified mappers, use `asNumberOrUndefined` or `asPositiveNumberOrUndefined`.
  */
 export function asNonZeroNumberOrUndefined(val: string | number | undefined | null) {
-  if (val === undefined || val === null || val === '' || val === 0) {
-    return
-  }
-
-  if (typeof val === 'number') {
-    return Number.isFinite(val) ? val : undefined
-  }
-
-  const asNumber = Number(val)
-  return Number.isFinite(asNumber) && asNumber !== 0 ? asNumber : undefined
+  const asNumber = asNumberOrUndefined(val)
+  return asNumber !== undefined && asNumber !== 0 ? asNumber : undefined
 }
 
 /**
  * Parses optional numeric fields where only strictly positive numbers (`> 0`) are valid.
  * `0`, negative values, `undefined`, `null`, `''`, `NaN`, `Infinity`, and `-Infinity` map to `undefined`.
  *
- * Use for quote sizes, single-instrument prices, and `lastPrice` where `0` or negative values mean no value.
+ * Use for quote sizes, non-spread prices, `lastPrice`, IV fields, and `underlyingPrice`.
  */
 export function asPositiveNumberOrUndefined(val: string | number | undefined | null) {
   const asNumber = asNumberOrUndefined(val)
@@ -1137,19 +1130,19 @@ export function asPositiveNumberOrUndefined(val: string | number | undefined | n
 /**
  * Parses a quote side (`price` + `amount`) as one pair.
  * Returns `{ price, amount }` only when `amount > 0` and `price` is valid; otherwise `undefined`.
- * Set `allowNonPositivePrice` to `true` for spreads and combos where `0` or negative prices are real.
+ * Pass `{ allowNonPositivePrice: true }` for spreads and combos where `0` or negative prices are real.
  */
 export function asQuoteSideOrUndefined(
   rawPrice: string | number | undefined | null,
   rawAmount: string | number | undefined | null,
-  allowNonPositivePrice = false
+  options?: { allowNonPositivePrice?: boolean }
 ): { price: number; amount: number } | undefined {
   const amount = asPositiveNumberOrUndefined(rawAmount)
   if (amount === undefined) {
     return
   }
 
-  const price = allowNonPositivePrice ? asNumberOrUndefined(rawPrice) : asPositiveNumberOrUndefined(rawPrice)
+  const price = options?.allowNonPositivePrice ? asNumberOrUndefined(rawPrice) : asPositiveNumberOrUndefined(rawPrice)
   if (price === undefined) {
     return
   }

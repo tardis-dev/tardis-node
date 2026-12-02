@@ -119,17 +119,17 @@ class PolymarketBookTickerMapper implements Mapper<'polymarket', BookTicker> {
   }
 
   *map(message: PolymarketClobBestBidAskMessage, localTimestamp: Date): IterableIterator<BookTicker> {
-    const rawBid = asPositiveNumberOrUndefined(message.best_bid)
-    const rawAsk = asPositiveNumberOrUndefined(message.best_ask)
+    const bid = asPositiveNumberOrUndefined(message.best_bid)
+    const ask = asPositiveNumberOrUndefined(message.best_ask)
 
     yield {
       type: 'book_ticker',
       symbol: message.asset_id,
       exchange: 'polymarket',
       // Polymarket CLOB prices lie strictly inside (0, 1); "0" and "1" signal an empty book side.
-      bidPrice: rawBid !== undefined && rawBid < 1 ? rawBid : undefined,
+      bidPrice: bid !== undefined && bid < 1 ? bid : undefined,
       bidAmount: undefined,
-      askPrice: rawAsk !== undefined && rawAsk < 1 ? rawAsk : undefined,
+      askPrice: ask !== undefined && ask < 1 ? ask : undefined,
       askAmount: undefined,
       timestamp: new Date(Number(message.timestamp)),
       localTimestamp
