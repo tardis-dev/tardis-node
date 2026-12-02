@@ -395,6 +395,7 @@ class BitfinexBookTickerMapper implements Mapper<'bitfinex' | 'bitfinex-derivati
       return
     }
 
+    // Bitfinex ticker BID_SIZE/ASK_SIZE report the sum of up to 25 top levels, not only top-of-book.
     const [rawBidPrice, rawBidAmount, rawAskPrice, rawAskAmount] = tickerData
     const ask = asQuoteSideOrUndefined(rawAskPrice, rawAskAmount)
     const bid = asQuoteSideOrUndefined(rawBidPrice, rawBidAmount)

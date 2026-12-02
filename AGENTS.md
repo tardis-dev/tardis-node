@@ -40,7 +40,7 @@ The default suite includes one short, fixed replay through the public Tardis API
 - [ARCHITECTURE.md](ARCHITECTURE.md) — async iterators, replay pipeline, mapper system, order book
 - [ADD_NEW_EXCHANGE.md](ADD_NEW_EXCHANGE.md) — add mappers and realtime feed for a new exchange
 - [NORMALIZED_MAPPING_GUIDELINES.md](NORMALIZED_MAPPING_GUIDELINES.md) — normalized mapper semantics and snapshot alignment rules
-- [EXCHANGE_NUMERIC_FIELDS.md](EXCHANGE_NUMERIC_FIELDS.md) — numeric parsing helpers, big-int precision, and default parsers by field
+- [EXCHANGE_NUMERIC_FIELDS.md](EXCHANGE_NUMERIC_FIELDS.md) — numeric parsing helpers and pre-mapper integer precision
 
 ## Publishing
 

@@ -1,20 +1,16 @@
 # Normalized Mapping Guidelines
 
-Use this when implementing or reviewing `src/mappers/{exchange}.ts`. [ADD_NEW_EXCHANGE.md](ADD_NEW_EXCHANGE.md) owns the workflow; this document owns normalized mapper semantics, and [EXCHANGE_NUMERIC_FIELDS.md](EXCHANGE_NUMERIC_FIELDS.md) owns TypeScript parsing helpers, cache notes, and pre-mapper JSON precision.
-
-Normalized fields feed `OrderBook`, CSV datasets, and customer models directly, so a fabricated or silently dropped value corrupts downstream output. Exchanges encode "no value" inconsistently (`0`, `-1`, `""`, `null`, a zero-size quote side, or an invalid timestamp), while for other fields `0` or a negative number is a real market state (open interest, funding rates, greeks, spread prices). For every field, verify the exchange contract against docs and recorded data so the mapper emits real values unchanged, emits `undefined` when the exchange reported nothing, and never drops valid book updates.
-
-These rules apply to new and modified mappers. Older untouched mappers may predate them (for example parsing quote sides field by field); change existing mapper behavior only with recorded-data evidence. Mechanical helper renames alone do not require rewriting legacy mappers.
+Use this when implementing or reviewing `src/mappers/{exchange}.ts`. [ADD_NEW_EXCHANGE.md](ADD_NEW_EXCHANGE.md) owns the workflow; this document owns normalized mapper semantics, and [EXCHANGE_NUMERIC_FIELDS.md](EXCHANGE_NUMERIC_FIELDS.md) owns numeric parsing helpers and pre-mapper integer precision.
 
 ## General Rules
 
 - Map fields only when the exchange field has the same meaning as the normalized type. Leave ambiguous fields unmapped until docs or captured messages confirm the meaning.
 - Preserve exchange identifiers without losing precision. Prefer strings when the exchange provides string ids.
 - Use the exchange event timestamp for `timestamp`. Use `localTimestamp` only when the exchange does not provide a usable event time. Never replace `localTimestamp`.
-- Never drop a valid L2 `book_change` solely because its event time is missing or invalid (such as `1970-01-01`, `0001-01-01`, or a malformed timestamp): fall back to `localTimestamp` (or a prior valid timestamp) so `OrderBook` never misses a reset or level change. Skip an L2 frame only during snapshot-delta alignment for updates older than the snapshot, or when recorded data proves the frame is an invalid placeholder rather than a real book update (for example Gate.io `id: 0, t: 0` or OKX Spreads `seqId: -1, ts: "0"` emitted between full snapshots). For stateless `book_ticker` feeds, skip verified inactive-symbol placeholder frames (such as Kraken `cancel_only` pairs).
+- Never drop a valid L2 `book_change` because its event time is missing or invalid; use `localTimestamp` (or the last valid timestamp) so `OrderBook` never misses a reset or level change. Skip an L2 message only when it is older than the snapshot, or when recorded data shows it is not a real book update; explain such a skip in a comment in the mapper.
 - Do not add fallback fields, default values, sequence branches, or type coercion unless official docs, captured messages, or recorder output show that variant.
 - If an exchange changes raw API format over time, keep mapper implementations date-based and separate even when Tardis channel names stay the same. Do not mix old and new payload fields in one parser branch unless the same upstream API version documents both variants.
-- When normalized output is built from multiple partial messages, use existing state helper patterns and pick one payload type to own the output timestamp. Side-channel updates should update cached state only unless they are intentionally chosen as normalized output sources and their timestamp and field semantics are validated.
+- When normalized output is built from multiple partial messages, use existing state helper patterns and pick one payload type to provide the output timestamp. Other channels should update cached state only unless they are intentionally chosen as output sources and their timestamp and field semantics are validated.
 
 ## Filters
 
@@ -24,7 +20,7 @@ These rules apply to new and modified mappers. Older untouched mappers may preda
 - Transform symbols only when a channel publishes the same instrument under a different identifier, such as an underlying index or a `MARK:` prefix. Use `symbols.map(...)` so `[]` stays `[]`.
 - For a global channel that takes no symbols, such as Bitfinex liquidations, return `symbols: []`; the real-time feed subscribes globally.
 - `canHandle` routes messages by channel, not by symbol pattern.
-- `map` decides output. Let one channel that exists only for the relevant instruments own the emitted message, and let other channels only update cached state.
+- `map` decides output. Let one channel that exists only for the relevant instruments emit the normalized message, and let other channels only update cached state.
 
 Backpack derivative tickers are the reference implementation: `markPrice` emits; `ticker` and `openInterest` only update cached state.
 
@@ -32,33 +28,32 @@ Backpack derivative tickers are the reference implementation: `markPrice` emits;
 
 - **Trades**: `side` is liquidity taker side. `buy` means the aggressor bought; `sell` means the aggressor sold. Invert maker-side flags when needed. If a trade channel sends a recent-trades snapshot followed by updates, map only updates unless the exchange has no incremental trade variant.
 - **Book changes**: `book_change` is L2 market-by-price data (and the source for `quotes` and `book_snapshot_*` datasets via `OrderBook`). `isSnapshot=true` means consumers discard prior book state. `isSnapshot=false` means consumers apply absolute price-level amounts. `amount=0` removes the level. Never emit a negative amount.
-- **Book tickers**: `book_ticker` comes from native top-of-book or BBO feeds (separate from L2-derived `quotes`). Do not expose `book_ticker` from a generic ticker just because it contains bid and ask fields unless API metadata and captured payloads show that this is the intended top-of-book product. Note that Bitfinex ticker sizes (`BID_SIZE`/`ASK_SIZE`) report the sum of up to 25 top levels rather than only top-of-book.
-- **Derivative tickers**: keep `lastPrice`, `openInterest`, `indexPrice`, `markPrice`, funding fields, and predicted funding fields aligned with exchange meaning. `fundingRate` and `predictedFundingRate` are normalized to decimals (divide percentage feeds by `100`). `fundingTimestamp` is the next funding event timestamp. If funding, mark, index, or open interest arrive on different cadences, inspect live or recorded data for stale values and timestamp regressions before deciding which messages should emit.
+- **Book tickers**: `book_ticker` comes from native top-of-book (best bid and offer, BBO) feeds, separate from L2-derived `quotes`. Do not expose `book_ticker` from a generic ticker just because it contains bid and ask fields unless API metadata and captured payloads show that this is the intended top-of-book product.
+- **Derivative tickers**: keep `lastPrice`, `openInterest`, `indexPrice`, `markPrice`, funding fields, and predicted funding fields aligned with exchange meaning. `fundingRate` and `predictedFundingRate` are normalized to decimals (divide percentage feeds by `100`). `fundingTimestamp` is the next funding event timestamp. If funding, mark, index, or open interest arrive at different times, inspect live or recorded data for stale values and timestamp regressions before deciding which messages should emit.
 - **Liquidations**: `side` is liquidation side. `buy` means a short position was liquidated; `sell` means a long position was liquidated. Do not copy an exchange order side unless it has that meaning.
-- **Option summaries**: prefer explicit instrument metadata such as `indexAsset` or underlying asset fields over symbol parsing when the exchange provides it. IV fields (`markIV`, `bestBidIV`, `bestAskIV`) keep the exchange's native unit (for example Deribit reports percentages such as `55.2`, while Bybit, OKX, and Binance report decimals such as `0.55`).
+- **Option summaries**: prefer explicit instrument metadata such as `indexAsset` or underlying asset fields over symbol parsing when the exchange provides it. Implied volatility (IV) fields (`markIV`, `bestBidIV`, `bestAskIV`) keep the exchange's native unit (percent or decimal, as sent).
 
 ## Missing, Zero and Negative Values
 
-Missing, `null`, `""`, or non-finite optional values always normalize to `undefined`. Whether `0` or a negative number is real depends on the field and the verified exchange contract:
+Optional numeric fields (`number | undefined` in `src/types.ts`) are `undefined` when the exchange sends nothing usable: missing, `null`, `""`, `NaN`, or infinity. Confirm what `0` and `< 0` mean in exchange docs and recorded data before choosing a parser:
 
-| Normalized field                                      | Semantics of `0` and `< 0`                                                                                | Real exchange case                                                                           |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `fundingRate`, `predictedFundingRate`                 | Both `0` and `< 0` are real market values.                                                                | HTX `estimated_rate: null` → `undefined` (not `0`); negative rates preserved.                |
-| `openInterest`                                        | `0` is real (no open contracts). Reject `< 0` only if recorded data shows bad negatives.                  | Bybit/OKX options send `"0"` while using `""` for missing fields.                            |
-| Option `markPrice` and greeks                         | `0` is real (deep OTM/ITM or expiring); signed greeks allow `< 0`. Gate if exchange uses `0` as unpriced. | Binance/Bybit deep ITM `delta: 1, gamma: 0`; Huobi options `mark_price: 0` = unpriced model. |
-| `lastPrice`, `indexPrice`, perp/future `markPrice`    | Strictly `> 0` on non-spread instruments; `0` means no trade or uninitialized market → `undefined`.       | CryptoFacilities `last: 0` before first trade → `undefined`.                                 |
-| `bestBidIV`, `bestAskIV`, `markIV`, `underlyingPrice` | Strictly `> 0` by default; drops `0` and negative sentinels unless the feed documents valid zero IV.      | Binance Options `b: "-1.0"` or `"-0.00000001"` when IV is unavailable → `undefined`.         |
-| Quote sides (`book_ticker`, `option_summary`)         | Each side is one price-and-amount unit (see rules below).                                                 | Binance `REU` `"0.00000000"`, Gate.io `""`, Kraken `qty: 0`, Deribit spread price `0`.       |
-| L2 `book_change` amount                               | `0` removes the price level; never emit `< 0`.                                                            | BingX Spot `-2.6e-8` cleared-level dust clamped to `0`.                                      |
+| Field                                                   | `0`               | `< 0`           |
+| ------------------------------------------------------- | ----------------- | --------------- |
+| `fundingRate`, `predictedFundingRate`                   | real              | real            |
+| `openInterest`                                          | real              | not expected    |
+| option `markPrice`, greeks                              | real              | real for greeks |
+| `lastPrice`, `indexPrice`, perpetual/future `markPrice` | no value          | no value        |
+| IV fields, `underlyingPrice`                            | no value          | no value        |
+| L2 `amount`                                             | removes the level | never emit      |
 
-**Quote sides** (`bidPrice`/`bidAmount`, `askPrice`/`askAmount` in `book_ticker`; `bestBid*`/`bestAsk*` in `option_summary`):
+Bid and ask sides (`book_ticker` and `option_summary`):
 
-- Check bid and ask separately, and emit both fields of a side or leave both `undefined`.
-- A side is present only when `amount > 0` and its price is valid: `price > 0` for non-spread instruments, or any finite price for spreads and combos (where `0` and negative prices are real). A zero or negative amount means no usable quote even when price is non-zero.
-- Feeds that publish prices without sizes (such as Polymarket `best_bid_ask`, where valid prices lie strictly inside `(0, 1)` and `0` / `1` mark an empty bid / ask, or Huobi options) reject empty-side boundary prices and leave amounts `undefined`.
-- Option summaries: when quotes and IV arrive in the same message (Deribit, Bybit, Binance European Options), emit `bestBidIV` / `bestAskIV` only when the matching side is present (`markIV` is independent). Do not gate IV against quotes cached from a separate asynchronous channel (such as OKX `tickers` vs `opt-summary`).
+- Price and amount of one side are a pair: emit both, or emit both as `undefined`.
+- A side is present only when `amount > 0` and its price is valid (`price > 0`, or any finite price for spreads and combos).
+- If a feed sends prices without amounts, validate the price alone and leave amounts `undefined`.
+- Emit `bestBidIV` / `bestAskIV` only when the matching side is present in the same message. Do not check IV against quotes cached from another channel.
 
-For the TypeScript helpers, real payload examples, stateful cache behavior, and pre-mapper JSON precision rules, see [EXCHANGE_NUMERIC_FIELDS.md](EXCHANGE_NUMERIC_FIELDS.md).
+If an exchange needs a different rule, explain why in a comment in its mapper, not here. For TypeScript parsing helpers, see [EXCHANGE_NUMERIC_FIELDS.md](EXCHANGE_NUMERIC_FIELDS.md).
 
 ## Book Snapshot Alignment
 

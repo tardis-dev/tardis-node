@@ -99,7 +99,7 @@ class CoinbaseBookChangMapper implements Mapper<'coinbase', BookChange> {
       let timestamp
       if (message.time !== undefined) {
         timestamp = new Date(message.time)
-        if (timestamp.valueOf() <= 0) {
+        if (!(timestamp.valueOf() > 0)) {
           timestamp = localTimestamp
           this._symbolLastTimestampMap.delete(message.product_id)
         } else {
@@ -125,7 +125,7 @@ class CoinbaseBookChangMapper implements Mapper<'coinbase', BookChange> {
       // in very rare cases, Coinbase was returning timestamps that aren't valid, like: "time":"0001-01-01T00:00:00.000000Z"
       // but l2update message was still valid and we need to process it, in such case use previous valid timestamp or localTimestamp
       let timestamp = new Date(message.time)
-      if (timestamp.valueOf() <= 0) {
+      if (!(timestamp.valueOf() > 0)) {
         timestamp = this._symbolLastTimestampMap.get(message.product_id) ?? localTimestamp
       } else {
         timestamp.μs = parseμs(message.time)

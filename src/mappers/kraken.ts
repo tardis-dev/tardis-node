@@ -312,6 +312,7 @@ class KrakenV2BookTickerMapper implements Mapper<'kraken', BookTicker> {
   *map(message: KrakenV2Ticker, localTimestamp: Date): IterableIterator<BookTicker> {
     for (const tickerMessage of message.data) {
       const timestamp = new Date(tickerMessage.timestamp)
+      // Skip Kraken V2 epoch-0 ticker placeholders (e.g. inactive cancel_only pairs with zero quotes).
       if (timestamp.valueOf() === 0) {
         continue
       }
