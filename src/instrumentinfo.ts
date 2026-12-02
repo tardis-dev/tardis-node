@@ -138,10 +138,8 @@ export interface InstrumentInfo {
   availableTo?: string
   /** date in ISO format, when the instrument was first listed on the exchange */
   listing?: string
-  /** in ISO format, only for futures and options */
+  /** in ISO format, for futures, options, expiring combos and prediction contracts, and perpetuals with a confirmed final settlement time */
   expiry?: string
-  /** expiration schedule type */
-  expirationType?: 'daily' | 'weekly' | 'next_week' | 'quarter' | 'next_quarter'
   /** the underlying index for derivatives */
   underlyingIndex?: string
   /** underlying asset class */
@@ -160,18 +158,16 @@ export interface InstrumentInfo {
   takerFee: number
   /** only for derivatives */
   inverse?: boolean
-  /** only for derivatives */
+  /** primarily for derivatives; also set on exchanges such as Bitnomial spot where spot orders trade in discrete contract lots */
   contractMultiplier?: number
   /** only for quanto instruments */
   quanto?: boolean
-  /** currency in which the derivative contract settles, when provided */
+  /** currency in which margin and PnL of a derivative settle, or in which a prediction contract pays out, when provided */
   settlementCurrency?: string
-  /** strike price, only for options */
+  /** strike price, for options and strike-based futures such as MOVE contracts */
   strikePrice?: number
   /** option type, only for options */
   optionType?: 'call' | 'put'
-  /** margin mode */
-  marginMode?: 'isolated' | 'cross'
   /** whether margin trading is supported (spot) */
   margin?: boolean
   /** if this instrument is an alias for another */
