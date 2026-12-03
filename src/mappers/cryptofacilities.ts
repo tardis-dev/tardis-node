@@ -204,7 +204,7 @@ class CryptofacilitiesOptionsSummaryMapper implements Mapper<'cryptofacilities',
       openInterest: asNumberOrUndefined(ticker.openInterest),
 
       markPrice: asNumberOrUndefined(ticker.markPrice),
-      markIV: asNumberOrUndefined(ticker.mark_iv),
+      markIV: asPositiveNumberOrUndefined(ticker.mark_iv),
 
       delta: asNumberOrUndefined(ticker.greeks.delta),
       gamma: asNumberOrUndefined(ticker.greeks.gamma),

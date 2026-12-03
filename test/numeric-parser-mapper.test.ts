@@ -218,6 +218,34 @@ describe('numeric values', () => {
       bestAskIV: 157.59
     })
 
+    // Recorded Crypto Facilities OF_ETHUSD_261127_1900_P (2026-11-27 08:00, expiry): mark_iv 0.0 means no IV.
+    const cf = mapOne(normalizeOptionsSummary('cryptofacilities', localTimestamp), {
+      time: 1795766400022,
+      product_id: 'OF_ETHUSD_261127_1900_P',
+      greeks: { delta: -1.0, gamma: null, theta: null, vega: null, rho: null },
+      bid_iv: 0.0,
+      ask_iv: 0.0,
+      mark_iv: 0.0,
+      feed: 'ticker',
+      bid: 0.0,
+      ask: 0.0,
+      bid_size: 0.0,
+      ask_size: 0.0,
+      index: 1733.36,
+      last: 0.0,
+      pair: 'ETH:USD',
+      openInterest: 0.0,
+      markPrice: 169.69881510122,
+      maturityTime: 1795766400000
+    })
+    assert.deepStrictEqual(pick(cf, ['markIV', 'markPrice', 'openInterest', 'delta', 'gamma']), {
+      markIV: undefined,
+      markPrice: 169.69881510122,
+      openInterest: 0,
+      delta: -1,
+      gamma: undefined
+    })
+
     // Recorded OKX V5 ETH-USD_UM-261204-2500-C (2026-11-30 00:00): the ask left the tickers channel before
     // a delayed opt-summary arrived; IV from opt-summary is kept.
     const okx = normalizeOptionsSummary('okex-options', localTimestamp)
