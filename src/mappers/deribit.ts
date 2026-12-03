@@ -302,8 +302,6 @@ const deribitLiquidationsMapper: Mapper<'deribit', Liquidation> = {
   }
 }
 
-const ALLOW_NON_POSITIVE_PRICE = { allowNonPositivePrice: true } as const
-
 const deribitBookTickerMapper: Mapper<'deribit', BookTicker> = {
   canHandle(message: any) {
     const channel = message.params !== undefined ? (message.params.channel as string | undefined) : undefined
@@ -328,8 +326,8 @@ const deribitBookTickerMapper: Mapper<'deribit', BookTicker> = {
   *map(message: DeribitTickerMessage, localTimestamp: Date): IterableIterator<BookTicker> {
     const deribitTicker = message.params.data
     // Deribit combos and futures spreads can quote at 0 or negative prices; size > 0 decides side presence.
-    const ask = asQuoteSideOrUndefined(deribitTicker.best_ask_price, deribitTicker.best_ask_amount, ALLOW_NON_POSITIVE_PRICE)
-    const bid = asQuoteSideOrUndefined(deribitTicker.best_bid_price, deribitTicker.best_bid_amount, ALLOW_NON_POSITIVE_PRICE)
+    const ask = asQuoteSideOrUndefined(deribitTicker.best_ask_price, deribitTicker.best_ask_amount, { allowNonPositivePrice: true })
+    const bid = asQuoteSideOrUndefined(deribitTicker.best_bid_price, deribitTicker.best_bid_amount, { allowNonPositivePrice: true })
 
     const ticker: BookTicker = {
       type: 'book_ticker',
