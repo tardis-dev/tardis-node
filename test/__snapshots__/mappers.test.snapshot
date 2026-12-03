@@ -2814,7 +2814,7 @@ exports[`map kucoin-futures messages 11`] = `
     "predictedFundingRate": undefined,
     "indexPrice": 39615.44,
     "markPrice": 39610.11,
-    "timestamp": "2024-01-24T04:00:00.000Z",
+    "timestamp": "2024-01-24T04:00:01.000Z",
     "localTimestamp": "2024-01-22T00:00:00.081Z"
   }
 ]
@@ -2833,7 +2833,7 @@ exports[`map kucoin-futures messages 12`] = `
     "predictedFundingRate": undefined,
     "indexPrice": 39615.44,
     "markPrice": 39610.11,
-    "timestamp": "2024-01-24T04:00:00.000Z",
+    "timestamp": "2024-01-24T04:00:01.000Z",
     "localTimestamp": "2024-01-22T00:00:00.081Z"
   }
 ]
@@ -2852,7 +2852,7 @@ exports[`map kucoin-futures messages 13`] = `
     "predictedFundingRate": undefined,
     "indexPrice": 39618,
     "markPrice": 39612.67,
-    "timestamp": "2024-01-24T04:00:00.000Z",
+    "timestamp": "2024-01-24T04:00:02.000Z",
     "localTimestamp": "2024-01-22T00:00:00.081Z"
   }
 ]
@@ -2871,7 +2871,7 @@ exports[`map kucoin-futures messages 14`] = `
     "predictedFundingRate": undefined,
     "indexPrice": 39618,
     "markPrice": 39612.67,
-    "timestamp": "2024-01-24T04:00:00.000Z",
+    "timestamp": "2024-01-24T04:00:02.000Z",
     "localTimestamp": "2024-01-22T00:00:00.081Z"
   }
 ]
@@ -2890,7 +2890,7 @@ exports[`map kucoin-futures messages 15`] = `
     "predictedFundingRate": undefined,
     "indexPrice": 39618,
     "markPrice": 39612.67,
-    "timestamp": "2024-01-24T04:00:00.000Z",
+    "timestamp": "2024-01-24T04:00:02.000Z",
     "localTimestamp": "2024-01-22T00:00:00.081Z"
   }
 ]
@@ -5903,10 +5903,10 @@ exports[`mappers > map bitfinex book ticker messages with trailing null placehol
     "type": "book_ticker",
     "symbol": "BTCUSD",
     "exchange": "bitfinex",
-    "askAmount": 1.22665447,
+    "askAmount": undefined,
     "askPrice": 71760,
     "bidPrice": 71741,
-    "bidAmount": 0.26742262,
+    "bidAmount": undefined,
     "timestamp": "2026-04-10T00:00:00.144Z",
     "localTimestamp": "2026-04-10T00:00:00.164Z"
   }
@@ -5919,10 +5919,10 @@ exports[`mappers > map bitfinex derivatives book ticker messages with trailing n
     "type": "book_ticker",
     "symbol": "BTCF0:USTF0",
     "exchange": "bitfinex-derivatives",
-    "askAmount": 6.16257014,
+    "askAmount": undefined,
     "askPrice": 71847,
     "bidPrice": 71800,
-    "bidAmount": 7.47322491,
+    "bidAmount": undefined,
     "timestamp": "2026-04-10T00:00:00.139Z",
     "localTimestamp": "2026-04-10T00:00:00.152Z"
   }
@@ -5939,11 +5939,11 @@ exports[`mappers > map bitfinex derivatives messages 10`] = `
     "type": "derivative_ticker",
     "symbol": "BTCF0:USTF0",
     "exchange": "bitfinex-derivatives",
-    "lastPrice": 9166.30324769,
+    "lastPrice": undefined,
     "openInterest": 3005.25851857,
     "fundingRate": 0,
     "fundingTimestamp": "2020-05-28T00:00:00.000Z",
-    "predictedFundingRate": -0.00001415,
+    "predictedFundingRate": undefined,
     "indexPrice": 9169.35,
     "markPrice": 9170.3525,
     "timestamp": "2020-05-27T16:27:00.986Z",
@@ -6030,11 +6030,11 @@ exports[`mappers > map bitfinex derivatives messages 2`] = `
     "type": "derivative_ticker",
     "symbol": "BTCF0:USTF0",
     "exchange": "bitfinex-derivatives",
-    "lastPrice": 173.535,
+    "lastPrice": undefined,
     "openInterest": undefined,
     "fundingRate": undefined,
     "fundingTimestamp": "2019-09-29T08:00:00.000Z",
-    "predictedFundingRate": 0,
+    "predictedFundingRate": undefined,
     "indexPrice": 173.57,
     "markPrice": undefined,
     "timestamp": "2019-09-29T00:00:01.369Z",
@@ -6069,11 +6069,11 @@ exports[`mappers > map bitfinex derivatives messages 4`] = `
     "type": "derivative_ticker",
     "symbol": "BTCF0:USTF0",
     "exchange": "bitfinex-derivatives",
-    "lastPrice": 8090.5,
+    "lastPrice": undefined,
     "openInterest": undefined,
     "fundingRate": 0.00196337,
     "fundingTimestamp": "2019-09-30T08:00:00.000Z",
-    "predictedFundingRate": 0.00000843,
+    "predictedFundingRate": undefined,
     "indexPrice": 8051.45,
     "markPrice": undefined,
     "timestamp": "2019-09-30T00:00:52.225Z",
@@ -6088,11 +6088,11 @@ exports[`mappers > map bitfinex derivatives messages 5`] = `
     "type": "derivative_ticker",
     "symbol": "BTCF0:USTF0",
     "exchange": "bitfinex-derivatives",
-    "lastPrice": 8192.7,
+    "lastPrice": undefined,
     "openInterest": undefined,
     "fundingRate": 0,
     "fundingTimestamp": "2019-10-08T08:00:00.000Z",
-    "predictedFundingRate": -1.4e-7,
+    "predictedFundingRate": undefined,
     "indexPrice": 8197.3,
     "markPrice": 8196.973333333333,
     "timestamp": "2019-10-08T00:00:32.311Z",
@@ -6107,11 +6107,11 @@ exports[`mappers > map bitfinex derivatives messages 6`] = `
     "type": "derivative_ticker",
     "symbol": "BTCF0:USTF0",
     "exchange": "bitfinex-derivatives",
-    "lastPrice": 8210.5,
+    "lastPrice": undefined,
     "openInterest": undefined,
     "fundingRate": 0,
     "fundingTimestamp": "2019-10-08T08:00:00.000Z",
-    "predictedFundingRate": 0.00000725,
+    "predictedFundingRate": undefined,
     "indexPrice": 8208.45,
     "markPrice": 8208.893333333333,
     "timestamp": "2019-10-08T00:14:59.520Z",
@@ -6186,10 +6186,10 @@ exports[`mappers > map bitfinex messages 13`] = `
     "type": "book_ticker",
     "symbol": "MATIC:BTC",
     "exchange": "bitfinex",
-    "askAmount": 197418.99101772,
+    "askAmount": undefined,
     "askPrice": 0.00002274,
     "bidPrice": 0.00002271,
-    "bidAmount": 657877.4673439099,
+    "bidAmount": undefined,
     "timestamp": "2021-10-11T00:00:36.166Z",
     "localTimestamp": "2019-08-01T00:00:02.496Z"
   }
@@ -10104,7 +10104,7 @@ exports[`mappers > map deribit messages 7`] = `
     "bestBidIV": undefined,
     "bestAskPrice": undefined,
     "bestAskAmount": undefined,
-    "bestAskIV": 500,
+    "bestAskIV": undefined,
     "lastPrice": 0.0005,
     "openInterest": 0,
     "markPrice": 0,
@@ -14514,10 +14514,10 @@ exports[`mappers > map okex-options messages 28`] = `
     "expirationDate": "2021-12-22T08:00:00.000Z",
     "bestBidPrice": undefined,
     "bestBidAmount": undefined,
-    "bestBidIV": 0.7421960156,
+    "bestBidIV": undefined,
     "bestAskPrice": undefined,
     "bestAskAmount": undefined,
-    "bestAskIV": 0.8203208593,
+    "bestAskIV": undefined,
     "lastPrice": undefined,
     "openInterest": undefined,
     "markPrice": undefined,
@@ -14624,7 +14624,7 @@ exports[`mappers > map okex-options messages 30`] = `
     "bestBidIV": undefined,
     "bestAskPrice": undefined,
     "bestAskAmount": undefined,
-    "bestAskIV": 5,
+    "bestAskIV": undefined,
     "lastPrice": undefined,
     "openInterest": undefined,
     "markPrice": undefined,

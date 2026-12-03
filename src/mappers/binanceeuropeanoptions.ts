@@ -4,6 +4,35 @@ import { Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 const BINANCE_EUROPEAN_OPTIONS_V2_API_SWITCH_DATE = new Date('2025-12-17T00:00:00.000Z')
+const NEW_YORK_EXPIRY_UNDERLYINGS = new Set(['XAU', 'XAG'])
+const NEW_YORK_HOUR_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York',
+  hour: '2-digit',
+  hourCycle: 'h23'
+})
+const NEW_YORK_EXPIRY_CACHE = new Map<string, number>()
+
+// Crypto options expire at 08:00 UTC; XAU/XAG commodity options expire at 17:00 America/New_York (21:00 UTC EDT / 22:00 UTC EST).
+function getExpirationDate(base: string, expiryPart: string) {
+  const year = 2000 + Number(expiryPart.slice(0, 2))
+  const month = Number(expiryPart.slice(2, 4)) - 1
+  const day = Number(expiryPart.slice(4, 6))
+
+  if (!NEW_YORK_EXPIRY_UNDERLYINGS.has(base)) {
+    return new Date(Date.UTC(year, month, day, 8))
+  }
+
+  let utcMs = NEW_YORK_EXPIRY_CACHE.get(expiryPart)
+  if (utcMs === undefined) {
+    // 17:00 America/New_York is 21:00 UTC in EDT or 22:00 UTC in EST; probe 21:00 UTC and adjust by the offset difference.
+    const probeMs = Date.UTC(year, month, day, 21)
+    const nyHour = Number(NEW_YORK_HOUR_FORMATTER.format(new Date(probeMs)))
+    utcMs = Date.UTC(year, month, day, 21 + (17 - nyHour))
+    NEW_YORK_EXPIRY_CACHE.set(expiryPart, utcMs)
+  }
+
+  return new Date(utcMs)
+}
 
 // https://binance-docs.github.io/apidocs/voptions/en/#websocket-market-streams
 
@@ -199,19 +228,18 @@ class BinanceEuropeanOptionsBookTickerMapper implements Mapper<'binance-european
   }
 
   *map(message: BinanceResponse<BinanceOptionsBookTickerData>, localTimestamp: Date) {
-    const bestBidPrice = Number(message.data.b)
-    const bestBidAmount = Number(message.data.B)
-    const bestAskPrice = Number(message.data.a)
-    const bestAskAmount = Number(message.data.A)
+    const bid = asQuoteSideOrUndefined(message.data.b, message.data.B)
+    const ask = asQuoteSideOrUndefined(message.data.a, message.data.A)
 
     const bookTicker: BookTicker = {
       type: 'book_ticker',
       symbol: message.data.s,
       exchange: 'binance-european-options',
-      bidPrice: bestBidPrice > 0 ? bestBidPrice : undefined,
-      bidAmount: bestBidAmount > 0 ? bestBidAmount : undefined,
-      askPrice: bestAskPrice > 0 ? bestAskPrice : undefined,
-      askAmount: bestAskAmount > 0 ? bestAskAmount : undefined,
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
+      askPrice: ask?.price,
+      askAmount: ask?.amount,
+      // Use transaction time T to match depth20 and optionTrade on this exchange.
       timestamp: new Date(message.data.T),
       localTimestamp
     }
@@ -278,17 +306,16 @@ class BinanceEuropeanOptionSummaryMapper implements Mapper<'binance-european-opt
 
     const [base, expiryPart, strikePrice, optionType] = optionInfo.s.split('-')
 
-    const expirationDate = new Date(`20${expiryPart.slice(0, 2)}-${expiryPart.slice(2, 4)}-${expiryPart.slice(4, 6)}Z`)
-    expirationDate.setUTCHours(8)
+    const expirationDate = getExpirationDate(base, expiryPart)
 
     const isPut = optionType === 'P'
 
     const underlyingIndex = `${base}USDT`
 
-    const bestBidPrice = asPositiveNumberOrUndefined(optionInfo.bo)
-    const bestBidIV = bestBidPrice !== undefined ? asPositiveNumberOrUndefined(optionInfo.b) : undefined
-    const bestAskPrice = asPositiveNumberOrUndefined(optionInfo.ao)
-    const bestAskIV = bestAskPrice !== undefined ? asPositiveNumberOrUndefined(optionInfo.a) : undefined
+    const bid = asQuoteSideOrUndefined(optionInfo.bo, optionInfo.bq)
+    const ask = asQuoteSideOrUndefined(optionInfo.ao, optionInfo.aq)
+    const bestBidIV = bid !== undefined ? asPositiveNumberOrUndefined(optionInfo.b) : undefined
+    const bestAskIV = ask !== undefined ? asPositiveNumberOrUndefined(optionInfo.a) : undefined
 
     const optionSummary: OptionSummary = {
       type: 'option_summary',
@@ -298,12 +325,12 @@ class BinanceEuropeanOptionSummaryMapper implements Mapper<'binance-european-opt
       strikePrice: Number(strikePrice),
       expirationDate,
 
-      bestBidPrice,
-      bestBidAmount: asPositiveNumberOrUndefined(optionInfo.bq),
+      bestBidPrice: bid?.price,
+      bestBidAmount: bid?.amount,
       bestBidIV,
 
-      bestAskPrice,
-      bestAskAmount: asPositiveNumberOrUndefined(optionInfo.aq),
+      bestAskPrice: ask?.price,
+      bestAskAmount: ask?.amount,
       bestAskIV,
 
       lastPrice: asPositiveNumberOrUndefined(optionInfo.c),
@@ -397,17 +424,15 @@ class BinanceEuropeanOptionSummaryMapperV2 implements Mapper<'binance-european-o
     for (let markData of markPriceArray) {
       const [base, expiryPart, strikePrice, optionType] = markData.s.split('-')
 
-      const expirationDate = new Date(`20${expiryPart.slice(0, 2)}-${expiryPart.slice(2, 4)}-${expiryPart.slice(4, 6)}Z`)
-      expirationDate.setUTCHours(8)
+      const expirationDate = getExpirationDate(base, expiryPart)
 
       const isPut = optionType === 'P'
       const underlyingIndex = `${base}USDT`
 
       const bid = asQuoteSideOrUndefined(markData.bo, markData.bq)
       const ask = asQuoteSideOrUndefined(markData.ao, markData.aq)
-      // Keep master's price-only gate for IV; aligning option IV with side pairs is tracked in a follow-up PR.
-      const bestBidIV = asPositiveNumberOrUndefined(markData.bo) !== undefined ? asPositiveNumberOrUndefined(markData.b) : undefined
-      const bestAskIV = asPositiveNumberOrUndefined(markData.ao) !== undefined ? asPositiveNumberOrUndefined(markData.a) : undefined
+      const bestBidIV = bid !== undefined ? asPositiveNumberOrUndefined(markData.b) : undefined
+      const bestAskIV = ask !== undefined ? asPositiveNumberOrUndefined(markData.a) : undefined
 
       const markPrice = asNumberOrUndefined(markData.mp)
       const markIV = asPositiveNumberOrUndefined(markData.vo)

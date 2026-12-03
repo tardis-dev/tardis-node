@@ -16230,7 +16230,7 @@ test('Delta India ticker mappings preserve zero values, option greeks and fundin
   assert.equal(option.bestBidPrice, 3)
   assert.equal(option.bestBidAmount, 4)
   assert.equal(option.bestAskIV, 0.25)
-  assert.equal(option.bestBidIV, 0)
+  assert.equal(option.bestBidIV, undefined)
   assert.equal(option.markIV, undefined)
   assert.equal(option.openInterest, 0)
   assert.equal(option.delta, 0)

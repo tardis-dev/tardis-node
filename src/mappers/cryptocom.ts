@@ -153,6 +153,7 @@ class CryptoComDerivativeTickerMapper implements Mapper<'crypto-com', Derivative
       return false
     }
 
+    // estimatedfunding forecasts the next 4-hour block rather than the following hourly settlement, so it is intentionally not mapped to predictedFundingRate.
     return (
       message.result.channel === 'ticker' ||
       message.result.channel === 'index' ||
@@ -181,10 +182,6 @@ class CryptoComDerivativeTickerMapper implements Mapper<'crypto-com', Derivative
       {
         channel: 'funding',
         symbols
-      } as const,
-      {
-        channel: 'estimatedfunding',
-        symbols
       } as const
     ]
 
@@ -192,12 +189,7 @@ class CryptoComDerivativeTickerMapper implements Mapper<'crypto-com', Derivative
   }
 
   *map(
-    message:
-      | CryptoComDerivativesTickerMessage
-      | CryptoComIndexMessage
-      | CryptoComMarkPriceMessage
-      | CryptoComFundingMessage
-      | CryptoComEstFundingMessage,
+    message: CryptoComDerivativesTickerMessage | CryptoComIndexMessage | CryptoComMarkPriceMessage | CryptoComFundingMessage,
     localTimestamp: Date
   ): IterableIterator<DerivativeTicker> {
     if (message.result.channel === 'index') {
@@ -234,11 +226,6 @@ class CryptoComDerivativeTickerMapper implements Mapper<'crypto-com', Derivative
         nextFundingTimestamp.setUTCHours(nextFundingTimestamp.getUTCHours() + 1)
         nextFundingTimestamp.setUTCMinutes(0, 0, 0)
         pendingTickerInfo.updateFundingTimestamp(nextFundingTimestamp)
-      }
-    }
-    if (message.result.channel === 'estimatedfunding') {
-      if (message.result.data[0] && message.result.data[0].v !== null && message.result.data[0].v !== undefined) {
-        pendingTickerInfo.updatePredictedFundingRate(Number(message.result.data[0].v))
       }
     }
 
@@ -485,17 +472,5 @@ type CryptoComFundingMessage = {
     subscription: 'funding.BTCUSD-PERP'
     channel: 'funding'
     data: [{ v: '0.00000700'; t: 1653992579000 }]
-  }
-}
-
-type CryptoComEstFundingMessage = {
-  id: 1
-  method: 'subscribe'
-  code: 0
-  result: {
-    instrument_name: 'AAVEUSD-PERP'
-    subscription: 'estimatedfunding.AAVEUSD-PERP'
-    channel: 'estimatedfunding'
-    data: [{ v: '0.000039493'; t: 1727308799000 }]
   }
 }
