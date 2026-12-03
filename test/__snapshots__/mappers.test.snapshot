@@ -10104,7 +10104,7 @@ exports[`mappers > map deribit messages 7`] = `
     "bestBidIV": undefined,
     "bestAskPrice": undefined,
     "bestAskAmount": undefined,
-    "bestAskIV": undefined,
+    "bestAskIV": 500,
     "lastPrice": 0.0005,
     "openInterest": 0,
     "markPrice": 0,

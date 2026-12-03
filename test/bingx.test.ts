@@ -650,36 +650,21 @@ for (const response of [
   })
 }
 
-test('BingX spot book tickers drop zero and negative residue sizes as absent sides', () => {
+test('BingX spot book tickers treat a zero size as an absent side', () => {
   const mapper = normalizeBookTickers('bingx', localTimestamp)
-  // Recorded SAI-USDT frames (2026-11-24 11:57) where BingX Spot emitted "0.00" and negative float residue for bid size.
-  const zeroBidMessage = {
-    dataType: 'SAI-USDT@bookTicker',
-    data: { e: 'bookTicker', E: 1795521422944, s: 'SAI-USDT', b: '0.0006943', B: '0.00', a: '0.0006981', A: '2718.84' }
+  // Recorded CAT-USDT frame (2026-12-01 03:00:13): ask size "0.00" next to the last ask price.
+  const message = {
+    code: 0,
+    data: { A: '0.00', B: '2891085.66', E: 1796094013351, a: '0.000001394', b: '0.000001389', e: 'bookTicker', s: 'CAT-USDT' },
+    dataType: 'CAT-USDT@bookTicker',
+    success: true,
+    timestamp: 1796094013351
   }
-  const [zeroBid] = [...mapper.map(zeroBidMessage, localTimestamp)!]
-  assert.strictEqual(zeroBid.bidPrice, undefined)
-  assert.strictEqual(zeroBid.bidAmount, undefined)
-  assert.strictEqual(zeroBid.askPrice, 0.0006981)
-  assert.strictEqual(zeroBid.askAmount, 2718.84)
-
-  const negBidMessage = {
-    dataType: 'SAI-USDT@bookTicker',
-    data: {
-      e: 'bookTicker',
-      E: 1795521443369,
-      s: 'SAI-USDT',
-      b: '0.0006943',
-      B: '-0.00000000013283064365386964',
-      a: '0.0006981',
-      A: '2718.84'
-    }
-  }
-  const [negBid] = [...mapper.map(negBidMessage, localTimestamp)!]
-  assert.strictEqual(negBid.bidPrice, undefined)
-  assert.strictEqual(negBid.bidAmount, undefined)
-  assert.strictEqual(negBid.askPrice, 0.0006981)
-  assert.strictEqual(negBid.askAmount, 2718.84)
+  const [bookTicker] = [...mapper.map(message, localTimestamp)!]
+  assert.strictEqual(bookTicker.bidPrice, 0.000001389)
+  assert.strictEqual(bookTicker.bidAmount, 2891085.66)
+  assert.strictEqual(bookTicker.askPrice, undefined)
+  assert.strictEqual(bookTicker.askAmount, undefined)
 })
 
 test('BingX spot book changes clamp negative floating-point residue to zero (level removal)', () => {

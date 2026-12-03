@@ -225,11 +225,11 @@ class DeribitOptionSummaryMapper implements Mapper<'deribit', OptionSummary> {
 
       bestBidPrice: bid?.price,
       bestBidAmount: bid?.amount,
-      bestBidIV: bid !== undefined ? asPositiveNumberOrUndefined(optionInfo.bid_iv) : undefined,
+      bestBidIV: asPositiveNumberOrUndefined(optionInfo.bid_iv),
 
       bestAskPrice: ask?.price,
       bestAskAmount: ask?.amount,
-      bestAskIV: ask !== undefined ? asPositiveNumberOrUndefined(optionInfo.ask_iv) : undefined,
+      bestAskIV: asPositiveNumberOrUndefined(optionInfo.ask_iv),
 
       lastPrice: asPositiveNumberOrUndefined(optionInfo.last_price),
       openInterest: optionInfo.open_interest,

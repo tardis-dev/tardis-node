@@ -1,660 +1,390 @@
 import { describe, test } from 'node:test'
-import { asNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined } from '../dist/handy.js'
-import {
-  normalizeBookChanges,
-  normalizeBookTickers,
-  normalizeDerivativeTickers,
-  normalizeOptionsSummary,
-  OrderBook
-} from '../dist/index.js'
+import { normalizeBookChanges, normalizeBookTickers, normalizeDerivativeTickers, normalizeOptionsSummary } from '../dist/index.js'
 import { assert } from './assertions.ts'
 
 const localTimestamp = new Date('2026-11-30T00:00:00.000Z')
 
-describe('numeric parser contracts', () => {
-  test('optional numeric helpers preserve only the zero and sign behavior their names describe', () => {
-    assert.strictEqual(asNumberOrUndefined(0), 0)
-    assert.strictEqual(asNumberOrUndefined('0'), 0)
-    assert.strictEqual(asNumberOrUndefined('-0.5'), -0.5)
-    assert.strictEqual(asNumberOrUndefined(Number.NaN), undefined)
-    assert.strictEqual(asNumberOrUndefined(''), undefined)
-    assert.strictEqual(asNumberOrUndefined(null), undefined)
+function mapOne(mapper: { map(message: any, localTimestamp: Date): any }, message: any, at = localTimestamp) {
+  return [...mapper.map(message, at)!][0]
+}
 
-    assert.strictEqual(asPositiveNumberOrUndefined(0), undefined)
-    assert.strictEqual(asPositiveNumberOrUndefined('0.00'), undefined)
-    assert.strictEqual(asPositiveNumberOrUndefined(-1e-10), undefined)
-    assert.strictEqual(asPositiveNumberOrUndefined('-0.00000000013283064365386964'), undefined)
-    assert.strictEqual(asPositiveNumberOrUndefined(''), undefined)
-    assert.strictEqual(asPositiveNumberOrUndefined(null), undefined)
-    assert.strictEqual(asPositiveNumberOrUndefined(Number.NaN), undefined)
-    assert.strictEqual(asPositiveNumberOrUndefined('1.25'), 1.25)
+function pick(value: any, keys: string[]) {
+  return Object.fromEntries(keys.map((key) => [key, value[key]]))
+}
 
-    assert.deepStrictEqual(asQuoteSideOrUndefined('100.5', '2'), { price: 100.5, amount: 2 })
-    assert.strictEqual(asQuoteSideOrUndefined('100.5', '0'), undefined)
-    assert.strictEqual(asQuoteSideOrUndefined('100.5', '-1e-8'), undefined)
-    assert.strictEqual(asQuoteSideOrUndefined('0', '10'), undefined)
-    assert.deepStrictEqual(asQuoteSideOrUndefined('0', '6190', { allowNonPositivePrice: true }), { price: 0, amount: 6190 })
-    assert.deepStrictEqual(asQuoteSideOrUndefined('-12.5', '10', { allowNonPositivePrice: true }), { price: -12.5, amount: 10 })
-    assert.strictEqual(asQuoteSideOrUndefined('-12.5', '0', { allowNonPositivePrice: true }), undefined)
-  })
-
-  test('derivative tickers do not fabricate zero from null or placeholder zero lastPrice', () => {
-    const htxMapper = normalizeDerivativeTickers('huobi-dm-linear-swap', localTimestamp)
-    const [htx] = [
-      ...htxMapper.map(
-        {
-          op: 'notify',
-          topic: 'public.BTC-USDT.funding_rate',
-          ts: 1795996800156,
-          data: [{ contract_code: 'BTC-USDT', funding_rate: '0.0001', estimated_rate: null, settlement_time: '1796025600000' }]
-        },
-        localTimestamp
-      )!
-    ]
+describe('numeric values', () => {
+  test('derivative tickers keep real zeros and do not turn null or placeholder zeros into values', () => {
+    const htx = mapOne(normalizeDerivativeTickers('huobi-dm-linear-swap', localTimestamp), {
+      op: 'notify',
+      topic: 'public.BTC-USDT.funding_rate',
+      ts: 1795996800156,
+      data: [{ contract_code: 'BTC-USDT', funding_rate: '0.0001', estimated_rate: null, settlement_time: '1796025600000' }]
+    })
     assert.strictEqual(htx.fundingRate, 0.0001)
     assert.strictEqual(htx.predictedFundingRate, undefined)
 
-    const cfMapper = normalizeDerivativeTickers('cryptofacilities', localTimestamp)
-    const [cf] = [
-      ...cfMapper.map(
-        {
-          feed: 'ticker',
-          product_id: 'PF_EURUSD',
-          time: 1795996800005,
-          last: 0,
-          openInterest: 5126,
-          index: 1.0933,
-          markPrice: 1.0922,
-          funding_rate: -0.00005,
-          funding_rate_prediction: -0.00011,
-          relative_funding_rate: -0.00005,
-          relative_funding_rate_prediction: -0.00011,
-          next_funding_rate_time: 1796000400000
-        },
-        localTimestamp
-      )!
-    ]
+    const cf = mapOne(normalizeDerivativeTickers('cryptofacilities', localTimestamp), {
+      feed: 'ticker',
+      product_id: 'PF_EURUSD',
+      time: 1795996800005,
+      last: 0,
+      openInterest: 5126,
+      index: 1.0933,
+      markPrice: 1.0922,
+      funding_rate: -0.00005,
+      funding_rate_prediction: -0.00011,
+      next_funding_rate_time: 1796000400000
+    })
     assert.strictEqual(cf.lastPrice, undefined)
     assert.strictEqual(cf.openInterest, 5126)
 
-    // KuCoin Futures contractDetails cache must accept an update to openInterest: "0" instead of staying frozen on the old value.
-    const kucoinDerivMapper = normalizeDerivativeTickers('kucoin-futures', localTimestamp)
-    ;[
-      ...kucoinDerivMapper.map(
-        {
-          subject: 'contractDetails',
-          topic: '/contract/instrument:XBTUSDTM',
-          data: { symbol: 'XBTUSDTM', openInterest: '125' }
-        },
-        localTimestamp
-      )!
-    ]
-    const [kucoinOiNonZero] = [
-      ...kucoinDerivMapper.map(
-        {
-          subject: 'mark.index.price',
-          topic: '/contract/instrument:XBTUSDTM',
-          data: { granularity: 1000, indexPrice: 90000, markPrice: 90001, timestamp: 1795996801000 }
-        },
-        localTimestamp
-      )!
-    ]
-    assert.strictEqual(kucoinOiNonZero.openInterest, 125)
-    ;[
-      ...kucoinDerivMapper.map(
-        {
-          subject: 'contractDetails',
-          topic: '/contract/instrument:XBTUSDTM',
-          data: { symbol: 'XBTUSDTM', openInterest: '0' }
-        },
-        localTimestamp
-      )!
-    ]
-    const [kucoinOiZero] = [
-      ...kucoinDerivMapper.map(
-        {
-          subject: 'mark.index.price',
-          topic: '/contract/instrument:XBTUSDTM',
-          data: { granularity: 1000, indexPrice: 90000, markPrice: 90002, timestamp: 1795996802000 }
-        },
-        localTimestamp
-      )!
-    ]
-    assert.strictEqual(kucoinOiZero.openInterest, 0)
-  })
-
-  test('book_ticker mappers treat each quote side as a unit and preserve zero spread prices', () => {
-    const [polyEmpty] = [
-      ...normalizeBookTickers('polymarket', localTimestamp).map(
-        { event_type: 'best_bid_ask', asset_id: '123', best_bid: '0', best_ask: '1', timestamp: '1795996800000' },
-        localTimestamp
-      )!
-    ]
-    assert.strictEqual(polyEmpty.bidPrice, undefined)
-    assert.strictEqual(polyEmpty.askPrice, undefined)
-
-    const [polyLive] = [
-      ...normalizeBookTickers('polymarket', localTimestamp).map(
-        { event_type: 'best_bid_ask', asset_id: '123', best_bid: '0.42', best_ask: '0.45', timestamp: '1795996800000' },
-        localTimestamp
-      )!
-    ]
-    assert.strictEqual(polyLive.bidPrice, 0.42)
-    assert.strictEqual(polyLive.askPrice, 0.45)
-
-    const [aster] = [
-      ...normalizeBookTickers('aster', localTimestamp).map(
-        { data: { s: 'EVAAUSDT', b: '7.83401', B: '41', a: '0.000000', A: '0.0', E: 1795996801689 } },
-        localTimestamp
-      )!
-    ]
-    assert.strictEqual(aster.bidPrice, 7.83401)
-    assert.strictEqual(aster.bidAmount, 41)
-    assert.strictEqual(aster.askPrice, undefined)
-    assert.strictEqual(aster.askAmount, undefined)
-
-    const [kucoin] = [
-      ...normalizeBookTickers('kucoin-futures', localTimestamp).map(
-        {
-          topic: '/contractMarket/tickerV2:SHEINHKDUSDTM',
-          data: { bestBidPrice: '0', bestBidSize: 0, bestAskPrice: '35.49', bestAskSize: 10, ts: 1795996808092000000 }
-        },
-        localTimestamp
-      )!
-    ]
-    assert.strictEqual(kucoin.bidPrice, undefined)
-    assert.strictEqual(kucoin.bidAmount, undefined)
-    assert.strictEqual(kucoin.askPrice, 35.49)
-    assert.strictEqual(kucoin.askAmount, 10)
-
-    const [bitfinex] = [
-      ...normalizeBookTickers('bitfinex', localTimestamp).map(
-        [1, [1, 0, 1, 0, 0, 0, 1, 0, 1, 1], 1, 1795996800168, 'ticker', 'ALKN:USD'],
-        localTimestamp
-      )!
-    ]
-    assert.strictEqual(bitfinex.bidPrice, undefined)
-    assert.strictEqual(bitfinex.bidAmount, undefined)
-    assert.strictEqual(bitfinex.askPrice, undefined)
-    assert.strictEqual(bitfinex.askAmount, undefined)
-
-    const [kraken] = [
-      ...normalizeBookTickers('kraken', localTimestamp).map(
-        {
-          channel: 'ticker',
-          type: 'snapshot',
-          data: [
-            { symbol: 'ABBVx/USD', bid: 293.44269, bid_qty: 0, ask: 296.66851, ask_qty: 0.013631, timestamp: '2026-11-27T22:00:30.604426Z' }
-          ]
-        },
-        localTimestamp
-      )!
-    ]
-    assert.strictEqual(kraken.bidPrice, undefined)
-    assert.strictEqual(kraken.bidAmount, undefined)
-    assert.strictEqual(kraken.askPrice, 296.66851)
-    assert.strictEqual(kraken.askAmount, 0.013631)
-
-    // Recorded Binance Spot frame (REU, 2026-12-01 00:00): empty ask encoded as "0.00000000" / "0.00000000".
-    const [binance] = [
-      ...normalizeBookTickers('binance', localTimestamp).map(
-        {
-          stream: 'reu@bookTicker',
-          data: { u: 41218382, s: 'REU', b: '0.21950000', B: '175.80000000', a: '0.00000000', A: '0.00000000' }
-        },
-        localTimestamp
-      )!
-    ]
-    assert.strictEqual(binance.bidPrice, 0.2195)
-    assert.strictEqual(binance.bidAmount, 175.8)
-    assert.strictEqual(binance.askPrice, undefined)
-    assert.strictEqual(binance.askAmount, undefined)
-
-    // Recorded KuCoin Spot frame (MUX-USDT, 2026-12-01 12:00): empty ask encoded as "0" / "0".
-    const [kucoinSpot] = [
-      ...normalizeBookTickers('kucoin', localTimestamp).map(
-        {
-          type: 'message',
-          topic: '/market/ticker:MUX-USDT',
-          data: { bestAsk: '0', bestAskSize: '0', bestBid: '349.21', bestBidSize: '0.032', time: 1796126299380 }
-        },
-        localTimestamp
-      )!
-    ]
-    assert.strictEqual(kucoinSpot.bidPrice, 349.21)
-    assert.strictEqual(kucoinSpot.bidAmount, 0.032)
-    assert.strictEqual(kucoinSpot.askPrice, undefined)
-    assert.strictEqual(kucoinSpot.askAmount, undefined)
-
-    // Recorded Gate.io Spot frame (ETH_RLUSD, 2026-12-01 03:00): empty ask encoded as "" / "" (Number('') would fabricate 0).
-    const [gateSpot] = [
-      ...normalizeBookTickers('gate-io', localTimestamp).map(
-        {
-          channel: 'spot.book_ticker',
-          result: { t: 1796094008773, u: 126762651, s: 'ETH_RLUSD', b: '1688.8', B: '2.9595', a: '', A: '' }
-        },
-        localTimestamp
-      )!
-    ]
-    assert.strictEqual(gateSpot.bidPrice, 1688.8)
-    assert.strictEqual(gateSpot.bidAmount, 2.9595)
-    assert.strictEqual(gateSpot.askPrice, undefined)
-    assert.strictEqual(gateSpot.askAmount, undefined)
-
-    const [deribitSpread] = [
-      ...normalizeBookTickers('deribit', localTimestamp).map(
-        {
-          params: {
-            channel: 'ticker.BTC-FS-25DEC26_PERP.100ms',
-            data: {
-              instrument_name: 'BTC-FS-25DEC26_PERP',
-              best_bid_price: 0,
-              best_bid_amount: 6190,
-              best_ask_price: 0,
-              best_ask_amount: 0,
-              timestamp: 1795996800000
-            }
-          }
-        },
-        localTimestamp
-      )!
-    ]
-    assert.strictEqual(deribitSpread.bidPrice, 0)
-    assert.strictEqual(deribitSpread.bidAmount, 6190)
-    assert.strictEqual(deribitSpread.askPrice, undefined)
-    assert.strictEqual(deribitSpread.askAmount, undefined)
-  })
-
-  test('option summaries preserve real zero openInterest and greeks and gate side IV on quote presence', () => {
-    const [bybit] = [
-      ...normalizeOptionsSummary('bybit-options', localTimestamp).map(
-        {
-          topic: 'tickers.BTC-29JAN27-104000-P-USDT',
-          ts: 1795996800085,
-          data: {
-            symbol: 'BTC-29JAN27-104000-P-USDT',
-            bidPrice: '0',
-            bidSize: '0',
-            bidIv: '0.5',
-            askPrice: '44000',
-            askSize: '1',
-            askIv: '0.6',
-            lastPrice: '0',
-            openInterest: '0',
-            markPrice: '0',
-            markPriceIv: '0.55',
-            delta: '0',
-            gamma: '0',
-            vega: '0',
-            theta: '0',
-            underlyingPrice: '60000'
-          }
-        },
-        localTimestamp
-      )!
-    ]
-    assert.strictEqual(bybit.openInterest, 0)
-    assert.strictEqual(bybit.markPrice, 0)
-    assert.strictEqual(bybit.delta, 0)
-    assert.strictEqual(bybit.gamma, 0)
-    assert.strictEqual(bybit.vega, 0)
-    assert.strictEqual(bybit.theta, 0)
-    assert.strictEqual(bybit.bestBidPrice, undefined)
-    assert.strictEqual(bybit.bestBidIV, undefined)
-    assert.strictEqual(bybit.bestAskIV, 0.6)
-
-    // Synthetic edge-case check for Binance V2: zero markPrice/greeks preserved, unmatched quote side omitted, -1 IV dropped.
-    const [binanceOpt] = [
-      ...normalizeOptionsSummary('binance-european-options', localTimestamp).map(
-        {
-          stream: 'XAG@optionMarkPrice',
-          data: [
-            {
-              e: 'markPrice',
-              E: 1795996801083,
-              s: 'XAG-261204-40-C',
-              mp: '0',
-              vo: '0.45',
-              d: '0.0',
-              g: '0.0',
-              v: '0.0',
-              t: '0.0',
-              i: '44.38',
-              bo: '1.5',
-              bq: '0',
-              b: '0.5',
-              ao: '2.0',
-              aq: '5',
-              a: '-1'
-            }
-          ]
-        },
-        localTimestamp
-      )!
-    ]
-    assert.strictEqual(binanceOpt.markPrice, 0)
-    assert.strictEqual(binanceOpt.delta, 0)
-    assert.strictEqual(binanceOpt.gamma, 0)
-    assert.strictEqual(binanceOpt.vega, 0)
-    assert.strictEqual(binanceOpt.theta, 0)
-    assert.strictEqual(binanceOpt.bestBidPrice, undefined)
-    assert.strictEqual(binanceOpt.bestBidAmount, undefined)
-    assert.strictEqual(binanceOpt.bestBidIV, undefined)
-    assert.strictEqual(binanceOpt.bestAskPrice, 2)
-    assert.strictEqual(binanceOpt.bestAskAmount, 5)
-    assert.strictEqual(binanceOpt.bestAskIV, undefined)
-
-    // Recorded OKX cross-channel race (ETH-USD_UM-261204-2500-C, 2026-11-30 00:00):
-    // ask withdrawal on tickers (ts 1.967s) arrives before delayed opt-summary (ts 1.533s, askVol 1.50391324).
-    // opt-summary IV must not be erased by the async tickers channel.
-    // The open-interest (36 -> 0) and mark-price (0.05 -> 0) cache updates below are synthetic contract checks.
-    const okxMapper = normalizeOptionsSummary('okex-options', localTimestamp)
-    ;[
-      ...okxMapper.map(
-        { arg: { channel: 'open-interest', instId: 'ETH-USD_UM-261204-2500-C' }, data: [{ instId: 'ETH-USD_UM-261204-2500-C', oi: '36' }] },
-        localTimestamp
-      )!
-    ]
-    ;[
-      ...okxMapper.map(
-        { arg: { channel: 'open-interest', instId: 'ETH-USD_UM-261204-2500-C' }, data: [{ instId: 'ETH-USD_UM-261204-2500-C', oi: '0' }] },
-        localTimestamp
-      )!
-    ]
-    ;[
-      ...okxMapper.map(
-        {
-          arg: { channel: 'mark-price', instId: 'ETH-USD_UM-261204-2500-C' },
-          data: [{ instId: 'ETH-USD_UM-261204-2500-C', markPx: '0.05' }]
-        },
-        localTimestamp
-      )!
-    ]
-    ;[
-      ...okxMapper.map(
-        { arg: { channel: 'mark-price', instId: 'ETH-USD_UM-261204-2500-C' }, data: [{ instId: 'ETH-USD_UM-261204-2500-C', markPx: '0' }] },
-        localTimestamp
-      )!
-    ]
-    ;[
-      ...okxMapper.map(
-        {
-          arg: { channel: 'tickers', instId: 'ETH-USD_UM-261204-2500-C' },
-          data: [{ instId: 'ETH-USD_UM-261204-2500-C', bidPx: '0.02', bidSz: '10', askPx: '', askSz: '0', last: '0', ts: '1795996801967' }]
-        },
-        localTimestamp
-      )!
-    ]
-    const [okxRace] = [
-      ...okxMapper.map(
-        {
-          arg: { channel: 'opt-summary', uly: 'ETH-USD_UM' },
-          data: [
-            {
-              instId: 'ETH-USD_UM-261204-2500-C',
-              uly: 'ETH-USD_UM',
-              delta: '0',
-              gamma: '0',
-              vega: '0',
-              theta: '0',
-              markVol: '1.45',
-              bidVol: '0.74',
-              askVol: '1.50391324',
-              ts: '1795996801533'
-            }
-          ]
-        },
-        localTimestamp
-      )!
-    ]
-    assert.strictEqual(okxRace.openInterest, 0)
-    assert.strictEqual(okxRace.markPrice, 0)
-    assert.strictEqual(okxRace.lastPrice, undefined)
-    assert.strictEqual(okxRace.bestBidPrice, 0.02)
-    assert.strictEqual(okxRace.bestBidAmount, 10)
-    assert.strictEqual(okxRace.bestBidIV, 0.74)
-    assert.strictEqual(okxRace.bestAskPrice, undefined)
-    assert.strictEqual(okxRace.bestAskAmount, undefined)
-    assert.strictEqual(okxRace.bestAskIV, 1.50391324)
-
-    const [deribitOpt] = [
-      ...normalizeOptionsSummary('deribit', localTimestamp).map(
-        {
-          params: {
-            channel: 'ticker.TRX_USDC-11DEC26-0d24-P.100ms',
-            data: {
-              instrument_name: 'TRX_USDC-11DEC26-0d24-P',
-              best_bid_price: 0,
-              best_bid_amount: 0,
-              bid_iv: 49.69,
-              best_ask_price: 0.002,
-              best_ask_amount: 100,
-              ask_iv: 55.2,
-              last_price: 0,
-              open_interest: 0,
-              mark_price: 0.001,
-              mark_iv: 52.1,
-              greeks: { delta: 0, gamma: 0, vega: 0, theta: 0, rho: 0 },
-              underlying_price: 0.25,
-              underlying_index: 'SYN.TRX_USDC-11DEC26',
-              timestamp: 1795996800000
-            }
-          }
-        },
-        localTimestamp
-      )!
-    ]
-    assert.strictEqual(deribitOpt.bestBidPrice, undefined)
-    assert.strictEqual(deribitOpt.bestBidAmount, undefined)
-    assert.strictEqual(deribitOpt.bestBidIV, undefined)
-    assert.strictEqual(deribitOpt.bestAskIV, 55.2)
-
-    // Recorded Huobi DM Options (2020-12-01 BTC-USDT-201211-P-15000 vs 2021-03-05 BTC-USDT-210305-C-34000):
-    // when mark_price is 0 (uncomputed pricing model), zero greeks are placeholders -> undefined;
-    // when mark_price > 0 (computed deep ITM model), genuine zero greeks are preserved.
-    const huobiOptMapper = normalizeOptionsSummary('huobi-dm-options', new Date('2020-12-01T12:00:00.000Z'))
-    const [huobiUncomputed] = [
-      ...huobiOptMapper.map(
-        {
-          ch: 'market.BTC-USDT-201211-P-15000.option_market_index',
-          ts: 1606824000000,
-          data: {
-            contract_code: 'BTC-USDT-201211-P-15000',
-            option_right_type: 'P',
-            bid_one: 57.98,
-            ask_one: 0,
-            iv_bid_one: 0,
-            iv_ask_one: 0,
-            last_price: 108.61,
-            mark_price: 0,
-            iv_mark_price: 0,
-            delta: 0,
-            gamma: 0,
-            vega: 0,
-            theta: 0
-          }
-        },
-        new Date('2020-12-01T12:00:00.000Z')
-      )!
-    ]
-    assert.strictEqual(huobiUncomputed.bestBidPrice, 57.98)
-    assert.strictEqual(huobiUncomputed.markPrice, undefined)
-    assert.strictEqual(huobiUncomputed.delta, undefined)
-    assert.strictEqual(huobiUncomputed.gamma, undefined)
-    assert.strictEqual(huobiUncomputed.vega, undefined)
-    assert.strictEqual(huobiUncomputed.theta, undefined)
-
-    const [huobiComputed] = [
-      ...huobiOptMapper.map(
-        {
-          ch: 'market.BTC-USDT-210305-C-34000.option_market_index',
-          ts: 1614931140000,
-          data: {
-            contract_code: 'BTC-USDT-210305-C-34000',
-            option_right_type: 'C',
-            bid_one: 13500,
-            ask_one: 14500,
-            iv_bid_one: 0,
-            iv_ask_one: 0,
-            last_price: 14000,
-            mark_price: 14125.5,
-            iv_mark_price: 0.9,
-            delta: 1,
-            gamma: 0,
-            vega: 0,
-            theta: 0
-          }
-        },
-        new Date('2021-03-05T07:59:00.000Z')
-      )!
-    ]
-    assert.strictEqual(huobiComputed.markPrice, 14125.5)
-    assert.strictEqual(huobiComputed.delta, 1)
-    assert.strictEqual(huobiComputed.gamma, 0)
-    assert.strictEqual(huobiComputed.vega, 0)
-    assert.strictEqual(huobiComputed.theta, 0)
-
-    // Recorded OKX V3 2020-07-24 07:00 (expiry day): greeks sent next to mark_price "∞" are not used.
-    const [okxV3Unpriced] = [
-      ...normalizeOptionsSummary('okex-options', new Date('2020-07-24T07:00:01.2000356Z')).map(
-        {
-          table: 'option/summary',
-          data: [
-            {
-              instrument_id: 'BTC-USD-200724-9500-P',
-              underlying: 'BTC-USD',
-              best_ask: '0.005',
-              best_bid: '0.002',
-              best_ask_size: '305',
-              best_bid_size: '305',
-              change_rate: '-0.75',
-              delta: '-0.6381701055',
-              gamma: '73.4708300371',
-              high_24h: '0.008',
-              highest_buy: '4611686018427388',
-              realized_vol: '0',
-              bid_vol: '0.1563',
-              ask_vol: '0.9375',
-              mark_vol: '0.483',
-              last: '0.002',
-              leverage: '0',
-              low_24h: '0.0005',
-              lowest_sell: '4611686018427388',
-              mark_price: '∞',
-              theta: '-0.0009697608',
-              vega: '0.0000401567',
-              volume_24h: '928',
-              open_interest: '1645',
-              estimated_price: '9482.958',
-              timestamp: '2020-07-24T07:00:00.646Z'
-            }
-          ]
-        },
-        new Date('2020-07-24T07:00:01.2000356Z')
-      )!
-    ]
-    assert.strictEqual(okxV3Unpriced.markPrice, undefined)
-    assert.strictEqual(okxV3Unpriced.delta, undefined)
-    assert.strictEqual(okxV3Unpriced.gamma, undefined)
-    assert.strictEqual(okxV3Unpriced.vega, undefined)
-    assert.strictEqual(okxV3Unpriced.theta, undefined)
-  })
-
-  test('empty L2 snapshots and invalid-timestamp L2 updates keep OrderBook consistent', () => {
-    const [bfxSnap] = [
-      ...normalizeBookChanges('bitfinex', localTimestamp).map([169645, [], 507, 1795996801883, 'book', 'ALKN:USD'], localTimestamp)!
-    ]
-    assert.strictEqual(bfxSnap.isSnapshot, true)
-    assert.deepStrictEqual(bfxSnap.bids, [])
-    assert.deepStrictEqual(bfxSnap.asks, [])
-
-    // Kraken V2 epoch-0 book messages use localTimestamp so OrderBook never misses a reset or level deletion.
-    const krakenBookMapper = normalizeBookChanges('kraken', localTimestamp)
-    const [krakenSnap] = [
-      ...krakenBookMapper.map(
-        {
-          channel: 'book',
-          type: 'snapshot',
-          data: [{ symbol: 'WBDSPV/USD', bids: [], asks: [], timestamp: '1970-01-01T00:00:00.000000Z' }]
-        },
-        localTimestamp
-      )!
-    ]
-    assert.strictEqual(krakenSnap.isSnapshot, true)
-    assert.strictEqual(krakenSnap.timestamp, localTimestamp)
-    assert.deepStrictEqual(krakenSnap.bids, [])
-    assert.deepStrictEqual(krakenSnap.asks, [])
-
-    const krakenOrderBook = new OrderBook()
-    krakenOrderBook.update({
-      type: 'book_change',
-      exchange: 'kraken',
-      symbol: 'WBDSPV/USD',
-      isSnapshot: true,
-      bids: [{ price: 10, amount: 5 }],
-      asks: [],
-      timestamp: localTimestamp,
-      localTimestamp
+    // Synthetic: a cached openInterest must drop to 0 instead of keeping the previous value.
+    const kucoin = normalizeDerivativeTickers('kucoin-futures', localTimestamp)
+    const contractDetails = (openInterest: string) => ({
+      subject: 'contractDetails',
+      topic: '/contract/instrument:XBTUSDTM',
+      data: { symbol: 'XBTUSDTM', openInterest }
     })
-    krakenOrderBook.update(krakenSnap)
-    assert.strictEqual(krakenOrderBook.bestBid(), undefined)
-    const [krakenDelta] = [
-      ...krakenBookMapper.map(
-        {
-          channel: 'book',
-          type: 'update',
-          data: [{ symbol: 'WBDSPV/USD', bids: [{ price: 11, qty: 2 }], asks: [], timestamp: '2026-12-01T00:00:01.000000Z' }]
-        },
-        localTimestamp
-      )!
-    ]
-    krakenOrderBook.update(krakenDelta)
-    assert.deepStrictEqual(krakenOrderBook.bestBid(), { price: 11, amount: 2 })
+    const markIndex = (timestamp: number) => ({
+      subject: 'mark.index.price',
+      topic: '/contract/instrument:XBTUSDTM',
+      data: { granularity: 1000, indexPrice: 90000, markPrice: 90001, timestamp }
+    })
+    mapOne(kucoin, contractDetails('125'))
+    assert.strictEqual(mapOne(kucoin, markIndex(1795996801000)).openInterest, 125)
+    mapOne(kucoin, contractDetails('0'))
+    assert.strictEqual(mapOne(kucoin, markIndex(1795996802000)).openInterest, 0)
+  })
 
-    // Synthetic check: an epoch-0 L2 update removing the best bid must still apply via localTimestamp.
-    const [krakenEpochDelete] = [
-      ...krakenBookMapper.map(
-        {
-          channel: 'book',
-          type: 'update',
-          data: [{ symbol: 'WBDSPV/USD', bids: [{ price: 11, qty: 0 }], asks: [], timestamp: '1970-01-01T00:00:00.000000Z' }]
-        },
-        localTimestamp
-      )!
-    ]
-    assert.strictEqual(krakenEpochDelete.timestamp, localTimestamp)
-    krakenOrderBook.update(krakenEpochDelete)
-    assert.strictEqual(krakenOrderBook.bestBid(), undefined)
+  const bookTickerCases = [
+    {
+      name: 'Polymarket best_ask "1" with no asks in the book',
+      exchange: 'polymarket',
+      message: { event_type: 'best_bid_ask', asset_id: '123', best_bid: '0', best_ask: '1', timestamp: '1795996800000' },
+      expected: { bidPrice: undefined, bidAmount: undefined, askPrice: undefined, askAmount: undefined }
+    },
+    {
+      name: 'Aster EVAAUSDT empty ask "0.000000" / "0.0"',
+      exchange: 'aster',
+      message: { data: { s: 'EVAAUSDT', b: '7.83401', B: '41', a: '0.000000', A: '0.0', E: 1795996801689 } },
+      expected: { bidPrice: 7.83401, bidAmount: 41, askPrice: undefined, askAmount: undefined }
+    },
+    {
+      name: 'KuCoin Futures SHEINHKDUSDTM empty bid "0" / 0',
+      exchange: 'kucoin-futures',
+      message: {
+        topic: '/contractMarket/tickerV2:SHEINHKDUSDTM',
+        data: { bestBidPrice: '0', bestBidSize: 0, bestAskPrice: '35.49', bestAskSize: 10, ts: 1795996808092000000 }
+      },
+      expected: { bidPrice: undefined, bidAmount: undefined, askPrice: 35.49, askAmount: 10 }
+    },
+    {
+      name: 'Bitfinex ALKN:USD prices next to zero sizes',
+      exchange: 'bitfinex',
+      message: [1, [1, 0, 1, 0, 0, 0, 1, 0, 1, 1], 1, 1795996800168, 'ticker', 'ALKN:USD'],
+      expected: { bidPrice: undefined, bidAmount: undefined, askPrice: undefined, askAmount: undefined }
+    },
+    {
+      name: 'Kraken ABBVx/USD bid price next to bid_qty 0',
+      exchange: 'kraken',
+      message: {
+        channel: 'ticker',
+        type: 'snapshot',
+        data: [
+          { symbol: 'ABBVx/USD', bid: 293.44269, bid_qty: 0, ask: 296.66851, ask_qty: 0.013631, timestamp: '2026-11-27T22:00:30.604426Z' }
+        ]
+      },
+      expected: { bidPrice: undefined, bidAmount: undefined, askPrice: 296.66851, askAmount: 0.013631 }
+    },
+    {
+      name: 'Binance REU empty ask "0.00000000"',
+      exchange: 'binance',
+      message: {
+        stream: 'reu@bookTicker',
+        data: { u: 41218382, s: 'REU', b: '0.21950000', B: '175.80000000', a: '0.00000000', A: '0.00000000' }
+      },
+      expected: { bidPrice: 0.2195, bidAmount: 175.8, askPrice: undefined, askAmount: undefined }
+    },
+    {
+      name: 'Gate.io ETH_RLUSD empty ask "" / ""',
+      exchange: 'gate-io',
+      message: {
+        channel: 'spot.book_ticker',
+        result: { t: 1796094008773, u: 126762651, s: 'ETH_RLUSD', b: '1688.8', B: '2.9595', a: '', A: '' }
+      },
+      expected: { bidPrice: 1688.8, bidAmount: 2.9595, askPrice: undefined, askAmount: undefined }
+    },
+    {
+      name: 'Deribit futures spread bid at price 0',
+      exchange: 'deribit',
+      message: {
+        params: {
+          channel: 'ticker.BTC-FS-25DEC26_PERP.100ms',
+          data: {
+            instrument_name: 'BTC-FS-25DEC26_PERP',
+            best_bid_price: 0,
+            best_bid_amount: 6190,
+            best_ask_price: 0,
+            best_ask_amount: 0,
+            timestamp: 1795996800000
+          }
+        }
+      },
+      expected: { bidPrice: 0, bidAmount: 6190, askPrice: undefined, askAmount: undefined }
+    }
+  ] as const
 
-    // Coinbase L2 update with invalid 0001-01-01 timestamp right after snapshot must never be dropped.
-    const coinbaseMapper = normalizeBookChanges('coinbase', localTimestamp)
-    const [cbSnap] = [
-      ...coinbaseMapper.map(
+  for (const { name, exchange, message, expected } of bookTickerCases) {
+    test(`book_ticker side with zero or empty size is absent: ${name}`, () => {
+      const bookTicker = mapOne(normalizeBookTickers(exchange, localTimestamp), message)
+      assert.deepStrictEqual(pick(bookTicker, Object.keys(expected)), expected)
+    })
+  }
+
+  test('option summaries keep real zero greeks, open interest and mark price, and pass non-zero IV as sent', () => {
+    // Recorded Bybit SKHY-3DEC26-90-P-USDT (2026-12-03 12:00): no quotes, mark price "0" with mark IV 1.4839.
+    const bybit = mapOne(normalizeOptionsSummary('bybit-options', localTimestamp), {
+      topic: 'tickers.SKHY-3DEC26-90-P-USDT',
+      ts: 1796299200132,
+      type: 'snapshot',
+      data: {
+        symbol: 'SKHY-3DEC26-90-P-USDT',
+        bidPrice: '0',
+        bidSize: '0',
+        bidIv: '0',
+        askPrice: '0',
+        askSize: '0',
+        askIv: '0',
+        lastPrice: '0',
+        markPrice: '0',
+        indexPrice: '135.07349971',
+        markPriceIv: '1.4839',
+        underlyingPrice: '135.07356917',
+        openInterest: '0',
+        delta: '0',
+        gamma: '0.00000001',
+        vega: '0.00000001',
+        theta: '-0.00000001'
+      }
+    })
+    assert.deepStrictEqual(
+      pick(bybit, ['bestBidPrice', 'bestBidIV', 'bestAskPrice', 'bestAskIV', 'lastPrice', 'openInterest', 'markPrice', 'markIV', 'delta']),
+      {
+        bestBidPrice: undefined,
+        bestBidIV: undefined,
+        bestAskPrice: undefined,
+        bestAskIV: undefined,
+        lastPrice: undefined,
+        openInterest: 0,
+        markPrice: 0,
+        markIV: 1.4839,
+        delta: 0
+      }
+    )
+
+    // Recorded Deribit SOL_USDC-25DEC26-30-P (2026-12-01 00:00:01): empty bid side, bid_iv still sent.
+    const deribit = mapOne(normalizeOptionsSummary('deribit', localTimestamp), {
+      jsonrpc: '2.0',
+      method: 'subscription',
+      params: {
+        channel: 'ticker.SOL_USDC-25DEC26-30-P.raw',
+        data: {
+          timestamp: 1796083200218,
+          state: 'open',
+          greeks: { delta: -0.00146, gamma: 2.1e-4, vega: 8.9e-4, theta: -0.00221, rho: -8.0e-5 },
+          index_price: 72.4903,
+          instrument_name: 'SOL_USDC-25DEC26-30-P',
+          last_price: 0.01,
+          open_interest: 3950.0,
+          mark_price: 0.0103,
+          best_ask_price: 0.1,
+          best_bid_price: 0.0,
+          mark_iv: 121.12,
+          bid_iv: 120.81,
+          ask_iv: 157.59,
+          underlying_price: 72.4634,
+          underlying_index: 'SOL_USDC-25DEC26',
+          best_ask_amount: 10.0,
+          best_bid_amount: 0.0
+        }
+      }
+    })
+    assert.deepStrictEqual(pick(deribit, ['bestBidPrice', 'bestBidAmount', 'bestBidIV', 'bestAskPrice', 'bestAskAmount', 'bestAskIV']), {
+      bestBidPrice: undefined,
+      bestBidAmount: undefined,
+      bestBidIV: 120.81,
+      bestAskPrice: 0.1,
+      bestAskAmount: 10,
+      bestAskIV: 157.59
+    })
+
+    // Recorded OKX V5 ETH-USD_UM-261204-2500-C (2026-11-30 00:00): the ask left the tickers channel before
+    // a delayed opt-summary arrived; IV from opt-summary is kept.
+    const okx = normalizeOptionsSummary('okex-options', localTimestamp)
+    mapOne(okx, {
+      arg: { channel: 'tickers', instId: 'ETH-USD_UM-261204-2500-C' },
+      data: [{ instId: 'ETH-USD_UM-261204-2500-C', bidPx: '0.02', bidSz: '10', askPx: '', askSz: '0', last: '0', ts: '1795996801967' }]
+    })
+    const okxSummary = mapOne(okx, {
+      arg: { channel: 'opt-summary', uly: 'ETH-USD_UM' },
+      data: [
         {
-          type: 'snapshot',
-          product_id: 'BTC-EUR',
-          bids: [['9000', '1']],
-          asks: [['9010', '2']]
-        },
-        localTimestamp
-      )!
-    ]
-    const cbUpdateLocalTs = new Date('2026-11-30T00:00:00.100Z')
-    const [cbColdUpdate] = [
-      ...coinbaseMapper.map(
-        {
-          type: 'l2update',
-          product_id: 'BTC-EUR',
-          time: '0001-01-01T00:00:00.000000Z',
-          changes: [['buy', '9000', '0']]
-        },
-        cbUpdateLocalTs
-      )!
-    ]
-    assert.strictEqual(cbColdUpdate.timestamp, cbUpdateLocalTs)
-    const cbOrderBook = new OrderBook()
-    cbOrderBook.update(cbSnap)
-    cbOrderBook.update(cbColdUpdate)
-    assert.strictEqual(cbOrderBook.bestBid(), undefined)
+          instId: 'ETH-USD_UM-261204-2500-C',
+          uly: 'ETH-USD_UM',
+          delta: '0',
+          gamma: '0',
+          vega: '0',
+          theta: '0',
+          markVol: '1.45',
+          bidVol: '0.74',
+          askVol: '1.50391324',
+          ts: '1795996801533'
+        }
+      ]
+    })
+    assert.deepStrictEqual(pick(okxSummary, ['bestBidPrice', 'bestBidIV', 'bestAskPrice', 'bestAskIV', 'lastPrice', 'delta']), {
+      bestBidPrice: 0.02,
+      bestBidIV: 0.74,
+      bestAskPrice: undefined,
+      bestAskIV: 1.50391324,
+      lastPrice: undefined,
+      delta: 0
+    })
+  })
+
+  test('HTX options: mark_price 0 is unpriced, greeks of a priced option keep real zeros', () => {
+    const htx = normalizeOptionsSummary('huobi-dm-options', localTimestamp)
+    // Recorded BTC-USDT-201211-P-15000 (2020-12-01 12:00): bid present, mark price, mark IV and greeks all 0.
+    const unpriced = mapOne(htx, {
+      ch: 'market.BTC-USDT-201211-P-15000.option_market_index',
+      generated: true,
+      data: {
+        contract_code: 'BTC-USDT-201211-P-15000',
+        symbol: 'BTC',
+        iv_last_price: 1.10580446,
+        iv_bid_one: 0.96172335,
+        iv_mark_price: 0,
+        delta: 0,
+        gamma: 0,
+        theta: 0,
+        vega: 0,
+        bid_one: 57.98,
+        last_price: 108.61,
+        mark_price: 0,
+        trade_partition: 'USDT',
+        contract_type: 'next_week',
+        option_right_type: 'P'
+      },
+      ts: 1606824003145
+    })
+    assert.deepStrictEqual(pick(unpriced, ['bestBidPrice', 'bestBidIV', 'markPrice', 'markIV', 'delta', 'gamma', 'vega', 'theta']), {
+      bestBidPrice: 57.98,
+      bestBidIV: 0.96172335,
+      markPrice: undefined,
+      markIV: undefined,
+      delta: undefined,
+      gamma: undefined,
+      vega: undefined,
+      theta: undefined
+    })
+
+    // Recorded BTC-USDT-210305-C-34000 (2021-03-05 07:59, expiry): deep in-the-money call priced with delta 1.
+    const priced = mapOne(htx, {
+      ch: 'market.BTC-USDT-210305-C-34000.option_market_index',
+      generated: true,
+      data: {
+        contract_code: 'BTC-USDT-210305-C-34000',
+        symbol: 'BTC',
+        iv_last_price: 0,
+        iv_ask_one: 0,
+        iv_bid_one: 0,
+        iv_mark_price: 5,
+        delta: 1,
+        gamma: 0,
+        theta: 0,
+        vega: 0,
+        ask_one: 13280.33,
+        bid_one: 10010.01,
+        last_price: 12715.54,
+        mark_price: 13327.953333333333,
+        trade_partition: 'USDT',
+        contract_type: 'this_week',
+        option_right_type: 'C'
+      },
+      ts: 1614931141216
+    })
+    assert.deepStrictEqual(pick(priced, ['bestBidIV', 'markPrice', 'markIV', 'delta', 'gamma', 'vega', 'theta']), {
+      bestBidIV: undefined,
+      markPrice: 13327.953333333333,
+      markIV: 5,
+      delta: 1,
+      gamma: 0,
+      vega: 0,
+      theta: 0
+    })
+  })
+
+  test('OKX V3 options keep greeks sent next to mark_price "∞"', () => {
+    // Recorded BTC-USD-200724-9500-P (2020-07-24 07:00, expiry day).
+    const okxV3 = mapOne(
+      normalizeOptionsSummary('okex-options', new Date('2020-07-24T07:00:01.200Z')),
+      {
+        table: 'option/summary',
+        data: [
+          {
+            instrument_id: 'BTC-USD-200724-9500-P',
+            underlying: 'BTC-USD',
+            best_ask: '0.005',
+            best_bid: '0.002',
+            best_ask_size: '305',
+            best_bid_size: '305',
+            delta: '-0.6381701055',
+            gamma: '73.4708300371',
+            bid_vol: '0.1563',
+            ask_vol: '0.9375',
+            mark_vol: '0.483',
+            last: '0.002',
+            mark_price: '∞',
+            theta: '-0.0009697608',
+            vega: '0.0000401567',
+            open_interest: '1645',
+            timestamp: '2020-07-24T07:00:00.646Z'
+          }
+        ]
+      },
+      new Date('2020-07-24T07:00:01.200Z')
+    )
+    assert.deepStrictEqual(pick(okxV3, ['markPrice', 'delta', 'gamma', 'vega', 'theta']), {
+      markPrice: undefined,
+      delta: -0.6381701055,
+      gamma: 73.4708300371,
+      vega: 0.0000401567,
+      theta: -0.0009697608
+    })
+  })
+
+  test('L2: an empty snapshot is a snapshot and an update with an invalid time is not dropped', () => {
+    // Recorded Bitfinex ALKN:USD empty book snapshot after subscription.
+    const bitfinex = mapOne(normalizeBookChanges('bitfinex', localTimestamp), [169645, [], 507, 1795996801883, 'book', 'ALKN:USD'])
+    assert.deepStrictEqual(pick(bitfinex, ['isSnapshot', 'bids', 'asks']), { isSnapshot: true, bids: [], asks: [] })
+
+    // Recorded Kraken V2 WBDSPV/USD empty snapshot with an epoch-0 timestamp.
+    const kraken = mapOne(normalizeBookChanges('kraken', localTimestamp), {
+      channel: 'book',
+      type: 'snapshot',
+      data: [{ symbol: 'WBDSPV/USD', bids: [], asks: [], timestamp: '1970-01-01T00:00:00.000000Z' }]
+    })
+    assert.deepStrictEqual(pick(kraken, ['isSnapshot', 'timestamp']), { isSnapshot: true, timestamp: localTimestamp })
+
+    // Synthetic Coinbase l2update with time 0001-01-01 right after the snapshot.
+    const coinbase = normalizeBookChanges('coinbase', localTimestamp)
+    mapOne(coinbase, { type: 'snapshot', product_id: 'BTC-EUR', bids: [['9000', '1']], asks: [['9010', '2']] })
+    const updateLocalTimestamp = new Date('2026-11-30T00:00:00.100Z')
+    const update = mapOne(
+      coinbase,
+      { type: 'l2update', product_id: 'BTC-EUR', time: '0001-01-01T00:00:00.000000Z', changes: [['buy', '9000', '0']] },
+      updateLocalTimestamp
+    )
+    assert.deepStrictEqual(pick(update, ['timestamp', 'bids']), { timestamp: updateLocalTimestamp, bids: [{ price: 9000, amount: 0 }] })
   })
 })

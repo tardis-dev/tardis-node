@@ -392,11 +392,11 @@ class BybitV5OptionSummaryMapper implements Mapper<'bybit-options', OptionSummar
 
       bestBidPrice: bid?.price,
       bestBidAmount: bid?.amount,
-      bestBidIV: bid !== undefined ? asPositiveNumberOrUndefined(message.data.bidIv) : undefined,
+      bestBidIV: asPositiveNumberOrUndefined(message.data.bidIv),
 
       bestAskPrice: ask?.price,
       bestAskAmount: ask?.amount,
-      bestAskIV: ask !== undefined ? asPositiveNumberOrUndefined(message.data.askIv) : undefined,
+      bestAskIV: asPositiveNumberOrUndefined(message.data.askIv),
 
       lastPrice: asPositiveNumberOrUndefined(message.data.lastPrice),
       openInterest: asNumberOrUndefined(message.data.openInterest),

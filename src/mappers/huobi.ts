@@ -513,9 +513,6 @@ class HuobiOptionsSummaryMapper implements Mapper<'huobi-dm-options', OptionSumm
     const openInterest = this._openInterest.get(marketIndexMessage.data.contract_code)
     const markPrice = asPositiveNumberOrUndefined(marketIndexMessage.data.mark_price)
 
-    const bidPrice = asPositiveNumberOrUndefined(marketIndexMessage.data.bid_one)
-    const askPrice = asPositiveNumberOrUndefined(marketIndexMessage.data.ask_one)
-
     const optionSummary: OptionSummary = {
       type: 'option_summary',
       symbol: marketIndexMessage.data.contract_code,
@@ -524,14 +521,14 @@ class HuobiOptionsSummaryMapper implements Mapper<'huobi-dm-options', OptionSumm
       strikePrice: Number(symbolParts[4]),
       expirationDate,
 
-      bestBidPrice: bidPrice,
+      bestBidPrice: asPositiveNumberOrUndefined(marketIndexMessage.data.bid_one),
 
       bestBidAmount: undefined,
-      bestBidIV: bidPrice !== undefined ? asPositiveNumberOrUndefined(marketIndexMessage.data.iv_bid_one) : undefined,
+      bestBidIV: asPositiveNumberOrUndefined(marketIndexMessage.data.iv_bid_one),
 
-      bestAskPrice: askPrice,
+      bestAskPrice: asPositiveNumberOrUndefined(marketIndexMessage.data.ask_one),
       bestAskAmount: undefined,
-      bestAskIV: askPrice !== undefined ? asPositiveNumberOrUndefined(marketIndexMessage.data.iv_ask_one) : undefined,
+      bestAskIV: asPositiveNumberOrUndefined(marketIndexMessage.data.iv_ask_one),
 
       lastPrice: asPositiveNumberOrUndefined(marketIndexMessage.data.last_price),
 
@@ -540,7 +537,7 @@ class HuobiOptionsSummaryMapper implements Mapper<'huobi-dm-options', OptionSumm
       markPrice,
       markIV: asPositiveNumberOrUndefined(marketIndexMessage.data.iv_mark_price),
 
-      // Huobi sent mark_price 0 when it did not price an option; greeks sent next to it are not used.
+      // Huobi sent mark_price 0 with all greeks 0 when it did not price an option.
       delta: markPrice !== undefined ? asNumberOrUndefined(marketIndexMessage.data.delta) : undefined,
       gamma: markPrice !== undefined ? asNumberOrUndefined(marketIndexMessage.data.gamma) : undefined,
       vega: markPrice !== undefined ? asNumberOrUndefined(marketIndexMessage.data.vega) : undefined,
