@@ -1,37 +1,30 @@
 # Exchange Numeric Field Mapping
 
-Use the exchange contract for each field before choosing a parser. The key question is whether `0` is a real market value or an exchange placeholder for no value.
+How to parse exchange numbers in TypeScript mappers and keep large integers exact before mapping. For what `0`, `< 0`, and missing values mean on each normalized field, see [Missing, Zero and Negative Values](NORMALIZED_MAPPING_GUIDELINES.md#missing-zero-and-negative-values).
 
-## Preserve Precision Before Mapping
+## Choosing a Parser
 
-Integers above `Number.MAX_SAFE_INTEGER` can lose digits during `JSON.parse`, before a mapper runs. The shared [message parser](src/parsemessage.ts) preserves affected IDs and timestamps as strings in both replay and real-time feeds. It is selected once per feed; exchanges without precision fixes use `JSON.parse` directly.
+Choose the parser from the normalized field type in [src/types.ts](src/types.ts) and the helpers in [src/handy.ts](src/handy.ts):
 
-Bitvavo Market Data Pro uses different units for the same field name:
+| Normalized field                                 | Parser                                  | If missing, `null`, `""`, or non-finite |
+| ------------------------------------------------ | --------------------------------------- | --------------------------------------- |
+| `number` (trade price/amount, L2 levels, strike) | `Number(value)`                         | wrong result (`0` or `NaN`)             |
+| `number \| undefined`, `0` is real               | `asNumberOrUndefined(value)`            | `undefined`                             |
+| `number \| undefined`, only `> 0` is real        | `asPositiveNumberOrUndefined(value)`    | `undefined` (also for `0` and `< 0`)    |
+| Bid or ask pair (price and amount)               | `asQuoteSideOrUndefined(price, amount)` | `undefined` side                        |
 
-| Message                                                                                | Field                | Unit         | Decoded value |
-| -------------------------------------------------------------------------------------- | -------------------- | ------------ | ------------- |
-| [Trade](https://docs.bitvavo.com/docs/ws-market-data-pro-api/trades-subscription/)     | `timestamp`          | milliseconds | number        |
-| Trade                                                                                  | `timestampNs`        | nanoseconds  | string        |
-| [Book update](https://docs.bitvavo.com/docs/ws-market-data-pro-api/book-subscription/) | `timestamp`          | nanoseconds  | string        |
-| [Get order book](https://docs.bitvavo.com/docs/ws-market-data-pro-api/get-order-book/) | `response.timestamp` | nanoseconds  | string        |
+> **Warning:** never pass a field that can be missing, `null`, or `""` to `Number(value)`. `Number(null)` and `Number("")` return `0` (creating a value the exchange never sent), and `Number(undefined)` returns `NaN`.
 
-The Bitvavo parser quotes only 19-digit values in these timestamp fields. The mapper removes the last three digits, then converts the remaining microseconds to a number. Millisecond trade timestamps remain numeric. `replay({ skipDecoding: true })` preserves the original message bytes.
+For spreads and combos, where `0` and negative prices are real, pass `{ allowNonPositivePrice: true }` (see [src/mappers/deribit.ts](src/mappers/deribit.ts)).
 
-## Parser Choices
+## Cached State
 
-| Case                                | Parser                              | Use when                                                                                              |
-| ----------------------------------- | ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Required numeric field              | `Number(value)`                     | The exchange contract requires the field and invalid data should be visible during testing/debugging. |
-| Optional numeric field, `0` valid   | `asNumberOrUndefined(value)`        | Missing/null/empty/non-finite values map to `undefined`, but `0` must be emitted or cached.           |
-| Optional numeric field, `0` invalid | `asNonZeroNumberOrUndefined(value)` | Missing/null/empty/non-finite values and `0` map to `undefined`.                                      |
-
-`asNonZeroNumberOrUndefined` is mainly for exchanges that encode an absent quote/top-of-book value as zero.
-
-## Stateful Mapper Note
-
-`PendingTickerInfoHelper` update methods ignore `undefined`. When a cached field can legitimately change to zero, use `asNumberOrUndefined` so the zero clears the previous non-zero value:
+`PendingTickerInfoHelper` setters skip `undefined` and `null`, so a missing value keeps the cached one; guard `Map` caches the same way. When a cached field can drop to `0`, parse it with `asNumberOrUndefined` so `0` replaces the previous value:
 
 ```ts
-pendingTickerInfo.updateFundingRate(asNumberOrUndefined(message.data.fundingRate))
 pendingTickerInfo.updateOpenInterest(asNumberOrUndefined(message.data.openInterest))
 ```
+
+## Precision Before Mapping
+
+Integers above `Number.MAX_SAFE_INTEGER` lose digits during `JSON.parse`, before a mapper runs. For exchanges with affected IDs or nanosecond timestamps, the shared [message parser](src/parsemessage.ts) keeps those fields as strings in both replay and real-time feeds; other exchanges use `JSON.parse` directly. `replay({ skipDecoding: true })` preserves the original message bytes.

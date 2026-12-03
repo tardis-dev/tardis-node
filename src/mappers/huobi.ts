@@ -1,4 +1,4 @@
-import { asNonZeroNumberOrUndefined, CircularBuffer, upperCaseSymbols } from '../handy.ts'
+import { asNonZeroNumberOrUndefined, asNumberOrUndefined, asPositiveNumberOrUndefined, CircularBuffer, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, FilterForExchange, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -329,7 +329,7 @@ class HuobiDerivativeTickerMapper implements Mapper<'huobi-dm' | 'huobi-dm-swap'
 
       pendingTickerInfo.updateFundingRate(Number(fundingInfo.funding_rate))
       pendingTickerInfo.updateFundingTimestamp(new Date(Number(fundingInfo.settlement_time)))
-      pendingTickerInfo.updatePredictedFundingRate(Number(fundingInfo.estimated_rate))
+      pendingTickerInfo.updatePredictedFundingRate(asNumberOrUndefined(fundingInfo.estimated_rate))
       pendingTickerInfo.updateTimestamp(new Date(message.ts))
 
       if (pendingTickerInfo.hasChanged()) {
@@ -511,6 +511,9 @@ class HuobiOptionsSummaryMapper implements Mapper<'huobi-dm-options', OptionSumm
 
     const lastUnderlyingPrice = this._indexPrices.get(underlying)
     const openInterest = this._openInterest.get(marketIndexMessage.data.contract_code)
+    const markPrice = asPositiveNumberOrUndefined(marketIndexMessage.data.mark_price)
+    // Huobi sent mark_price 0 with all greeks 0 when it did not price an option; those zeros are not values.
+    const greek = (value: number) => (markPrice !== undefined || value !== 0 ? asNumberOrUndefined(value) : undefined)
 
     const optionSummary: OptionSummary = {
       type: 'option_summary',
@@ -533,13 +536,13 @@ class HuobiOptionsSummaryMapper implements Mapper<'huobi-dm-options', OptionSumm
 
       openInterest,
 
-      markPrice: marketIndexMessage.data.mark_price > 0 ? asNonZeroNumberOrUndefined(marketIndexMessage.data.mark_price) : undefined,
+      markPrice,
       markIV: asNonZeroNumberOrUndefined(marketIndexMessage.data.iv_mark_price),
 
-      delta: asNonZeroNumberOrUndefined(marketIndexMessage.data.delta),
-      gamma: asNonZeroNumberOrUndefined(marketIndexMessage.data.gamma),
-      vega: asNonZeroNumberOrUndefined(marketIndexMessage.data.vega),
-      theta: asNonZeroNumberOrUndefined(marketIndexMessage.data.theta),
+      delta: greek(marketIndexMessage.data.delta),
+      gamma: greek(marketIndexMessage.data.gamma),
+      vega: greek(marketIndexMessage.data.vega),
+      theta: greek(marketIndexMessage.data.theta),
       rho: undefined,
 
       underlyingPrice: lastUnderlyingPrice,
@@ -666,7 +669,7 @@ type HuobiFundingRateNotification = {
   data: {
     settlement_time: string
     funding_rate: string
-    estimated_rate: string
+    estimated_rate: string | null
     contract_code: string
   }[]
 }

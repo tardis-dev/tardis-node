@@ -1,4 +1,4 @@
-import { asNonZeroNumberOrUndefined } from '../handy.ts'
+import { asNonZeroNumberOrUndefined, asPositiveNumberOrUndefined } from '../handy.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { Trade, BookChange, DerivativeTicker } from '../types.ts'
 import { exchangeMappers } from './registry.ts'
@@ -471,14 +471,19 @@ class PhemexDerivativeTickerMapper implements Mapper<'phemex', DerivativeTicker>
 
   *map(message: PhemexTicker, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     if ('market24h' in message) {
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.market24h.symbol, 'phemex')
       const phemexTicker = message.market24h
+      // Delisted contracts are sent with zero prices.
+      if (phemexTicker.close === 0 && phemexTicker.indexPrice === 0 && phemexTicker.markPrice === 0) {
+        return
+      }
+
+      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(phemexTicker.symbol, 'phemex')
       pendingTickerInfo.updateFundingRate(phemexTicker.fundingRate / 100000000)
       pendingTickerInfo.updatePredictedFundingRate(phemexTicker.predFundingRate / 100000000)
-      pendingTickerInfo.updateIndexPrice(phemexTicker.indexPrice / 10000)
-      pendingTickerInfo.updateMarkPrice(phemexTicker.markPrice / 10000)
+      pendingTickerInfo.updateIndexPrice(asPositiveNumberOrUndefined(phemexTicker.indexPrice / 10000))
+      pendingTickerInfo.updateMarkPrice(asPositiveNumberOrUndefined(phemexTicker.markPrice / 10000))
       pendingTickerInfo.updateOpenInterest(phemexTicker.openInterest)
-      pendingTickerInfo.updateLastPrice(phemexTicker.close / 10000)
+      pendingTickerInfo.updateLastPrice(asPositiveNumberOrUndefined(phemexTicker.close / 10000))
       pendingTickerInfo.updateTimestamp(fromNanoSecondsToDate(message.timestamp))
 
       if (pendingTickerInfo.hasChanged()) {

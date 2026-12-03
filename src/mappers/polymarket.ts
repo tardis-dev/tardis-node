@@ -1,5 +1,5 @@
 import { BookChange, BookTicker, Trade } from '../types.ts'
-import { asNonZeroNumberOrUndefined } from '../handy.ts'
+import { asPositiveNumberOrUndefined } from '../handy.ts'
 import { Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
@@ -119,13 +119,17 @@ class PolymarketBookTickerMapper implements Mapper<'polymarket', BookTicker> {
   }
 
   *map(message: PolymarketClobBestBidAskMessage, localTimestamp: Date): IterableIterator<BookTicker> {
+    const bid = asPositiveNumberOrUndefined(message.best_bid)
+    const ask = asPositiveNumberOrUndefined(message.best_ask)
+
     yield {
       type: 'book_ticker',
       symbol: message.asset_id,
       exchange: 'polymarket',
-      bidPrice: asNonZeroNumberOrUndefined(message.best_bid),
+      // Polymarket CLOB prices lie strictly inside (0, 1); "0" and "1" signal an empty book side.
+      bidPrice: bid !== undefined && bid < 1 ? bid : undefined,
       bidAmount: undefined,
-      askPrice: asNonZeroNumberOrUndefined(message.best_ask),
+      askPrice: ask !== undefined && ask < 1 ? ask : undefined,
       askAmount: undefined,
       timestamp: new Date(Number(message.timestamp)),
       localTimestamp
