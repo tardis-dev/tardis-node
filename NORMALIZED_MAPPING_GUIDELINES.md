@@ -51,7 +51,7 @@ Bid and ask sides (`book_ticker` and `option_summary`):
 
 - Price and amount of one side are a pair: emit both, or emit both as `undefined`.
 - A side is present only when `amount > 0` and its price is valid (`price > 0`, or any finite price for spreads and combos).
-- If a feed sends prices without amounts, validate the price alone and leave amounts `undefined`.
+- If a feed sends prices without amounts, validate the price alone and leave amounts `undefined`. If it sends sizes that are not top-of-book amounts, still treat a `0` size as an empty side.
 - If one message contains both a side and its IV, emit `bestBidIV` / `bestAskIV` only when that side is present. If IV arrives on a separate channel, emit it as sent; do not check it against quotes cached from another channel.
 
 If an exchange needs a different rule, explain why in a comment in its mapper, not here. For TypeScript parsing helpers, see [EXCHANGE_NUMERIC_FIELDS.md](EXCHANGE_NUMERIC_FIELDS.md).

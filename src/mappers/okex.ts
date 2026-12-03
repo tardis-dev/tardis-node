@@ -256,7 +256,7 @@ class OkexV5BookChangeMapper implements Mapper<OKEX_EXCHANGES, BookChange> {
 
       const timestamp = new Date(Number(message.ts))
 
-      // Kept from the V3 guard (533465a, 2020) against invalid epoch-0 book updates; none seen in 91 recorded OKX minutes 2019-2026.
+      // Same guard as V3 (533465a, 2020) against invalid OKX book updates with an epoch-0 timestamp.
       if (timestamp.valueOf() === 0) {
         continue
       }
@@ -985,7 +985,7 @@ class OkexBookChangeMapper implements Mapper<OKEX_EXCHANGES, BookChange> {
 
       const timestamp = new Date(message.timestamp)
 
-      // Added in 533465a (2020) for invalid epoch-0 book updates; none seen in 91 recorded OKX minutes 2019-2026.
+      // Added in 533465a (2020) to skip invalid OKX book updates with an epoch-0 timestamp.
       if (timestamp.valueOf() === 0) {
         continue
       }

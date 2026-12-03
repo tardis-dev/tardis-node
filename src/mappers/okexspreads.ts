@@ -68,7 +68,7 @@ export class OkexSpreadsBookChangeMapper implements Mapper<'okex-spreads', BookC
     for (const message of okexDepthDataMessage.data) {
       const timestamp = new Date(Number(message.ts))
 
-      // OKX Spreads emits empty engine-reset snapshots with ts === "0" right before a full snapshot.
+      // Same guard as the OKX book mapper (533465a) against invalid book updates with an epoch-0 timestamp.
       if (timestamp.valueOf() === 0) {
         continue
       }
