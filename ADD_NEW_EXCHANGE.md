@@ -39,7 +39,7 @@ Mappers to implement depend on what the exchange provides: trades, book changes,
 
 Mapper decisions to make explicit:
 
-- **Symbols** — `availableSymbols[].id` from the Exchanges API is the case-sensitive public symbol used in native replay filters and real-time subscriptions. Normalized output uses the uppercase canonical instrument ID, also when the exchange ID has lowercase letters (Deribit `XRP_USDC-4DEC26-0d85-C` becomes `XRP_USDC-4DEC26-0D85-C`). `getFilters` then converts requested symbols back to the exchange's casing.
+- **Symbols** — `availableSymbols[].id` from the Exchanges API is the case-sensitive public symbol used in native replay filters and real-time subscriptions. Normalized output uses the uppercase canonical instrument ID. Keep any subscription conversion explicit.
 - **Filters** — implement `getFilters()` for each mapper to request the channels needed by that normalizer in `replayNormalized()` and `streamNormalized()`. Return only channels defined for that exchange in `src/consts.ts`. Follow the [filter rules](NORMALIZED_MAPPING_GUIDELINES.md#filters) for `getFilters()`, `canHandle()` and which channel emits output.
 - **Message roles** — map snapshots, deltas, trades, ticker updates, status messages, and acknowledgements according to the exchange contract, not the channel name alone.
 - **Generated snapshots** — when `normalizeBookChanges()` needs a generated or REST-backed snapshot, prove the snapshot can synchronize with buffered deltas in both real-time and replay paths.
