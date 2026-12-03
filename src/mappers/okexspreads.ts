@@ -68,7 +68,7 @@ export class OkexSpreadsBookChangeMapper implements Mapper<'okex-spreads', BookC
     for (const message of okexDepthDataMessage.data) {
       const timestamp = new Date(Number(message.ts))
 
-      // Same guard as the OKX book mapper (533465a) against invalid book updates with an epoch-0 timestamp.
+      // OKX Spreads sprd-books5 emits transient empty frames (bids: [], asks: [], ts: "0", seqId: -1) milliseconds before full books; skip to avoid wiping OrderBook.
       if (timestamp.valueOf() === 0) {
         continue
       }

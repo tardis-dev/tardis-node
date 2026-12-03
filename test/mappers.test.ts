@@ -12249,7 +12249,8 @@ test('ignore phemex zero prices', () => {
 
 test('ignore phemex legacy market24h zero prices', () => {
   const localTimestamp = new Date('2023-09-15T12:00:00.4938271Z')
-  // Recorded legacy market24h messages: LUNAOLDUSD (delisted) from 2022-09-15, AAVEUSD from 2023-09-15.
+  // Recorded legacy market24h messages: LUNAOLDUSD (delisted, 2022-09-15), u100TRYBUSD (delisted Nov 2022, recorded
+  // 2023-06-01 with default base fundingRate 10000 and empty book), and AAVEUSD (2023-09-15).
   const delisted = {
     market24h: {
       close: 0,
@@ -12266,6 +12267,23 @@ test('ignore phemex legacy market24h zero prices', () => {
       volume: 0
     },
     timestamp: 1663243206361327861
+  }
+  const delistedWithDefaultFunding = {
+    market24h: {
+      close: 0,
+      fundingRate: 10000,
+      high: 0,
+      indexPrice: 0,
+      low: 0,
+      markPrice: 0,
+      open: 0,
+      openInterest: 0,
+      predFundingRate: 10000,
+      symbol: 'u100TRYBUSD',
+      turnover: 0,
+      volume: 0
+    },
+    timestamp: 1685577554553208854
   }
   const noTrades = {
     market24h: {
@@ -12286,7 +12304,11 @@ test('ignore phemex legacy market24h zero prices', () => {
   }
 
   const mapper = createMapper('phemex', localTimestamp)
-  const mapped = [...mapper.map(delisted, localTimestamp), ...mapper.map(noTrades, localTimestamp)]
+  const mapped = [
+    ...mapper.map(delisted, localTimestamp),
+    ...mapper.map(delistedWithDefaultFunding, localTimestamp),
+    ...mapper.map(noTrades, localTimestamp)
+  ]
 
   assert.deepEqual(
     mapped.map((ticker) => [ticker.symbol, ticker.lastPrice, ticker.markPrice, ticker.indexPrice, ticker.openInterest]),

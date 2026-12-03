@@ -37,13 +37,13 @@ Backpack derivative tickers are the reference implementation: `markPrice` emits;
 
 Optional numeric fields (`number | undefined` in `src/types.ts`) are `undefined` when the exchange sends nothing usable: missing, `null`, `""`, `NaN`, or infinity. Confirm what `0` and `< 0` mean in exchange docs and recorded data before choosing a parser:
 
-| Field                                                   | `0`      | `< 0`    |
-| ------------------------------------------------------- | -------- | -------- |
-| `fundingRate`, `predictedFundingRate`, greeks           | real     | real     |
-| `openInterest`, option `markPrice`                      | real     | as sent  |
-| `lastPrice`, `indexPrice`, perpetual/future `markPrice` | no value | no value |
-| spread and combo prices (`lastPrice`, `markPrice`)      | real     | real     |
-| IV fields, `underlyingPrice`                            | no value | no value |
+| Field                                                   | `0`      | `< 0`                  |
+| ------------------------------------------------------- | -------- | ---------------------- |
+| `fundingRate`, `predictedFundingRate`, greeks           | real     | real                   |
+| `openInterest`, option `markPrice`                      | real     | as sent (not expected) |
+| `lastPrice`, `indexPrice`, perpetual/future `markPrice` | no value | no value               |
+| spread and combo prices (`lastPrice`, `markPrice`)      | real     | real                   |
+| IV fields, `underlyingPrice`                            | no value | no value               |
 
 Bid and ask sides (`book_ticker` and `option_summary`):
 
@@ -51,7 +51,7 @@ Bid and ask sides (`book_ticker` and `option_summary`):
 - A side is present only when `amount > 0` and its price is valid (`price > 0`, or any finite price for spreads and combos).
 - If a feed sends prices without amounts, validate the price alone and leave amounts `undefined`.
 
-Apart from the side pair, emit a finite non-zero value as the exchange sent it. Do not hide it because another field in the message is missing or `0`.
+Validate each field on its own value using the table above. Apart from the bid/ask pair, do not hide a valid value just because another field in the message is missing or `0`.
 
 If an exchange needs a different rule, explain why in a comment in its mapper, not here. For TypeScript parsing helpers, see [EXCHANGE_NUMERIC_FIELDS.md](EXCHANGE_NUMERIC_FIELDS.md).
 

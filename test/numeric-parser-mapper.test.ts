@@ -278,6 +278,48 @@ describe('numeric values', () => {
       lastPrice: undefined,
       delta: 0
     })
+
+    // Recorded Binance European Options V1 ETH-230602-1400-P (2023-06-02 00:00):
+    // negative IV placeholder "-0.00000001" next to a valid ask must map to undefined, while real zero greeks stay 0.
+    const binanceV1 = mapOne(
+      normalizeOptionsSummary('binance-european-options', new Date('2023-06-02T00:00:05.963Z')),
+      {
+        stream: 'ETH-230602-1400-P@ticker',
+        data: {
+          e: '24hrTicker',
+          E: 1685664005331,
+          s: 'ETH-230602-1400-P',
+          c: '0.1',
+          bo: '0',
+          ao: '1.5',
+          bq: '0',
+          aq: '30',
+          b: '-0.00000001',
+          a: '-0.00000001',
+          d: '0',
+          t: '0',
+          g: '0',
+          v: '0',
+          vo: '1.05',
+          mp: '0.1'
+        }
+      },
+      new Date('2023-06-02T00:00:05.963Z')
+    )
+    assert.deepStrictEqual(
+      pick(binanceV1, ['bestAskPrice', 'bestAskAmount', 'bestAskIV', 'bestBidPrice', 'bestBidIV', 'delta', 'gamma', 'vega', 'theta']),
+      {
+        bestAskPrice: 1.5,
+        bestAskAmount: 30,
+        bestAskIV: undefined,
+        bestBidPrice: undefined,
+        bestBidIV: undefined,
+        delta: 0,
+        gamma: 0,
+        vega: 0,
+        theta: 0
+      }
+    )
   })
 
   test('HTX options: mark_price 0 is unpriced, greeks of a priced option keep real zeros', () => {

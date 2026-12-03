@@ -405,6 +405,7 @@ class BinanceEuropeanOptionSummaryMapperV2 implements Mapper<'binance-european-o
 
       const bid = asQuoteSideOrUndefined(markData.bo, markData.bq)
       const ask = asQuoteSideOrUndefined(markData.ao, markData.aq)
+      // Keep master's price-only gate for IV; aligning option IV with side pairs is tracked in a follow-up PR.
       const bestBidIV = asPositiveNumberOrUndefined(markData.bo) !== undefined ? asPositiveNumberOrUndefined(markData.b) : undefined
       const bestAskIV = asPositiveNumberOrUndefined(markData.ao) !== undefined ? asPositiveNumberOrUndefined(markData.a) : undefined
 

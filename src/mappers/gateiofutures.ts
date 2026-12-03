@@ -137,7 +137,7 @@ class GateIOFuturesBookChangeMapper implements Mapper<'gate-io-futures', BookCha
 
   *map(depthMessage: GateIOFuturesOrderBookSnapshot | GateIOFuturesOrderBookUpdate, localTimestamp: Date): IterableIterator<BookChange> {
     if (depthMessage.event === 'all') {
-      // Gate.io sometimes emits empty snapshots with t === 0 between full books; skip to avoid wiping OrderBook.
+      // Legacy order_book empty placeholder snapshots carry t === 0 (added in 61ce384); skip to avoid wiping OrderBook.
       if (depthMessage.result.t === 0) {
         return
       }

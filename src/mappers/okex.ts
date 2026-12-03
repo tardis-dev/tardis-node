@@ -708,7 +708,6 @@ class OkexV5OptionSummaryMapper implements Mapper<'okex-options', OptionSummary>
 
           bestBidPrice: bid?.price,
           bestBidAmount: bid?.amount,
-          // OKX sends quotes (tickers) and IV (opt-summary) on separate async channels; keep opt-summary IV directly.
           bestBidIV: asPositiveNumberOrUndefined(summary.bidVol),
 
           bestAskPrice: ask?.price,
