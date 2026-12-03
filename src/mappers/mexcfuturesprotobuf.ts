@@ -1,4 +1,4 @@
-import { asNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
+import { asNonNegativeNumberOrUndefined, asNumberOrUndefined, asPositiveNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
 import type { BookChange, DerivativeTicker, Trade } from '../types.ts'
 import { type Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { MexcFuturesBookChangeMapper, type MexcFuturesDepthLevel, type MexcFuturesDepthSnapshotMessage } from './mexcfutures.ts'
@@ -120,17 +120,18 @@ export class MexcFuturesProtobufDerivativeTickerMapper implements Mapper<'mexc-f
     if (message.channel === 'push.funding.rate') {
       const fundingRate = message.fundingRate!
       pendingTickerInfo.updateFundingRate(asNumberOrUndefined(fundingRate.rate))
-      const nextSettleTime = asNumberOrUndefined(fundingRate.nextSettleTime)
+      const nextSettleTime = asPositiveNumberOrUndefined(fundingRate.nextSettleTime)
       pendingTickerInfo.updateFundingTimestamp(nextSettleTime !== undefined ? new Date(nextSettleTime) : undefined)
       return
     }
 
     const ticker = message.tickerDetail!
-    pendingTickerInfo.updateLastPrice(asNumberOrUndefined(ticker.lastPrice))
-    pendingTickerInfo.updateOpenInterest(asNumberOrUndefined(ticker.holdVol))
-    pendingTickerInfo.updateIndexPrice(asNumberOrUndefined(ticker.indexPrice))
-    pendingTickerInfo.updateMarkPrice(asNumberOrUndefined(ticker.fairPrice))
-    pendingTickerInfo.updateTimestamp(new Date(Number(ticker.timestamp ?? '0')))
+    pendingTickerInfo.updateLastPrice(asPositiveNumberOrUndefined(ticker.lastPrice))
+    pendingTickerInfo.updateOpenInterest(asNonNegativeNumberOrUndefined(ticker.holdVol))
+    pendingTickerInfo.updateIndexPrice(asPositiveNumberOrUndefined(ticker.indexPrice))
+    pendingTickerInfo.updateMarkPrice(asPositiveNumberOrUndefined(ticker.fairPrice))
+    const timestamp = asPositiveNumberOrUndefined(ticker.timestamp)
+    pendingTickerInfo.updateTimestamp(timestamp !== undefined ? new Date(timestamp) : localTimestamp)
     if (pendingTickerInfo.hasChanged()) {
       yield pendingTickerInfo.getSnapshot(localTimestamp)
     }

@@ -1,4 +1,11 @@
-import { asNumberOrUndefined, parseISODateWithMicroseconds, upperCaseSymbols } from '../handy.ts'
+import {
+  asNonNegativeNumberOrUndefined,
+  asNumberOrUndefined,
+  asPositiveNumberOrUndefined,
+  asQuoteSideOrUndefined,
+  parseISODateWithMicroseconds,
+  upperCaseSymbols
+} from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -101,10 +108,10 @@ class CoinbaseDerivativesBookTickerMapper implements Mapper<'coinbase-derivative
   *map(message: CoinbaseDerivativesTicker, localTimestamp: Date): IterableIterator<BookTicker> {
     for (const event of message.events)
       for (const ticker of event.tickers) {
-        const bidPrice = asNumberOrUndefined(ticker.best_bid)
-        const askPrice = asNumberOrUndefined(ticker.best_ask)
+        const bid = asQuoteSideOrUndefined(ticker.best_bid, ticker.best_bid_quantity)
+        const ask = asQuoteSideOrUndefined(ticker.best_ask, ticker.best_ask_quantity)
 
-        if (bidPrice === undefined && askPrice === undefined) {
+        if (bid === undefined && ask === undefined) {
           continue
         }
 
@@ -112,10 +119,10 @@ class CoinbaseDerivativesBookTickerMapper implements Mapper<'coinbase-derivative
           type: 'book_ticker',
           exchange: 'coinbase-derivatives',
           symbol: ticker.product_id,
-          bidPrice,
-          bidAmount: asNumberOrUndefined(ticker.best_bid_quantity),
-          askPrice,
-          askAmount: asNumberOrUndefined(ticker.best_ask_quantity),
+          bidPrice: bid?.price,
+          bidAmount: bid?.amount,
+          askPrice: ask?.price,
+          askAmount: ask?.amount,
           timestamp: parseISODateWithMicroseconds(message.timestamp),
           localTimestamp
         }
@@ -142,7 +149,7 @@ class CoinbaseDerivativesTickerMapper implements Mapper<'coinbase-derivatives', 
       for (const event of message.events)
         for (const ticker of event.tickers) {
           const info = this.pending.getPendingTickerInfo(ticker.product_id, 'coinbase-derivatives')
-          info.updateLastPrice(asNumberOrUndefined(ticker.price))
+          info.updateLastPrice(asPositiveNumberOrUndefined(ticker.price))
           info.updateTimestamp(parseISODateWithMicroseconds(message.timestamp))
           if (info.hasChanged()) {
             yield info.getSnapshot(localTimestamp)
@@ -155,9 +162,9 @@ class CoinbaseDerivativesTickerMapper implements Mapper<'coinbase-derivatives', 
       const info = this.pending.getPendingTickerInfo(product.product_id, 'coinbase-derivatives')
 
       const details = product.future_product_details
-      info.updateOpenInterest(asNumberOrUndefined(details.open_interest))
+      info.updateOpenInterest(asNonNegativeNumberOrUndefined(details.open_interest))
       info.updateFundingRate(asNumberOrUndefined(details.funding_rate))
-      info.updateIndexPrice(asNumberOrUndefined(details.index_price))
+      info.updateIndexPrice(asPositiveNumberOrUndefined(details.index_price))
       // funding_time identifies the published rate, not the next funding event. No mark price is supplied.
       info.updateTimestamp(localTimestamp)
 

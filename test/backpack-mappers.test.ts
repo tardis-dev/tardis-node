@@ -118,7 +118,9 @@ test('Backpack preserves native filter case, dotted symbols, maker-side inversio
     )!
   ]
   assert.strictEqual(quote.askPrice, undefined)
-  assert.strictEqual(quote.bidAmount, 0)
+  assert.strictEqual(quote.askAmount, undefined)
+  assert.strictEqual(quote.bidPrice, undefined)
+  assert.strictEqual(quote.bidAmount, undefined)
 })
 
 test('Backpack derivative output uses mark timestamps and caches zero values', () => {

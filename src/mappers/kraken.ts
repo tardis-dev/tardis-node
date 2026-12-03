@@ -1,4 +1,4 @@
-import { asPositiveNumberOrUndefined, asQuoteSideOrUndefined, parseμs } from '../handy.ts'
+import { asQuoteSideOrUndefined, parseμs } from '../handy.ts'
 import { BookChange, BookTicker, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -163,16 +163,19 @@ const krakenBookTickerMapper: Mapper<'kraken', BookTicker> = {
     const timestamp = new Date(timeExchange * 1000)
     timestamp.μs = Math.floor(timeExchange * 1000000) % 1000
 
+    const askSide = asQuoteSideOrUndefined(ask, askVolume)
+    const bidSide = asQuoteSideOrUndefined(bid, bidVolume)
+
     const ticker: BookTicker = {
       type: 'book_ticker',
       symbol: message[3],
       exchange: 'kraken',
 
-      askAmount: asPositiveNumberOrUndefined(askVolume),
-      askPrice: asPositiveNumberOrUndefined(ask),
+      askAmount: askSide?.amount,
+      askPrice: askSide?.price,
 
-      bidPrice: asPositiveNumberOrUndefined(bid),
-      bidAmount: asPositiveNumberOrUndefined(bidVolume),
+      bidPrice: bidSide?.price,
+      bidAmount: bidSide?.amount,
       timestamp,
       localTimestamp: localTimestamp
     }

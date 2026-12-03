@@ -1,23 +1,21 @@
-import { asNumberOrUndefined, asPositiveNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
+import {
+  asNonNegativeNumberOrUndefined,
+  asNumberOrUndefined,
+  asPositiveNumberOrUndefined,
+  asQuoteSideOrUndefined,
+  upperCaseSymbols
+} from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
-import { exchangeMappers, mapper } from './registry.ts'
+import { exchangeMappers } from './registry.ts'
 
 // https://www.cryptofacilities.com/resources/hc/en-us/categories/115000132213-API
-
-const CRYPTOFACILITIES_RELATIVE_FUNDING_SWITCH_DATE = new Date('2022-09-29T00:00:00.000Z')
 
 export const cryptofacilitiesMappers = exchangeMappers({
   cryptofacilities: {
     trades: () => cryptofacilitiesTradesMapper,
     bookChanges: () => cryptofacilitiesBookChangeMapper,
-    derivativeTickers: mapper([
-      {
-        until: CRYPTOFACILITIES_RELATIVE_FUNDING_SWITCH_DATE,
-        use: () => new CryptofacilitiesDerivativeTickerMapper({ useRelativeFundingRate: false })
-      },
-      { use: () => new CryptofacilitiesDerivativeTickerMapper({ useRelativeFundingRate: true }) }
-    ]),
+    derivativeTickers: () => new CryptofacilitiesDerivativeTickerMapper(),
     optionsSummary: () => new CryptofacilitiesOptionsSummaryMapper(),
     liquidations: () => cryptofacilitiesLiquidationsMapper,
     bookTickers: () => new CryptofacilitiesBookTickerMapper()
@@ -115,12 +113,6 @@ const cryptofacilitiesBookChangeMapper: Mapper<'cryptofacilities', BookChange> =
 }
 
 class CryptofacilitiesDerivativeTickerMapper implements Mapper<'cryptofacilities', DerivativeTicker> {
-  private readonly _useRelativeFundingRate: boolean
-
-  constructor({ useRelativeFundingRate }: { useRelativeFundingRate: boolean }) {
-    this._useRelativeFundingRate = useRelativeFundingRate
-  }
-
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
   canHandle(message: CryptofacilitiesMessage): message is CryptofacilitiesFuturesTicker {
     return message.feed === 'ticker' && message.event === undefined && message.product_id.startsWith('OF_') === false
@@ -140,23 +132,16 @@ class CryptofacilitiesDerivativeTickerMapper implements Mapper<'cryptofacilities
   *map(ticker: CryptofacilitiesFuturesTicker, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(ticker.product_id, 'cryptofacilities')
 
-    if (ticker.next_funding_rate_time === 0) {
-      return
+    // Pre-launch/post-only perpetuals report next_funding_rate_time: 0 while already publishing index and mark prices.
+    // relative_funding_rate(_prediction) is the dimensionless decimal rate across all recorded history; funding_rate is an absolute per-contract amount.
+    if (ticker.next_funding_rate_time !== undefined && ticker.next_funding_rate_time > 0) {
+      pendingTickerInfo.updateFundingRate(asNumberOrUndefined(ticker.relative_funding_rate))
+      pendingTickerInfo.updatePredictedFundingRate(asNumberOrUndefined(ticker.relative_funding_rate_prediction))
+      pendingTickerInfo.updateFundingTimestamp(new Date(ticker.next_funding_rate_time))
     }
-
-    if (this._useRelativeFundingRate) {
-      pendingTickerInfo.updateFundingRate(ticker.relative_funding_rate)
-      pendingTickerInfo.updatePredictedFundingRate(ticker.relative_funding_rate_prediction)
-    } else {
-      pendingTickerInfo.updateFundingRate(ticker.funding_rate)
-      pendingTickerInfo.updatePredictedFundingRate(ticker.funding_rate_prediction)
-    }
-    pendingTickerInfo.updateFundingTimestamp(
-      ticker.next_funding_rate_time !== undefined ? new Date(ticker.next_funding_rate_time) : undefined
-    )
-    pendingTickerInfo.updateIndexPrice(ticker.index)
-    pendingTickerInfo.updateMarkPrice(ticker.markPrice)
-    pendingTickerInfo.updateOpenInterest(ticker.openInterest)
+    pendingTickerInfo.updateIndexPrice(asPositiveNumberOrUndefined(ticker.index))
+    pendingTickerInfo.updateMarkPrice(asPositiveNumberOrUndefined(ticker.markPrice))
+    pendingTickerInfo.updateOpenInterest(asNonNegativeNumberOrUndefined(ticker.openInterest))
     pendingTickerInfo.updateLastPrice(asPositiveNumberOrUndefined(ticker.last))
     pendingTickerInfo.updateTimestamp(new Date(ticker.time))
 
@@ -183,6 +168,8 @@ class CryptofacilitiesOptionsSummaryMapper implements Mapper<'cryptofacilities',
   *map(ticker: CryptofacilitiesOptionTicker, localTimestamp: Date): IterableIterator<OptionSummary> {
     const symbolParts = ticker.product_id.split('_')
     const optionType = symbolParts.at(-1)
+    const bid = asQuoteSideOrUndefined(ticker.bid, ticker.bid_size)
+    const ask = asQuoteSideOrUndefined(ticker.ask, ticker.ask_size)
 
     yield {
       type: 'option_summary',
@@ -192,18 +179,18 @@ class CryptofacilitiesOptionsSummaryMapper implements Mapper<'cryptofacilities',
       strikePrice: Number(symbolParts.at(-2)),
       expirationDate: new Date(ticker.maturityTime),
 
-      bestBidPrice: asPositiveNumberOrUndefined(ticker.bid),
-      bestBidAmount: asPositiveNumberOrUndefined(ticker.bid_size),
-      bestBidIV: asPositiveNumberOrUndefined(ticker.bid_iv),
+      bestBidPrice: bid?.price,
+      bestBidAmount: bid?.amount,
+      bestBidIV: bid !== undefined ? asPositiveNumberOrUndefined(ticker.bid_iv) : undefined,
 
-      bestAskPrice: asPositiveNumberOrUndefined(ticker.ask),
-      bestAskAmount: asPositiveNumberOrUndefined(ticker.ask_size),
-      bestAskIV: asPositiveNumberOrUndefined(ticker.ask_iv),
+      bestAskPrice: ask?.price,
+      bestAskAmount: ask?.amount,
+      bestAskIV: ask !== undefined ? asPositiveNumberOrUndefined(ticker.ask_iv) : undefined,
 
       lastPrice: asPositiveNumberOrUndefined(ticker.last),
-      openInterest: asNumberOrUndefined(ticker.openInterest),
+      openInterest: asNonNegativeNumberOrUndefined(ticker.openInterest),
 
-      markPrice: asNumberOrUndefined(ticker.markPrice),
+      markPrice: asNonNegativeNumberOrUndefined(ticker.markPrice),
       markIV: asPositiveNumberOrUndefined(ticker.mark_iv),
 
       delta: asNumberOrUndefined(ticker.greeks.delta),
@@ -212,7 +199,7 @@ class CryptofacilitiesOptionsSummaryMapper implements Mapper<'cryptofacilities',
       theta: asNumberOrUndefined(ticker.greeks.theta),
       rho: asNumberOrUndefined(ticker.greeks.rho),
 
-      underlyingPrice: asNumberOrUndefined(ticker.index),
+      underlyingPrice: asPositiveNumberOrUndefined(ticker.index),
       underlyingIndex: ticker.pair,
 
       timestamp: new Date(ticker.time),
@@ -268,14 +255,17 @@ class CryptofacilitiesBookTickerMapper implements Mapper<'cryptofacilities', Boo
   }
 
   *map(cryptofacilitiesTicker: CryptofacilitiesFuturesTicker, localTimestamp: Date): IterableIterator<BookTicker> {
+    const ask = asQuoteSideOrUndefined(cryptofacilitiesTicker.ask, cryptofacilitiesTicker.ask_size)
+    const bid = asQuoteSideOrUndefined(cryptofacilitiesTicker.bid, cryptofacilitiesTicker.bid_size)
+
     yield {
       type: 'book_ticker',
       symbol: cryptofacilitiesTicker.product_id,
       exchange: 'cryptofacilities',
-      askAmount: asPositiveNumberOrUndefined(cryptofacilitiesTicker.ask_size),
-      askPrice: asPositiveNumberOrUndefined(cryptofacilitiesTicker.ask),
-      bidPrice: asPositiveNumberOrUndefined(cryptofacilitiesTicker.bid),
-      bidAmount: asPositiveNumberOrUndefined(cryptofacilitiesTicker.bid_size),
+      askAmount: ask?.amount,
+      askPrice: ask?.price,
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
       timestamp: new Date(cryptofacilitiesTicker.time),
       localTimestamp: localTimestamp
     }
@@ -298,56 +288,25 @@ type CryptofacilitiesTrade = {
 
 type CryptofacilitiesTicker = CryptofacilitiesFuturesTicker | CryptofacilitiesOptionTicker
 
-type CryptofacilitiesFuturesTicker =
-  | {
-      feed: 'ticker'
-      event: undefined
-      product_id: string
-      index: number
-      last: number
-      openInterest: number
-      markPrice: number
-      funding_rate: number | undefined
-      funding_rate_prediction: number | undefined
-      next_funding_rate_time: number | undefined
-      time: number
-      bid: number | undefined
-      ask: number | undefined
-      bid_size: number | undefined
-      ask_size: number | undefined
-      relative_funding_rate: undefined
-      relative_funding_rate_prediction: undefined
-    }
-  | {
-      time: 1680307200005
-      product_id: 'PF_1INCHUSD'
-      event: undefined
-      funding_rate: -1.861241614653e-6
-      funding_rate_prediction: -4.87669653882e-6
-      relative_funding_rate: number | undefined
-      relative_funding_rate_prediction: number | undefined
-      next_funding_rate_time: 1680307200000
-      feed: 'ticker'
-      bid: 0.5609
-      ask: 0.5621
-      bid_size: 1123.0
-      ask_size: 8931.0
-      volume: 10902.0
-      dtm: 0
-      leverage: '10x'
-      index: 0.56158
-      premium: -0.0
-      last: 0.5594
-      change: -1.0086710316758118
-      suspended: false
-      tag: 'perpetual'
-      pair: '1INCH:USD'
-      openInterest: 27481.0
-      markPrice: 0.56147544277
-      maturityTime: 0
-      post_only: false
-      volumeQuote: 6028.1795
-    }
+type CryptofacilitiesFuturesTicker = {
+  feed: 'ticker'
+  event: undefined
+  product_id: string
+  index: number
+  last: number
+  openInterest: number
+  markPrice: number
+  funding_rate: number | undefined
+  funding_rate_prediction: number | undefined
+  next_funding_rate_time: number | undefined
+  time: number
+  bid: number | undefined
+  ask: number | undefined
+  bid_size: number | undefined
+  ask_size: number | undefined
+  relative_funding_rate: number | undefined
+  relative_funding_rate_prediction: number | undefined
+}
 
 /** @see https://docs.kraken.com/exchange/api-reference/futures-websocket/ticker */
 type CryptofacilitiesOptionTicker = {

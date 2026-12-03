@@ -1,6 +1,13 @@
 import { test } from 'node:test'
 import { assert } from './assertions.ts'
-import { getFilters, parseμs } from '../dist/handy.js'
+import {
+  asNonNegativeNumberOrUndefined,
+  asNumberOrUndefined,
+  asPositiveNumberOrUndefined,
+  asQuoteSideOrUndefined,
+  getFilters,
+  parseμs
+} from '../dist/handy.js'
 
 test('parses microseconds from supported exchange timestamp formats', () => {
   assert.strictEqual(parseμs('2019-06-01T00:03:03.123878Z'), 878)
@@ -54,4 +61,18 @@ test('mapper requests receive arrays for omitted, empty and explicit symbols', (
   assert.deepEqual(getFilters<'backpack'>([mapper], undefined), [{ channel: 'trade', symbols: [] }])
   assert.deepEqual(getFilters<'backpack'>([mapper], []), [{ channel: 'trade', symbols: [] }])
   assert.deepEqual(getFilters<'backpack'>([mapper], ['kBONK_USDC_PERP']), [{ channel: 'trade', symbols: ['kBONK_USDC_PERP'] }])
+})
+
+test('numeric parsing helpers reject blank/non-finite inputs and normalize -0 to 0', () => {
+  assert.strictEqual(asNumberOrUndefined(''), undefined)
+  assert.strictEqual(asNumberOrUndefined('   '), undefined)
+  assert.strictEqual(asNumberOrUndefined(null), undefined)
+  assert.strictEqual(asNumberOrUndefined(Infinity), undefined)
+  assert.strictEqual(Object.is(asNumberOrUndefined('-0'), 0), true)
+  assert.strictEqual(Object.is(asNumberOrUndefined(-0), 0), true)
+  assert.strictEqual(asNonNegativeNumberOrUndefined('-5'), undefined)
+  assert.strictEqual(asNonNegativeNumberOrUndefined('0'), 0)
+  assert.strictEqual(asPositiveNumberOrUndefined('0'), undefined)
+  assert.strictEqual(asQuoteSideOrUndefined('100', '0'), undefined)
+  assert.deepStrictEqual(asQuoteSideOrUndefined('0', '5', { allowNonPositivePrice: true }), { price: 0, amount: 5 })
 })

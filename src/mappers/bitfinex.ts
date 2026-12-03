@@ -1,4 +1,4 @@
-import { asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
+import { asNonNegativeNumberOrUndefined, asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, FilterForExchange, Liquidation, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -233,26 +233,24 @@ class BitfinexDerivativeTickerMapper implements Mapper<'bitfinex-derivatives', D
       return
     }
     const statusInfo = message[1]
-    // https://docs.bitfinex.com/v2/reference#ws-public-status
-
+    // https://docs.bitfinex.com/reference/ws-public-status
+    // statusInfo[2] (DERIV_PRICE) is a derived book mid price, not a last trade price, so lastPrice is left undefined.
+    // statusInfo[3] (SPOT_PRICE) is kept as indexPrice (the closest published underlying spot reference price; WS status does not publish the BFX Composite Index separately).
+    // statusInfo[8] (NEXT_FUNDING_ACCRUED) is an unclamped cumulative accrual resetting to 0 each 8h period (before CLAMP_MIN/CLAMP_MAX), not a predicted funding rate, so predictedFundingRate is left undefined.
     const fundingRate = statusInfo[11]
     const indexPrice = statusInfo[3]
-    const lastPrice = statusInfo[2]
     const markPrice = statusInfo[14]
     const openInterest = statusInfo[17]
     const nextFundingTimestamp = statusInfo[7]
-    const predictedFundingRate = statusInfo[8]
 
     const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'bitfinex-derivatives')
 
     pendingTickerInfo.updateFundingRate(fundingRate)
-    pendingTickerInfo.updateFundingTimestamp(nextFundingTimestamp !== undefined ? new Date(nextFundingTimestamp) : undefined)
-    pendingTickerInfo.updatePredictedFundingRate(predictedFundingRate)
+    pendingTickerInfo.updateFundingTimestamp(nextFundingTimestamp != null ? new Date(nextFundingTimestamp) : undefined)
 
     pendingTickerInfo.updateIndexPrice(indexPrice)
-    pendingTickerInfo.updateLastPrice(lastPrice)
     pendingTickerInfo.updateMarkPrice(markPrice)
-    pendingTickerInfo.updateOpenInterest(openInterest)
+    pendingTickerInfo.updateOpenInterest(asNonNegativeNumberOrUndefined(openInterest))
 
     pendingTickerInfo.updateTimestamp(new Date(message[3]))
 
@@ -396,7 +394,8 @@ class BitfinexBookTickerMapper implements Mapper<'bitfinex' | 'bitfinex-derivati
       return
     }
 
-    // BID_SIZE/ASK_SIZE are sums of up to 25 top levels, not top-of-book sizes; a 0 size still marks an empty side.
+    // https://docs.bitfinex.com/reference/ws-public-ticker
+    // BID_SIZE/ASK_SIZE are sums of up to 25 top levels, not top-of-book sizes; use size > 0 to detect side presence and leave amounts undefined.
     const [rawBidPrice, rawBidAmount, rawAskPrice, rawAskAmount] = tickerData
     const ask = asQuoteSideOrUndefined(rawAskPrice, rawAskAmount)
     const bid = asQuoteSideOrUndefined(rawBidPrice, rawBidAmount)
@@ -405,10 +404,10 @@ class BitfinexBookTickerMapper implements Mapper<'bitfinex' | 'bitfinex-derivati
       type: 'book_ticker',
       symbol,
       exchange: this._exchange,
-      askAmount: ask?.amount,
+      askAmount: undefined,
       askPrice: ask?.price,
       bidPrice: bid?.price,
-      bidAmount: bid?.amount,
+      bidAmount: undefined,
       timestamp: new Date(message[3]),
       localTimestamp: localTimestamp
     }

@@ -1,4 +1,10 @@
-import { asNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
+import {
+  asNonNegativeNumberOrUndefined,
+  asNumberOrUndefined,
+  asPositiveNumberOrUndefined,
+  asQuoteSideOrUndefined,
+  upperCaseSymbols
+} from '../handy.ts'
 import { getOkexOptionsFamilyOrIndex, getOkexOptionsUnderlyingIndex } from '../okexsymbols.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
@@ -353,16 +359,18 @@ class OkexV5BookTickerMapper implements Mapper<OKEX_EXCHANGES, BookTicker> {
 
   private *_mapFromTicker(message: OkexV5TickerMessage, localTimestamp: Date): IterableIterator<BookTicker> {
     for (const okexTicker of message.data) {
+      const ask = asQuoteSideOrUndefined(okexTicker.askPx, okexTicker.askSz)
+      const bid = asQuoteSideOrUndefined(okexTicker.bidPx, okexTicker.bidSz)
       const ticker: BookTicker = {
         type: 'book_ticker',
         symbol: okexTicker.instId,
         exchange: this._exchange,
 
-        askAmount: asPositiveNumberOrUndefined(okexTicker.askSz),
-        askPrice: asPositiveNumberOrUndefined(okexTicker.askPx),
+        askAmount: ask?.amount,
+        askPrice: ask?.price,
 
-        bidPrice: asPositiveNumberOrUndefined(okexTicker.bidPx),
-        bidAmount: asPositiveNumberOrUndefined(okexTicker.bidSz),
+        bidPrice: bid?.price,
+        bidAmount: bid?.amount,
         timestamp: new Date(Number(okexTicker.ts)),
         localTimestamp: localTimestamp
       }
@@ -455,8 +463,8 @@ class OkexV5DerivativeTickerMapper implements Mapper<'okex-futures' | 'okex-swap
       if (message.arg.channel === 'open-interest') {
         const openInterestMessage = dataMessage as OkexV5OpenInterestMessage['data'][0]
 
-        const openInterest = Number(openInterestMessage.oi)
-        if (openInterest > 0) {
+        const openInterest = asNonNegativeNumberOrUndefined(openInterestMessage.oi)
+        if (openInterest !== undefined) {
           pendingTickerInfo.updateOpenInterest(openInterest)
           pendingTickerInfo.updateTimestamp(new Date(Number(openInterestMessage.ts)))
         }
@@ -647,7 +655,7 @@ class OkexV5OptionSummaryMapper implements Mapper<'okex-options', OptionSummary>
       for (const dataMessage of message.data) {
         const openInterestMessage = dataMessage as OkexV5OpenInterestMessage['data'][0]
 
-        const openInterestValue = asNumberOrUndefined(openInterestMessage.oi)
+        const openInterestValue = asNonNegativeNumberOrUndefined(openInterestMessage.oi)
         if (openInterestValue !== undefined) {
           this._openInterests.set(openInterestMessage.instId, openInterestValue)
         }
@@ -659,7 +667,7 @@ class OkexV5OptionSummaryMapper implements Mapper<'okex-options', OptionSummary>
       for (const dataMessage of message.data) {
         const markPriceMessage = dataMessage as OkexV5MarkPriceMessage['data'][0]
 
-        const markPrice = asNumberOrUndefined(markPriceMessage.markPx)
+        const markPrice = asNonNegativeNumberOrUndefined(markPriceMessage.markPx)
         if (markPrice !== undefined) {
           this._markPrices.set(markPriceMessage.instId, markPrice)
         }
@@ -706,6 +714,7 @@ class OkexV5OptionSummaryMapper implements Mapper<'okex-options', OptionSummary>
           strikePrice,
           expirationDate,
 
+          // OKX V5 opt-summary and tickers are separate unsynchronized channels, so side IV is validated on its own value rather than gated on cached tickers BBO.
           bestBidPrice: bid?.price,
           bestBidAmount: bid?.amount,
           bestBidIV: asPositiveNumberOrUndefined(summary.bidVol),
@@ -1116,6 +1125,8 @@ class OkexOptionSummaryMapper implements Mapper<'okex-options', OptionSummary> {
       const lastUnderlyingPrice = this._indexPrices.get(summary.underlying)
       const delta = asNumberOrUndefined(summary.delta)
       const vega = asNumberOrUndefined(summary.vega)
+      const bid = asQuoteSideOrUndefined(summary.best_bid, summary.best_bid_size)
+      const ask = asQuoteSideOrUndefined(summary.best_ask, summary.best_ask_size)
 
       const optionSummary: OptionSummary = {
         type: 'option_summary',
@@ -1125,18 +1136,18 @@ class OkexOptionSummaryMapper implements Mapper<'okex-options', OptionSummary> {
         strikePrice,
         expirationDate,
 
-        bestBidPrice: asPositiveNumberOrUndefined(summary.best_bid),
-        bestBidAmount: asPositiveNumberOrUndefined(summary.best_bid_size),
-        bestBidIV: asPositiveNumberOrUndefined(summary.bid_vol),
+        bestBidPrice: bid?.price,
+        bestBidAmount: bid?.amount,
+        bestBidIV: bid !== undefined ? asPositiveNumberOrUndefined(summary.bid_vol) : undefined,
 
-        bestAskPrice: asPositiveNumberOrUndefined(summary.best_ask),
-        bestAskAmount: asPositiveNumberOrUndefined(summary.best_ask_size),
-        bestAskIV: asPositiveNumberOrUndefined(summary.ask_vol),
+        bestAskPrice: ask?.price,
+        bestAskAmount: ask?.amount,
+        bestAskIV: ask !== undefined ? asPositiveNumberOrUndefined(summary.ask_vol) : undefined,
 
         lastPrice: asPositiveNumberOrUndefined(summary.last),
-        openInterest: asNumberOrUndefined(summary.open_interest),
+        openInterest: asNonNegativeNumberOrUndefined(summary.open_interest),
 
-        markPrice: asNumberOrUndefined(summary.mark_price),
+        markPrice: asNonNegativeNumberOrUndefined(summary.mark_price),
         markIV: asPositiveNumberOrUndefined(summary.mark_vol),
 
         delta,
@@ -1228,16 +1239,19 @@ class OkexBookTickerMapper implements Mapper<OKEX_EXCHANGES, BookTicker> {
 
   *map(message: OkexTickersMessage, localTimestamp: Date): IterableIterator<BookTicker> {
     for (const okexTicker of message.data) {
+      // Legacy V3 tickers omitted best_bid_size/best_ask_size in early payloads; only pair when size fields are present.
+      const ask = okexTicker.best_ask_size !== undefined ? asQuoteSideOrUndefined(okexTicker.best_ask, okexTicker.best_ask_size) : undefined
+      const bid = okexTicker.best_bid_size !== undefined ? asQuoteSideOrUndefined(okexTicker.best_bid, okexTicker.best_bid_size) : undefined
       const ticker: BookTicker = {
         type: 'book_ticker',
         symbol: okexTicker.instrument_id,
         exchange: this._exchange,
 
-        askAmount: asPositiveNumberOrUndefined(okexTicker.best_ask_size),
-        askPrice: asPositiveNumberOrUndefined(okexTicker.best_ask),
+        askAmount: ask?.amount,
+        askPrice: okexTicker.best_ask_size !== undefined ? ask?.price : asPositiveNumberOrUndefined(okexTicker.best_ask),
 
-        bidPrice: asPositiveNumberOrUndefined(okexTicker.best_bid),
-        bidAmount: asPositiveNumberOrUndefined(okexTicker.best_bid_size),
+        bidPrice: okexTicker.best_bid_size !== undefined ? bid?.price : asPositiveNumberOrUndefined(okexTicker.best_bid),
+        bidAmount: bid?.amount,
         timestamp: new Date(okexTicker.timestamp),
         localTimestamp: localTimestamp
       }

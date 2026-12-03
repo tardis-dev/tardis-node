@@ -1,4 +1,4 @@
-import { asPositiveNumberOrUndefined } from '../handy.ts'
+import { asNonNegativeNumberOrUndefined, asPositiveNumberOrUndefined } from '../handy.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { Trade, BookChange, DerivativeTicker } from '../types.ts'
 import { exchangeMappers } from './registry.ts'
@@ -482,7 +482,7 @@ class PhemexDerivativeTickerMapper implements Mapper<'phemex', DerivativeTicker>
       pendingTickerInfo.updatePredictedFundingRate(phemexTicker.predFundingRate / 100000000)
       pendingTickerInfo.updateIndexPrice(asPositiveNumberOrUndefined(phemexTicker.indexPrice / 10000))
       pendingTickerInfo.updateMarkPrice(asPositiveNumberOrUndefined(phemexTicker.markPrice / 10000))
-      pendingTickerInfo.updateOpenInterest(phemexTicker.openInterest)
+      pendingTickerInfo.updateOpenInterest(asNonNegativeNumberOrUndefined(phemexTicker.openInterest))
       pendingTickerInfo.updateLastPrice(asPositiveNumberOrUndefined(phemexTicker.close / 10000))
       pendingTickerInfo.updateTimestamp(fromNanoSecondsToDate(message.timestamp))
 
@@ -515,7 +515,7 @@ class PhemexDerivativeTickerMapper implements Mapper<'phemex', DerivativeTicker>
         pendingTickerInfo.updatePredictedFundingRate(Number(predFundingRateRr))
         pendingTickerInfo.updateIndexPrice(asPositiveNumberOrUndefined(indexRp))
         pendingTickerInfo.updateMarkPrice(asPositiveNumberOrUndefined(markRp))
-        pendingTickerInfo.updateOpenInterest(Number(openInterestRv))
+        pendingTickerInfo.updateOpenInterest(asNonNegativeNumberOrUndefined(openInterestRv))
         // Contracts without trades in the last 24 hours report lastRp as 0.
         pendingTickerInfo.updateLastPrice(asPositiveNumberOrUndefined(lastRp))
         pendingTickerInfo.updateTimestamp(fromNanoSecondsToDate(message.timestamp))

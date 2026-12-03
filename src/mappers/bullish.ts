@@ -1,4 +1,4 @@
-import { asPositiveNumberOrUndefined, asNumberOrUndefined } from '../handy.ts'
+import { asNonNegativeNumberOrUndefined, asNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined } from '../handy.ts'
 import { BookChange, BookPriceLevel, BookTicker, DerivativeTicker, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -114,14 +114,17 @@ class BullishBookTickerMapper implements Mapper<'bullish', BookTicker> {
   }
 
   *map(message: BullishLevel1Message, localTimestamp: Date): IterableIterator<BookTicker> {
+    const bid = asQuoteSideOrUndefined(message.data.bid[0], message.data.bid[1])
+    const ask = asQuoteSideOrUndefined(message.data.ask[0], message.data.ask[1])
+
     yield {
       type: 'book_ticker',
       symbol: message.data.symbol,
       exchange: 'bullish',
-      bidPrice: asPositiveNumberOrUndefined(message.data.bid[0]),
-      bidAmount: asPositiveNumberOrUndefined(message.data.bid[1]),
-      askPrice: asPositiveNumberOrUndefined(message.data.ask[0]),
-      askAmount: asPositiveNumberOrUndefined(message.data.ask[1]),
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
+      askPrice: ask?.price,
+      askAmount: ask?.amount,
       timestamp: getBullishOrderBookTimestamp(message.data.timestamp, localTimestamp),
       localTimestamp
     }
@@ -180,7 +183,7 @@ class BullishDerivativeTickerMapper implements Mapper<'bullish', DerivativeTicke
     pendingTickerInfo.updateLastPrice(asPositiveNumberOrUndefined(message.data.last))
     pendingTickerInfo.updateMarkPrice(asPositiveNumberOrUndefined(message.data.markPrice))
     pendingTickerInfo.updateFundingRate(asNumberOrUndefined(message.data.fundingRate))
-    pendingTickerInfo.updateOpenInterest(asNumberOrUndefined(message.data.openInterest))
+    pendingTickerInfo.updateOpenInterest(asNonNegativeNumberOrUndefined(message.data.openInterest))
     pendingTickerInfo.updateIndexPrice(indexPrice?.price)
 
     if (pendingTickerInfo.hasChanged()) {
@@ -240,6 +243,9 @@ class BullishOptionSummaryMapper implements Mapper<'bullish', OptionSummary> {
     const expirationDate = new Date(`${dateText.slice(0, 4)}-${dateText.slice(4, 6)}-${dateText.slice(6, 8)}Z`)
     expirationDate.setUTCHours(8)
 
+    const bid = asQuoteSideOrUndefined(message.data.bestBid, message.data.bidVolume)
+    const ask = asQuoteSideOrUndefined(message.data.bestAsk, message.data.askVolume)
+
     yield {
       type: 'option_summary',
       symbol: message.data.symbol,
@@ -247,15 +253,15 @@ class BullishOptionSummaryMapper implements Mapper<'bullish', OptionSummary> {
       optionType: optionType === 'P' ? 'put' : 'call',
       strikePrice: Number(strikePriceText),
       expirationDate,
-      bestBidPrice: asPositiveNumberOrUndefined(message.data.bestBid),
-      bestBidAmount: asPositiveNumberOrUndefined(message.data.bidVolume),
+      bestBidPrice: bid?.price,
+      bestBidAmount: bid?.amount,
       bestBidIV: undefined,
-      bestAskPrice: asPositiveNumberOrUndefined(message.data.bestAsk),
-      bestAskAmount: asPositiveNumberOrUndefined(message.data.askVolume),
+      bestAskPrice: ask?.price,
+      bestAskAmount: ask?.amount,
       bestAskIV: undefined,
       lastPrice: asPositiveNumberOrUndefined(message.data.last),
-      openInterest: asNumberOrUndefined(message.data.openInterest),
-      markPrice: asNumberOrUndefined(message.data.markPrice),
+      openInterest: asNonNegativeNumberOrUndefined(message.data.openInterest),
+      markPrice: asNonNegativeNumberOrUndefined(message.data.markPrice),
       markIV: asPositiveNumberOrUndefined(message.data.impliedVolatility),
       delta: asNumberOrUndefined(message.data.delta),
       gamma: asNumberOrUndefined(message.data.gamma),

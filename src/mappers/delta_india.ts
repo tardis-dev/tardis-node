@@ -1,4 +1,11 @@
-import { asPositiveNumberOrUndefined, asNumberOrUndefined, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
+import {
+  asNonNegativeNumberOrUndefined,
+  asNumberOrUndefined,
+  asPositiveNumberOrUndefined,
+  asQuoteSideOrUndefined,
+  fromMicroSecondsToDate,
+  upperCaseSymbols
+} from '../handy.ts'
 import type { BookChange, BookTicker, DerivativeTicker, OptionSummary, Trade } from '../types.ts'
 import { type Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -84,14 +91,17 @@ class DeltaIndiaBookTickerMapper implements Mapper<'delta-india', BookTicker> {
   }
 
   *map(message: DeltaIndiaBBO, localTimestamp: Date): IterableIterator<BookTicker> {
+    const ask = asQuoteSideOrUndefined(message.ap, message.as)
+    const bid = asQuoteSideOrUndefined(message.bp, message.bs)
+
     yield {
       type: 'book_ticker',
       exchange: 'delta-india',
       symbol: message.sy,
-      askPrice: asPositiveNumberOrUndefined(message.ap),
-      askAmount: asPositiveNumberOrUndefined(message.as),
-      bidPrice: asPositiveNumberOrUndefined(message.bp),
-      bidAmount: asPositiveNumberOrUndefined(message.bs),
+      askPrice: ask?.price,
+      askAmount: ask?.amount,
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
       timestamp: fromMicroSecondsToDate(message.lts),
       localTimestamp
     }
@@ -124,9 +134,9 @@ class DeltaIndiaDerivativeTickerMapper implements Mapper<'delta-india', Derivati
         }
 
         const pending = this.pending.getPendingTickerInfo(ticker.s, 'delta-india')
-        pending.updateLastPrice(asNumberOrUndefined(ticker.ohlc[3]))
-        pending.updateOpenInterest(asNumberOrUndefined(ticker.oi[0]))
-        pending.updateIndexPrice(asNumberOrUndefined(message.sp))
+        pending.updateLastPrice(asPositiveNumberOrUndefined(ticker.ohlc[3]))
+        pending.updateOpenInterest(asNonNegativeNumberOrUndefined(ticker.oi[0]))
+        pending.updateIndexPrice(asPositiveNumberOrUndefined(message.sp))
         pending.updateTimestamp(timestamp)
 
         if (pending.hasChanged()) {
@@ -143,7 +153,7 @@ class DeltaIndiaDerivativeTickerMapper implements Mapper<'delta-india', Derivati
 
     const pending = this.pending.getPendingTickerInfo(symbol, 'delta-india')
     if (message.type === 'mark_price') {
-      pending.updateMarkPrice(asNumberOrUndefined(message.p))
+      pending.updateMarkPrice(asPositiveNumberOrUndefined(message.p))
     }
     if (message.type === 'funding_rate') {
       // Delta publishes funding rates in percentage points; normalized rates are fractions.
@@ -173,6 +183,8 @@ class DeltaIndiaOptionSummaryMapper implements Mapper<'delta-india', OptionSumma
         continue
       }
       const [side, asset, strike, expiry] = ticker.s.split('-')
+      const ask = asQuoteSideOrUndefined(ticker.q[0], ticker.q[1])
+      const bid = asQuoteSideOrUndefined(ticker.q[2], ticker.q[3])
 
       yield {
         type: 'option_summary',
@@ -181,22 +193,22 @@ class DeltaIndiaOptionSummaryMapper implements Mapper<'delta-india', OptionSumma
         optionType: side === 'C' ? 'call' : 'put',
         strikePrice: Number(strike),
         expirationDate: this.parseExpirationDate(expiry, asset === 'XAUT' ? 16 : 12),
-        bestAskPrice: asPositiveNumberOrUndefined(ticker.q[0]),
-        bestAskAmount: asPositiveNumberOrUndefined(ticker.q[1]),
-        bestBidPrice: asPositiveNumberOrUndefined(ticker.q[2]),
-        bestBidAmount: asPositiveNumberOrUndefined(ticker.q[3]),
-        bestAskIV: this.mapIV(ticker.qiv[0]),
-        bestBidIV: this.mapIV(ticker.qiv[1]),
-        markIV: this.mapIV(ticker.qiv[2]),
-        lastPrice: asNumberOrUndefined(ticker.ohlc[3]),
-        openInterest: asNumberOrUndefined(ticker.oi[0]),
-        markPrice: asNumberOrUndefined(ticker.m),
+        bestAskPrice: ask?.price,
+        bestAskAmount: ask?.amount,
+        bestBidPrice: bid?.price,
+        bestBidAmount: bid?.amount,
+        bestAskIV: ask !== undefined ? asPositiveNumberOrUndefined(ticker.qiv[0]) : undefined,
+        bestBidIV: bid !== undefined ? asPositiveNumberOrUndefined(ticker.qiv[1]) : undefined,
+        markIV: asPositiveNumberOrUndefined(ticker.qiv[2]),
+        lastPrice: asPositiveNumberOrUndefined(ticker.ohlc[3]),
+        openInterest: asNonNegativeNumberOrUndefined(ticker.oi[0]),
+        markPrice: asNonNegativeNumberOrUndefined(ticker.m),
         delta: asNumberOrUndefined(ticker.g[0]),
         gamma: asNumberOrUndefined(ticker.g[1]),
         rho: asNumberOrUndefined(ticker.g[2]),
         theta: asNumberOrUndefined(ticker.g[3]),
         vega: asNumberOrUndefined(ticker.g[4]),
-        underlyingPrice: asNumberOrUndefined(message.sp),
+        underlyingPrice: asPositiveNumberOrUndefined(message.sp),
         underlyingIndex: asset === 'BTC' ? '.DEXBTUSD' : `.DE${asset}USD`,
         timestamp: fromMicroSecondsToDate(message.ts),
         localTimestamp
@@ -210,11 +222,6 @@ class DeltaIndiaOptionSummaryMapper implements Mapper<'delta-india', OptionSumma
     const month = Number(expiry.slice(2, 4))
     const year = 2000 + Number(expiry.slice(4))
     return new Date(Date.UTC(year, month - 1, day, expiryHour))
-  }
-
-  private mapIV(value: string | null) {
-    const iv = asNumberOrUndefined(value)
-    return iv !== undefined && iv >= 0 ? iv : undefined
   }
 }
 

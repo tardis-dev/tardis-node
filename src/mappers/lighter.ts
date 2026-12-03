@@ -1,4 +1,4 @@
-import { asPositiveNumberOrUndefined } from '../handy.ts'
+import { asPositiveNumberOrUndefined, asQuoteSideOrUndefined } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -165,15 +165,17 @@ class LighterBookTickerMapper<T extends LighterExchange> implements Mapper<T, Bo
   *map(message: LighterTickerMessage, localTimestamp: Date): IterableIterator<BookTicker> {
     const symbol = parseChannelMarketId(message.channel)
     if (symbol === undefined) return
+    const ask = asQuoteSideOrUndefined(message.ticker?.a?.price, message.ticker?.a?.size)
+    const bid = asQuoteSideOrUndefined(message.ticker?.b?.price, message.ticker?.b?.size)
 
     yield {
       type: 'book_ticker',
       symbol,
       exchange: this.exchange,
-      askAmount: asPositiveNumberOrUndefined(message.ticker?.a?.size),
-      askPrice: asPositiveNumberOrUndefined(message.ticker?.a?.price),
-      bidPrice: asPositiveNumberOrUndefined(message.ticker?.b?.price),
-      bidAmount: asPositiveNumberOrUndefined(message.ticker?.b?.size),
+      askAmount: ask?.amount,
+      askPrice: ask?.price,
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
       timestamp: new Date(message.timestamp),
       localTimestamp
     }

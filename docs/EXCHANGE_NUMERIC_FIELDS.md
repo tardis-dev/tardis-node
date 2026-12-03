@@ -6,23 +6,24 @@ How to parse exchange numbers in TypeScript mappers and keep large integers exac
 
 Choose the parser from the normalized field type in [src/types.ts](../src/types.ts) and the helpers in [src/handy.ts](../src/handy.ts):
 
-| Normalized field                                 | Parser                                  | If missing, `null`, `""`, or non-finite |
-| ------------------------------------------------ | --------------------------------------- | --------------------------------------- |
-| `number` (trade price/amount, L2 levels, strike) | `Number(value)`                         | wrong result (`0` or `NaN`)             |
-| `number \| undefined`, `0` is real               | `asNumberOrUndefined(value)`            | `undefined`                             |
-| `number \| undefined`, only `> 0` is real        | `asPositiveNumberOrUndefined(value)`    | `undefined` (also for `0` and `< 0`)    |
-| Bid or ask pair (price and amount)               | `asQuoteSideOrUndefined(price, amount)` | `undefined` side                        |
+| Normalized field                                 | Parser                                  | If missing, `null`, `""`/blank, or non-finite |
+| ------------------------------------------------ | --------------------------------------- | --------------------------------------------- |
+| `number` (trade price/amount, L2 levels, strike) | `Number(value)`                         | wrong result (`0` or `NaN`)                   |
+| `number \| undefined`, `0` and `< 0` are real    | `asNumberOrUndefined(value)`            | `undefined` (`-0` normalized to `0`)          |
+| `number \| undefined`, `>= 0` is real            | `asNonNegativeNumberOrUndefined(value)` | `undefined` (also for `< 0`)                  |
+| `number \| undefined`, only `> 0` is real        | `asPositiveNumberOrUndefined(value)`    | `undefined` (also for `0` and `< 0`)          |
+| Bid or ask pair (price and amount)               | `asQuoteSideOrUndefined(price, amount)` | `undefined` side                              |
 
 > **Warning:** never pass a field that can be missing, `null`, or `""` to `Number(value)`. `Number(null)` and `Number("")` return `0` (creating a value the exchange never sent), and `Number(undefined)` returns `NaN`.
 
-For spreads and combos, where `0` and negative prices are real, pass `{ allowNonPositivePrice: true }` (see [src/mappers/deribit.ts](../src/mappers/deribit.ts)).
+For spreads and combos, where `0` and negative prices are real, pass `{ allowNonPositivePrice: true }` to `asQuoteSideOrUndefined` (see [src/mappers/deribit.ts](../src/mappers/deribit.ts)) and use `asNumberOrUndefined` for scalar prices (`lastPrice`, `markPrice`).
 
 ## Cached State
 
-`PendingTickerInfoHelper` setters skip `undefined` and `null`, so a missing value keeps the cached one; guard `Map` caches the same way. When a cached field can drop to `0`, parse it with `asNumberOrUndefined` so `0` replaces the previous value:
+`PendingTickerInfoHelper` setters skip `undefined` and `null`, so a missing field in a partial message keeps the cached value; guard `Map` caches the same way for partial numeric updates (full ticker snapshots still replace the cached object so an empty quote side clears). When a cached field can drop to `0`, parse it with `asNonNegativeNumberOrUndefined` (or `asNumberOrUndefined` when negative values are real) so `0` replaces the previous value:
 
 ```ts
-pendingTickerInfo.updateOpenInterest(asNumberOrUndefined(message.data.openInterest))
+pendingTickerInfo.updateOpenInterest(asNonNegativeNumberOrUndefined(message.data.openInterest))
 ```
 
 ## Precision Before Mapping
