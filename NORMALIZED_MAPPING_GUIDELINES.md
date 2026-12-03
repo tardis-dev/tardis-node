@@ -27,7 +27,7 @@ Backpack derivative tickers are the reference implementation: `markPrice` emits;
 ## Type Semantics
 
 - **Trades**: `side` is liquidity taker side. `buy` means the aggressor bought; `sell` means the aggressor sold. Invert maker-side flags when needed. If a trade channel sends a recent-trades snapshot followed by updates, map only updates unless the exchange has no incremental trade variant.
-- **Book changes**: `book_change` is L2 market-by-price data (and the source for `quotes` and `book_snapshot_*` datasets via `OrderBook`). `isSnapshot=true` means consumers discard prior book state. `isSnapshot=false` means consumers apply absolute price-level amounts. `amount=0` removes the level. Never emit a negative amount.
+- **Book changes**: `book_change` is L2 market-by-price data (and the source for `quotes` and `book_snapshot_*` datasets via `OrderBook`). `isSnapshot=true` means consumers discard prior book state. `isSnapshot=false` means consumers apply absolute price-level amounts. `amount=0` removes the level. Never emit a negative amount; if the exchange sends signed amounts, check its docs for what the sign means and explain the mapping in a comment in the mapper.
 - **Book tickers**: `book_ticker` comes from native top-of-book (best bid and offer, BBO) feeds, separate from L2-derived `quotes`. Do not expose `book_ticker` from a generic ticker just because it contains bid and ask fields unless API metadata and captured payloads show that this is the intended top-of-book product.
 - **Derivative tickers**: keep `lastPrice`, `openInterest`, `indexPrice`, `markPrice`, funding fields, and predicted funding fields aligned with exchange meaning. `fundingRate` and `predictedFundingRate` are normalized to decimals (divide percentage feeds by `100`). `fundingTimestamp` is the next funding event timestamp. If funding, mark, index, or open interest arrive at different times, inspect live or recorded data for stale values and timestamp regressions before deciding which messages should emit.
 - **Liquidations**: `side` is liquidation side. `buy` means a short position was liquidated; `sell` means a long position was liquidated. Do not copy an exchange order side unless it has that meaning.
@@ -43,6 +43,7 @@ Optional numeric fields (`number | undefined` in `src/types.ts`) are `undefined`
 | `openInterest`                                          | real              | not expected    |
 | option `markPrice`, greeks                              | real              | real for greeks |
 | `lastPrice`, `indexPrice`, perpetual/future `markPrice` | no value          | no value        |
+| spread and combo prices (`lastPrice`, `markPrice`)      | real              | real            |
 | IV fields, `underlyingPrice`                            | no value          | no value        |
 | L2 `amount`                                             | removes the level | never emit      |
 
@@ -51,7 +52,7 @@ Bid and ask sides (`book_ticker` and `option_summary`):
 - Price and amount of one side are a pair: emit both, or emit both as `undefined`.
 - A side is present only when `amount > 0` and its price is valid (`price > 0`, or any finite price for spreads and combos).
 - If a feed sends prices without amounts, validate the price alone and leave amounts `undefined`.
-- Emit `bestBidIV` / `bestAskIV` only when the matching side is present in the same message. Do not check IV against quotes cached from another channel.
+- If one message contains both a side and its IV, emit `bestBidIV` / `bestAskIV` only when that side is present. If IV arrives on a separate channel, emit it as sent; do not check it against quotes cached from another channel.
 
 If an exchange needs a different rule, explain why in a comment in its mapper, not here. For TypeScript parsing helpers, see [EXCHANGE_NUMERIC_FIELDS.md](EXCHANGE_NUMERIC_FIELDS.md).
 

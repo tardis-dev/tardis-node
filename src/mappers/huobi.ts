@@ -513,6 +513,9 @@ class HuobiOptionsSummaryMapper implements Mapper<'huobi-dm-options', OptionSumm
     const openInterest = this._openInterest.get(marketIndexMessage.data.contract_code)
     const markPrice = asPositiveNumberOrUndefined(marketIndexMessage.data.mark_price)
 
+    const bidPrice = asPositiveNumberOrUndefined(marketIndexMessage.data.bid_one)
+    const askPrice = asPositiveNumberOrUndefined(marketIndexMessage.data.ask_one)
+
     const optionSummary: OptionSummary = {
       type: 'option_summary',
       symbol: marketIndexMessage.data.contract_code,
@@ -521,14 +524,14 @@ class HuobiOptionsSummaryMapper implements Mapper<'huobi-dm-options', OptionSumm
       strikePrice: Number(symbolParts[4]),
       expirationDate,
 
-      bestBidPrice: asPositiveNumberOrUndefined(marketIndexMessage.data.bid_one),
+      bestBidPrice: bidPrice,
 
       bestBidAmount: undefined,
-      bestBidIV: asPositiveNumberOrUndefined(marketIndexMessage.data.iv_bid_one),
+      bestBidIV: bidPrice !== undefined ? asPositiveNumberOrUndefined(marketIndexMessage.data.iv_bid_one) : undefined,
 
-      bestAskPrice: asPositiveNumberOrUndefined(marketIndexMessage.data.ask_one),
+      bestAskPrice: askPrice,
       bestAskAmount: undefined,
-      bestAskIV: asPositiveNumberOrUndefined(marketIndexMessage.data.iv_ask_one),
+      bestAskIV: askPrice !== undefined ? asPositiveNumberOrUndefined(marketIndexMessage.data.iv_ask_one) : undefined,
 
       lastPrice: asPositiveNumberOrUndefined(marketIndexMessage.data.last_price),
 

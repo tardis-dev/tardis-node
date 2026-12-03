@@ -159,8 +159,7 @@ export class OrderBook {
 
 function applyPriceLevelChanges(tree: PriceLevelTree, priceLevelChanges: BookPriceLevel[]) {
   for (const priceLevel of priceLevelChanges) {
-    // Mappers should never emit negative amounts; <= 0 is the OrderBook safety net against corrupted or historical levels.
-    if (priceLevel.amount <= 0) {
+    if (priceLevel.amount === 0) {
       tree.remove(priceLevel)
       continue
     }

@@ -515,7 +515,7 @@ describe('numeric parser contracts', () => {
     assert.strictEqual(huobiComputed.theta, 0)
   })
 
-  test('empty L2 snapshots and negative OrderBook amounts are handled consistently', () => {
+  test('empty L2 snapshots and invalid-timestamp L2 updates keep OrderBook consistent', () => {
     const [bfxSnap] = [
       ...normalizeBookChanges('bitfinex', localTimestamp).map([169645, [], 507, 1795996801883, 'book', 'ALKN:USD'], localTimestamp)!
     ]
@@ -611,31 +611,5 @@ describe('numeric parser contracts', () => {
     cbOrderBook.update(cbSnap)
     cbOrderBook.update(cbColdUpdate)
     assert.strictEqual(cbOrderBook.bestBid(), undefined)
-
-    const orderBook = new OrderBook()
-    orderBook.update({
-      type: 'book_change',
-      exchange: 'bingx',
-      symbol: 'CAT-USDT',
-      isSnapshot: true,
-      bids: [{ price: 0.000001362, amount: 100 }],
-      asks: [
-        { price: 0.000001394, amount: 50 },
-        { price: 0.000001395, amount: 200 }
-      ],
-      timestamp: localTimestamp,
-      localTimestamp
-    })
-    orderBook.update({
-      type: 'book_change',
-      exchange: 'bingx',
-      symbol: 'CAT-USDT',
-      isSnapshot: false,
-      bids: [],
-      asks: [{ price: 0.000001394, amount: -2.60770320892334e-8 }],
-      timestamp: localTimestamp,
-      localTimestamp
-    })
-    assert.deepStrictEqual(orderBook.bestAsk(), { price: 0.000001395, amount: 200 })
   })
 })

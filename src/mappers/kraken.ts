@@ -271,8 +271,8 @@ class KrakenV2BookChangeMapper implements Mapper<'kraken', BookChange> {
   *map(message: KrakenV2Book, localTimestamp: Date): IterableIterator<BookChange> {
     for (const book of message.data) {
       let timestamp = new Date(book.timestamp)
-      if (timestamp.valueOf() === 0) {
-        // Never drop L2 book messages on epoch-0 event time so OrderBook never misses a reset or level change.
+      if (!(timestamp.valueOf() > 0)) {
+        // Never drop L2 book messages on epoch-0 or invalid event time so OrderBook never misses a reset or level change.
         timestamp = localTimestamp
       } else {
         timestamp.μs = parseμs(book.timestamp)

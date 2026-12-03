@@ -152,6 +152,7 @@ class BitfinexBookChangeMapper implements Mapper<'bitfinex' | 'bitfinex-derivati
     const isSnapshot = message[1].length === 0 || Array.isArray(message[1][0])
     const bookLevels = (isSnapshot ? message[1] : [message[1]]) as BitfinexBookLevel[]
 
+    // Bitfinex trading books: AMOUNT > 0 is a bid, AMOUNT < 0 an ask; COUNT = 0 deletes the level (amount is then 1 or -1).
     const asks = bookLevels.filter((level) => level[2] < 0)
     const bids = bookLevels.filter((level) => level[2] > 0)
 
