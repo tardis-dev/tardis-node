@@ -1,4 +1,4 @@
-import { asPositiveNumberOrUndefined, asNumberOrUndefined } from '../handy.ts'
+import { asNonZeroNumberOrUndefined, asNumberOrUndefined } from '../handy.ts'
 import { BookChange, BookPriceLevel, BookTicker, DerivativeTicker, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -118,10 +118,10 @@ class BullishBookTickerMapper implements Mapper<'bullish', BookTicker> {
       type: 'book_ticker',
       symbol: message.data.symbol,
       exchange: 'bullish',
-      bidPrice: asPositiveNumberOrUndefined(message.data.bid[0]),
-      bidAmount: asPositiveNumberOrUndefined(message.data.bid[1]),
-      askPrice: asPositiveNumberOrUndefined(message.data.ask[0]),
-      askAmount: asPositiveNumberOrUndefined(message.data.ask[1]),
+      bidPrice: asNonZeroNumberOrUndefined(message.data.bid[0]),
+      bidAmount: asNonZeroNumberOrUndefined(message.data.bid[1]),
+      askPrice: asNonZeroNumberOrUndefined(message.data.ask[0]),
+      askAmount: asNonZeroNumberOrUndefined(message.data.ask[1]),
       timestamp: getBullishOrderBookTimestamp(message.data.timestamp, localTimestamp),
       localTimestamp
     }
@@ -162,7 +162,7 @@ class BullishDerivativeTickerMapper implements Mapper<'bullish', DerivativeTicke
 
   *map(message: BullishDerivativeTickerMessage | BullishIndexPriceMessage, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     if (message.dataType === 'V1TAIndexPrice') {
-      const price = asPositiveNumberOrUndefined(message.data.price)
+      const price = asNonZeroNumberOrUndefined(message.data.price)
       if (price !== undefined) {
         this.indexPrices.set(message.data.assetSymbol, {
           price,
@@ -177,8 +177,8 @@ class BullishDerivativeTickerMapper implements Mapper<'bullish', DerivativeTicke
     const indexAsset = message.data.symbol.split('-')[0]
     const indexPrice = this.indexPrices.get(indexAsset)
 
-    pendingTickerInfo.updateLastPrice(asPositiveNumberOrUndefined(message.data.last))
-    pendingTickerInfo.updateMarkPrice(asPositiveNumberOrUndefined(message.data.markPrice))
+    pendingTickerInfo.updateLastPrice(asNonZeroNumberOrUndefined(message.data.last))
+    pendingTickerInfo.updateMarkPrice(asNonZeroNumberOrUndefined(message.data.markPrice))
     pendingTickerInfo.updateFundingRate(asNumberOrUndefined(message.data.fundingRate))
     pendingTickerInfo.updateOpenInterest(asNumberOrUndefined(message.data.openInterest))
     pendingTickerInfo.updateIndexPrice(indexPrice?.price)
@@ -223,7 +223,7 @@ class BullishOptionSummaryMapper implements Mapper<'bullish', OptionSummary> {
 
   *map(message: BullishOptionTickerMessage | BullishIndexPriceMessage, localTimestamp: Date): IterableIterator<OptionSummary> {
     if (message.dataType === 'V1TAIndexPrice') {
-      const price = asPositiveNumberOrUndefined(message.data.price)
+      const price = asNonZeroNumberOrUndefined(message.data.price)
       if (price !== undefined) {
         this.indexPrices.set(message.data.assetSymbol, {
           price,
@@ -247,16 +247,16 @@ class BullishOptionSummaryMapper implements Mapper<'bullish', OptionSummary> {
       optionType: optionType === 'P' ? 'put' : 'call',
       strikePrice: Number(strikePriceText),
       expirationDate,
-      bestBidPrice: asPositiveNumberOrUndefined(message.data.bestBid),
-      bestBidAmount: asPositiveNumberOrUndefined(message.data.bidVolume),
+      bestBidPrice: asNonZeroNumberOrUndefined(message.data.bestBid),
+      bestBidAmount: asNonZeroNumberOrUndefined(message.data.bidVolume),
       bestBidIV: undefined,
-      bestAskPrice: asPositiveNumberOrUndefined(message.data.bestAsk),
-      bestAskAmount: asPositiveNumberOrUndefined(message.data.askVolume),
+      bestAskPrice: asNonZeroNumberOrUndefined(message.data.bestAsk),
+      bestAskAmount: asNonZeroNumberOrUndefined(message.data.askVolume),
       bestAskIV: undefined,
-      lastPrice: asPositiveNumberOrUndefined(message.data.last),
+      lastPrice: asNonZeroNumberOrUndefined(message.data.last),
       openInterest: asNumberOrUndefined(message.data.openInterest),
       markPrice: asNumberOrUndefined(message.data.markPrice),
-      markIV: asPositiveNumberOrUndefined(message.data.impliedVolatility),
+      markIV: asNonZeroNumberOrUndefined(message.data.impliedVolatility),
       delta: asNumberOrUndefined(message.data.delta),
       gamma: asNumberOrUndefined(message.data.gamma),
       vega: asNumberOrUndefined(message.data.vega),

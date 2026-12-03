@@ -1,4 +1,4 @@
-import { asNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
+import { asNonZeroNumberOrUndefined, asNumberOrUndefined, asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { BybitSpotBookChangeMapper, BybitSpotBookTickerMapper, BybitSpotTradesMapper } from './bybitspot.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
@@ -392,17 +392,17 @@ class BybitV5OptionSummaryMapper implements Mapper<'bybit-options', OptionSummar
 
       bestBidPrice: bid?.price,
       bestBidAmount: bid?.amount,
-      bestBidIV: asPositiveNumberOrUndefined(message.data.bidIv),
+      bestBidIV: asNonZeroNumberOrUndefined(message.data.bidIv),
 
       bestAskPrice: ask?.price,
       bestAskAmount: ask?.amount,
-      bestAskIV: asPositiveNumberOrUndefined(message.data.askIv),
+      bestAskIV: asNonZeroNumberOrUndefined(message.data.askIv),
 
-      lastPrice: asPositiveNumberOrUndefined(message.data.lastPrice),
+      lastPrice: asNonZeroNumberOrUndefined(message.data.lastPrice),
       openInterest: asNumberOrUndefined(message.data.openInterest),
 
       markPrice: asNumberOrUndefined(message.data.markPrice),
-      markIV: asPositiveNumberOrUndefined(message.data.markPriceIv),
+      markIV: asNonZeroNumberOrUndefined(message.data.markPriceIv),
 
       delta: asNumberOrUndefined(message.data.delta),
       gamma: asNumberOrUndefined(message.data.gamma),
@@ -410,7 +410,7 @@ class BybitV5OptionSummaryMapper implements Mapper<'bybit-options', OptionSummar
       theta: asNumberOrUndefined(message.data.theta),
       rho: undefined,
 
-      underlyingPrice: asPositiveNumberOrUndefined(message.data.underlyingPrice),
+      underlyingPrice: asNonZeroNumberOrUndefined(message.data.underlyingPrice),
       underlyingIndex: '',
       timestamp: new Date(message.ts),
       localTimestamp: localTimestamp

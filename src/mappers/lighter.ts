@@ -1,4 +1,4 @@
-import { asPositiveNumberOrUndefined } from '../handy.ts'
+import { asNonZeroNumberOrUndefined } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -170,10 +170,10 @@ class LighterBookTickerMapper<T extends LighterExchange> implements Mapper<T, Bo
       type: 'book_ticker',
       symbol,
       exchange: this.exchange,
-      askAmount: asPositiveNumberOrUndefined(message.ticker?.a?.size),
-      askPrice: asPositiveNumberOrUndefined(message.ticker?.a?.price),
-      bidPrice: asPositiveNumberOrUndefined(message.ticker?.b?.price),
-      bidAmount: asPositiveNumberOrUndefined(message.ticker?.b?.size),
+      askAmount: asNonZeroNumberOrUndefined(message.ticker?.a?.size),
+      askPrice: asNonZeroNumberOrUndefined(message.ticker?.a?.price),
+      bidPrice: asNonZeroNumberOrUndefined(message.ticker?.b?.price),
+      bidAmount: asNonZeroNumberOrUndefined(message.ticker?.b?.size),
       timestamp: new Date(message.timestamp),
       localTimestamp
     }
@@ -217,13 +217,13 @@ class LighterDerivativeTickerMapper<T extends LighterExchange> implements Mapper
 
       const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(entry.market_id.toString(), this.exchange)
 
-      pendingTickerInfo.updateMarkPrice(asPositiveNumberOrUndefined(entry.mark_price))
-      pendingTickerInfo.updateIndexPrice(asPositiveNumberOrUndefined(entry.index_price))
+      pendingTickerInfo.updateMarkPrice(asNonZeroNumberOrUndefined(entry.mark_price))
+      pendingTickerInfo.updateIndexPrice(asNonZeroNumberOrUndefined(entry.index_price))
       // WS funding is an hourly percentage; normalized fundingRate is a decimal fraction.
       // https://docs.lighter.xyz/trading/funding#funding-rate-calculation
       pendingTickerInfo.updateFundingRate(Number(entry.current_funding_rate) / 100)
       // Lighter sends last_trade_price 0 for markets without trades and sometimes for traded markets.
-      pendingTickerInfo.updateLastPrice(asPositiveNumberOrUndefined(entry.last_trade_price))
+      pendingTickerInfo.updateLastPrice(asNonZeroNumberOrUndefined(entry.last_trade_price))
       pendingTickerInfo.updateOpenInterest(Number(entry.open_interest))
 
       if (pendingTickerInfo.hasChanged()) {

@@ -1,4 +1,4 @@
-import { asPositiveNumberOrUndefined, asNumberOrUndefined, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
+import { asNonZeroNumberOrUndefined, asNumberOrUndefined, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
 import type { BookChange, BookTicker, DerivativeTicker, OptionSummary, Trade } from '../types.ts'
 import { type Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -88,10 +88,10 @@ class DeltaIndiaBookTickerMapper implements Mapper<'delta-india', BookTicker> {
       type: 'book_ticker',
       exchange: 'delta-india',
       symbol: message.sy,
-      askPrice: asPositiveNumberOrUndefined(message.ap),
-      askAmount: asPositiveNumberOrUndefined(message.as),
-      bidPrice: asPositiveNumberOrUndefined(message.bp),
-      bidAmount: asPositiveNumberOrUndefined(message.bs),
+      askPrice: asNonZeroNumberOrUndefined(message.ap),
+      askAmount: asNonZeroNumberOrUndefined(message.as),
+      bidPrice: asNonZeroNumberOrUndefined(message.bp),
+      bidAmount: asNonZeroNumberOrUndefined(message.bs),
       timestamp: fromMicroSecondsToDate(message.lts),
       localTimestamp
     }
@@ -181,10 +181,10 @@ class DeltaIndiaOptionSummaryMapper implements Mapper<'delta-india', OptionSumma
         optionType: side === 'C' ? 'call' : 'put',
         strikePrice: Number(strike),
         expirationDate: this.parseExpirationDate(expiry, asset === 'XAUT' ? 16 : 12),
-        bestAskPrice: asPositiveNumberOrUndefined(ticker.q[0]),
-        bestAskAmount: asPositiveNumberOrUndefined(ticker.q[1]),
-        bestBidPrice: asPositiveNumberOrUndefined(ticker.q[2]),
-        bestBidAmount: asPositiveNumberOrUndefined(ticker.q[3]),
+        bestAskPrice: asNonZeroNumberOrUndefined(ticker.q[0]),
+        bestAskAmount: asNonZeroNumberOrUndefined(ticker.q[1]),
+        bestBidPrice: asNonZeroNumberOrUndefined(ticker.q[2]),
+        bestBidAmount: asNonZeroNumberOrUndefined(ticker.q[3]),
         bestAskIV: this.mapIV(ticker.qiv[0]),
         bestBidIV: this.mapIV(ticker.qiv[1]),
         markIV: this.mapIV(ticker.qiv[2]),

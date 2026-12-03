@@ -1,4 +1,4 @@
-import { asPositiveNumberOrUndefined, CircularBuffer, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
+import { asNonZeroNumberOrUndefined, CircularBuffer, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
@@ -152,19 +152,19 @@ class BitvavoBookTickerMapper implements Mapper<'bitvavo', BookTicker> {
     // Recorded ticker payloads omit unchanged fields, so retain the previous quote per market.
     let hasQuoteUpdate = false
     if (message.bestAskSize !== undefined) {
-      quote.askAmount = asPositiveNumberOrUndefined(message.bestAskSize)
+      quote.askAmount = asNonZeroNumberOrUndefined(message.bestAskSize)
       hasQuoteUpdate = true
     }
     if (message.bestAsk !== undefined) {
-      quote.askPrice = asPositiveNumberOrUndefined(message.bestAsk)
+      quote.askPrice = asNonZeroNumberOrUndefined(message.bestAsk)
       hasQuoteUpdate = true
     }
     if (message.bestBidSize !== undefined) {
-      quote.bidAmount = asPositiveNumberOrUndefined(message.bestBidSize)
+      quote.bidAmount = asNonZeroNumberOrUndefined(message.bestBidSize)
       hasQuoteUpdate = true
     }
     if (message.bestBid !== undefined) {
-      quote.bidPrice = asPositiveNumberOrUndefined(message.bestBid)
+      quote.bidPrice = asNonZeroNumberOrUndefined(message.bestBid)
       hasQuoteUpdate = true
     }
 
