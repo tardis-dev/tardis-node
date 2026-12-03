@@ -1,4 +1,4 @@
-import { asNonZeroNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
+import { asPositiveNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookPriceLevel, BookTicker, DerivativeTicker, FilterForExchange, Liquidation, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -278,11 +278,11 @@ const bitmexBookTickerMapper: Mapper<'bitmex', BookTicker> = {
         type: 'book_ticker',
         symbol: bitmexQuote.symbol,
         exchange: 'bitmex',
-        askAmount: asNonZeroNumberOrUndefined(bitmexQuote.askSize),
-        askPrice: asNonZeroNumberOrUndefined(bitmexQuote.askPrice),
+        askAmount: asPositiveNumberOrUndefined(bitmexQuote.askSize),
+        askPrice: asPositiveNumberOrUndefined(bitmexQuote.askPrice),
 
-        bidPrice: asNonZeroNumberOrUndefined(bitmexQuote.bidPrice),
-        bidAmount: asNonZeroNumberOrUndefined(bitmexQuote.bidSize),
+        bidPrice: asPositiveNumberOrUndefined(bitmexQuote.bidPrice),
+        bidAmount: asPositiveNumberOrUndefined(bitmexQuote.bidSize),
         timestamp: new Date(bitmexQuote.timestamp),
         localTimestamp: localTimestamp
       }
