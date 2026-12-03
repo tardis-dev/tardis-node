@@ -1115,7 +1115,7 @@ class OkexOptionSummaryMapper implements Mapper<'okex-options', OptionSummary> {
 
       const expirationDate = new Date(Date.UTC(+('20' + dateArray[1]), +dateArray[2] - 1, +dateArray[3], 8, 0, 0, 0))
       const lastUnderlyingPrice = this._indexPrices.get(summary.underlying)
-      const markPrice = asNumberOrUndefined(summary.mark_price)
+      const delta = asNumberOrUndefined(summary.delta)
 
       const optionSummary: OptionSummary = {
         type: 'option_summary',
@@ -1136,14 +1136,14 @@ class OkexOptionSummaryMapper implements Mapper<'okex-options', OptionSummary> {
         lastPrice: asPositiveNumberOrUndefined(summary.last),
         openInterest: asNumberOrUndefined(summary.open_interest),
 
-        markPrice,
+        markPrice: asNumberOrUndefined(summary.mark_price),
         markIV: asPositiveNumberOrUndefined(summary.mark_vol),
 
-        // When OKX V3 did not price an option (mark_price "" or "∞"), it still sent vega "0" next to empty greeks.
-        delta: markPrice !== undefined ? asNumberOrUndefined(summary.delta) : undefined,
-        gamma: markPrice !== undefined ? asNumberOrUndefined(summary.gamma) : undefined,
-        vega: markPrice !== undefined ? asNumberOrUndefined(summary.vega) : undefined,
-        theta: markPrice !== undefined ? asNumberOrUndefined(summary.theta) : undefined,
+        delta,
+        gamma: asNumberOrUndefined(summary.gamma),
+        // When OKX V3 sent empty or infinite greeks, vega still came as "0".
+        vega: delta !== undefined ? asNumberOrUndefined(summary.vega) : undefined,
+        theta: asNumberOrUndefined(summary.theta),
         rho: undefined,
 
         underlyingPrice: lastUnderlyingPrice,
