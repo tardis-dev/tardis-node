@@ -512,6 +512,8 @@ class HuobiOptionsSummaryMapper implements Mapper<'huobi-dm-options', OptionSumm
     const lastUnderlyingPrice = this._indexPrices.get(underlying)
     const openInterest = this._openInterest.get(marketIndexMessage.data.contract_code)
     const markPrice = asPositiveNumberOrUndefined(marketIndexMessage.data.mark_price)
+    // Huobi sent mark_price 0 with all greeks 0 when it did not price an option; those zeros are not values.
+    const greek = (value: number) => (markPrice !== undefined || value !== 0 ? asNumberOrUndefined(value) : undefined)
 
     const optionSummary: OptionSummary = {
       type: 'option_summary',
@@ -537,11 +539,10 @@ class HuobiOptionsSummaryMapper implements Mapper<'huobi-dm-options', OptionSumm
       markPrice,
       markIV: asPositiveNumberOrUndefined(marketIndexMessage.data.iv_mark_price),
 
-      // Huobi sent mark_price 0 with all greeks 0 when it did not price an option.
-      delta: markPrice !== undefined ? asNumberOrUndefined(marketIndexMessage.data.delta) : undefined,
-      gamma: markPrice !== undefined ? asNumberOrUndefined(marketIndexMessage.data.gamma) : undefined,
-      vega: markPrice !== undefined ? asNumberOrUndefined(marketIndexMessage.data.vega) : undefined,
-      theta: markPrice !== undefined ? asNumberOrUndefined(marketIndexMessage.data.theta) : undefined,
+      delta: greek(marketIndexMessage.data.delta),
+      gamma: greek(marketIndexMessage.data.gamma),
+      vega: greek(marketIndexMessage.data.vega),
+      theta: greek(marketIndexMessage.data.theta),
       rho: undefined,
 
       underlyingPrice: lastUnderlyingPrice,

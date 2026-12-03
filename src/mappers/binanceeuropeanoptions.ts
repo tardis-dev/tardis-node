@@ -405,8 +405,8 @@ class BinanceEuropeanOptionSummaryMapperV2 implements Mapper<'binance-european-o
 
       const bid = asQuoteSideOrUndefined(markData.bo, markData.bq)
       const ask = asQuoteSideOrUndefined(markData.ao, markData.aq)
-      const bestBidIV = bid !== undefined ? asPositiveNumberOrUndefined(markData.b) : undefined
-      const bestAskIV = ask !== undefined ? asPositiveNumberOrUndefined(markData.a) : undefined
+      const bestBidIV = asPositiveNumberOrUndefined(markData.bo) !== undefined ? asPositiveNumberOrUndefined(markData.b) : undefined
+      const bestAskIV = asPositiveNumberOrUndefined(markData.ao) !== undefined ? asPositiveNumberOrUndefined(markData.a) : undefined
 
       const markPrice = asNumberOrUndefined(markData.mp)
       const markIV = asPositiveNumberOrUndefined(markData.vo)

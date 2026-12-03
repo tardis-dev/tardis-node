@@ -1116,6 +1116,7 @@ class OkexOptionSummaryMapper implements Mapper<'okex-options', OptionSummary> {
       const expirationDate = new Date(Date.UTC(+('20' + dateArray[1]), +dateArray[2] - 1, +dateArray[3], 8, 0, 0, 0))
       const lastUnderlyingPrice = this._indexPrices.get(summary.underlying)
       const delta = asNumberOrUndefined(summary.delta)
+      const vega = asNumberOrUndefined(summary.vega)
 
       const optionSummary: OptionSummary = {
         type: 'option_summary',
@@ -1142,7 +1143,7 @@ class OkexOptionSummaryMapper implements Mapper<'okex-options', OptionSummary> {
         delta,
         gamma: asNumberOrUndefined(summary.gamma),
         // When OKX V3 sent empty or infinite greeks, vega still came as "0".
-        vega: delta !== undefined ? asNumberOrUndefined(summary.vega) : undefined,
+        vega: vega === 0 && delta === undefined ? undefined : vega,
         theta: asNumberOrUndefined(summary.theta),
         rho: undefined,
 
