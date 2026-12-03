@@ -1,4 +1,4 @@
-import { asNonZeroNumberOrUndefined, asNumberOrUndefined, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
+import { asPositiveNumberOrUndefined, asNumberOrUndefined, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -96,10 +96,10 @@ class WhiteBitBookTickerMapper implements Mapper<'whitebit', BookTicker> {
         type: 'book_ticker',
         exchange: 'whitebit',
         symbol: symbol.toUpperCase(),
-        bidPrice: asNonZeroNumberOrUndefined(bidPrice),
-        bidAmount: asNonZeroNumberOrUndefined(bidAmount),
-        askPrice: asNonZeroNumberOrUndefined(askPrice),
-        askAmount: asNonZeroNumberOrUndefined(askAmount),
+        bidPrice: asPositiveNumberOrUndefined(bidPrice),
+        bidAmount: asPositiveNumberOrUndefined(bidAmount),
+        askPrice: asPositiveNumberOrUndefined(askPrice),
+        askAmount: asPositiveNumberOrUndefined(askAmount),
         timestamp: fromMicroSecondsToDate(Math.round(transactionTime * 1e6)),
         localTimestamp
       }
@@ -150,14 +150,14 @@ class WhiteBitDerivativeTickerMapper implements Mapper<'whitebit', DerivativeTic
       // REST has no trade timestamp, so use its price only until a WebSocket trade has been accepted.
       ticker.updateOpenInterest(asNumberOrUndefined(params[1].open_interest))
       if (!this._symbolsWithTrades.has(symbol)) {
-        ticker.updateLastPrice(asNonZeroNumberOrUndefined(params[1].last_price))
+        ticker.updateLastPrice(asPositiveNumberOrUndefined(params[1].last_price))
       }
       return
     }
 
     const [, markPrice, indexPrice, fundingRate, fundingTime, serverTime] = params
     ticker.updateMarkPrice(asNumberOrUndefined(markPrice))
-    ticker.updateIndexPrice(asNonZeroNumberOrUndefined(indexPrice))
+    ticker.updateIndexPrice(asPositiveNumberOrUndefined(indexPrice))
     // Markets that have not started trading report zero index price and funding fields.
     if (fundingTime > 0) {
       ticker.updateFundingRate(asNumberOrUndefined(fundingRate))

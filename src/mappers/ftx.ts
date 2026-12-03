@@ -1,4 +1,4 @@
-import { asNonZeroNumberOrUndefined, parseμs, upperCaseSymbols } from '../handy.ts'
+import { asPositiveNumberOrUndefined, parseμs, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, Liquidation, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -245,11 +245,11 @@ class FTXBookTickerMapper implements Mapper<'ftx' | 'ftx-us', BookTicker> {
       symbol: ftxTicker.market,
       exchange: this._exchange,
 
-      askAmount: asNonZeroNumberOrUndefined(ftxTicker.data.askSize),
-      askPrice: asNonZeroNumberOrUndefined(ftxTicker.data.ask),
+      askAmount: asPositiveNumberOrUndefined(ftxTicker.data.askSize),
+      askPrice: asPositiveNumberOrUndefined(ftxTicker.data.ask),
 
-      bidPrice: asNonZeroNumberOrUndefined(ftxTicker.data.bid),
-      bidAmount: asNonZeroNumberOrUndefined(ftxTicker.data.bidSize),
+      bidPrice: asPositiveNumberOrUndefined(ftxTicker.data.bid),
+      bidAmount: asPositiveNumberOrUndefined(ftxTicker.data.bidSize),
       timestamp,
       localTimestamp: localTimestamp
     }

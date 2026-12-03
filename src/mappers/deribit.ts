@@ -1,4 +1,4 @@
-import { asNonZeroNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined } from '../handy.ts'
+import { asPositiveNumberOrUndefined, asQuoteSideOrUndefined } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -225,13 +225,13 @@ class DeribitOptionSummaryMapper implements Mapper<'deribit', OptionSummary> {
 
       bestBidPrice: bid?.price,
       bestBidAmount: bid?.amount,
-      bestBidIV: asNonZeroNumberOrUndefined(optionInfo.bid_iv),
+      bestBidIV: asPositiveNumberOrUndefined(optionInfo.bid_iv),
 
       bestAskPrice: ask?.price,
       bestAskAmount: ask?.amount,
-      bestAskIV: asNonZeroNumberOrUndefined(optionInfo.ask_iv),
+      bestAskIV: asPositiveNumberOrUndefined(optionInfo.ask_iv),
 
-      lastPrice: asNonZeroNumberOrUndefined(optionInfo.last_price),
+      lastPrice: asPositiveNumberOrUndefined(optionInfo.last_price),
       openInterest: optionInfo.open_interest,
 
       markPrice: optionInfo.mark_price,
