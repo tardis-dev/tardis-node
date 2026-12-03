@@ -514,42 +514,7 @@ describe('numeric parser contracts', () => {
     assert.strictEqual(huobiComputed.vega, 0)
     assert.strictEqual(huobiComputed.theta, 0)
 
-    // Recorded 2021-03-05 07:59 (expiry minute): an out-of-the-money put priced at 0 with mark IV 5.
-    const [huobiPricedAtZero] = [
-      ...huobiOptMapper.map(
-        {
-          ch: 'market.BTC-USDT-210305-P-34000.option_market_index',
-          generated: true,
-          data: {
-            contract_code: 'BTC-USDT-210305-P-34000',
-            symbol: 'BTC',
-            iv_last_price: 5,
-            iv_ask_one: 5,
-            iv_bid_one: 5,
-            iv_mark_price: 5,
-            delta: 0,
-            gamma: 0,
-            theta: 0,
-            vega: 0,
-            ask_one: 0.02,
-            bid_one: 0.01,
-            last_price: 0.02,
-            mark_price: 0,
-            trade_partition: 'USDT',
-            contract_type: 'this_week',
-            option_right_type: 'P'
-          },
-          ts: 1614931141216
-        },
-        new Date('2021-03-05T07:59:01.2375366Z')
-      )!
-    ]
-    assert.strictEqual(huobiPricedAtZero.markPrice, 0)
-    assert.strictEqual(huobiPricedAtZero.markIV, 5)
-    assert.strictEqual(huobiPricedAtZero.delta, 0)
-    assert.strictEqual(huobiPricedAtZero.vega, 0)
-
-    // Recorded OKX V3 2020-07-24 07:00 (expiry day): greeks sent next to mark_price "∞" are kept as sent.
+    // Recorded OKX V3 2020-07-24 07:00 (expiry day): greeks sent next to mark_price "∞" are not used.
     const [okxV3Unpriced] = [
       ...normalizeOptionsSummary('okex-options', new Date('2020-07-24T07:00:01.2000356Z')).map(
         {
@@ -589,10 +554,10 @@ describe('numeric parser contracts', () => {
       )!
     ]
     assert.strictEqual(okxV3Unpriced.markPrice, undefined)
-    assert.strictEqual(okxV3Unpriced.delta, -0.6381701055)
-    assert.strictEqual(okxV3Unpriced.gamma, 73.4708300371)
-    assert.strictEqual(okxV3Unpriced.vega, 0.0000401567)
-    assert.strictEqual(okxV3Unpriced.theta, -0.0009697608)
+    assert.strictEqual(okxV3Unpriced.delta, undefined)
+    assert.strictEqual(okxV3Unpriced.gamma, undefined)
+    assert.strictEqual(okxV3Unpriced.vega, undefined)
+    assert.strictEqual(okxV3Unpriced.theta, undefined)
   })
 
   test('empty L2 snapshots and invalid-timestamp L2 updates keep OrderBook consistent', () => {

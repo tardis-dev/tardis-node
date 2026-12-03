@@ -511,9 +511,7 @@ class HuobiOptionsSummaryMapper implements Mapper<'huobi-dm-options', OptionSumm
 
     const lastUnderlyingPrice = this._indexPrices.get(underlying)
     const openInterest = this._openInterest.get(marketIndexMessage.data.contract_code)
-    // Huobi sent mark_price, iv_mark_price and all greeks as 0 when it did not price an option.
-    // A 0 mark price next to a non-zero mark IV is a real price (out-of-the-money options at expiry).
-    const isPriced = marketIndexMessage.data.mark_price > 0 || marketIndexMessage.data.iv_mark_price > 0
+    const markPrice = asPositiveNumberOrUndefined(marketIndexMessage.data.mark_price)
 
     const bidPrice = asPositiveNumberOrUndefined(marketIndexMessage.data.bid_one)
     const askPrice = asPositiveNumberOrUndefined(marketIndexMessage.data.ask_one)
@@ -539,13 +537,14 @@ class HuobiOptionsSummaryMapper implements Mapper<'huobi-dm-options', OptionSumm
 
       openInterest,
 
-      markPrice: isPriced ? asNumberOrUndefined(marketIndexMessage.data.mark_price) : undefined,
+      markPrice,
       markIV: asPositiveNumberOrUndefined(marketIndexMessage.data.iv_mark_price),
 
-      delta: isPriced ? asNumberOrUndefined(marketIndexMessage.data.delta) : undefined,
-      gamma: isPriced ? asNumberOrUndefined(marketIndexMessage.data.gamma) : undefined,
-      vega: isPriced ? asNumberOrUndefined(marketIndexMessage.data.vega) : undefined,
-      theta: isPriced ? asNumberOrUndefined(marketIndexMessage.data.theta) : undefined,
+      // Huobi sent mark_price 0 when it did not price an option; greeks sent next to it are not used.
+      delta: markPrice !== undefined ? asNumberOrUndefined(marketIndexMessage.data.delta) : undefined,
+      gamma: markPrice !== undefined ? asNumberOrUndefined(marketIndexMessage.data.gamma) : undefined,
+      vega: markPrice !== undefined ? asNumberOrUndefined(marketIndexMessage.data.vega) : undefined,
+      theta: markPrice !== undefined ? asNumberOrUndefined(marketIndexMessage.data.theta) : undefined,
       rho: undefined,
 
       underlyingPrice: lastUnderlyingPrice,
