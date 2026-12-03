@@ -1,4 +1,4 @@
-import { asNumberOrUndefined, asPositiveNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
+import { asNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -183,6 +183,8 @@ class CryptofacilitiesOptionsSummaryMapper implements Mapper<'cryptofacilities',
   *map(ticker: CryptofacilitiesOptionTicker, localTimestamp: Date): IterableIterator<OptionSummary> {
     const symbolParts = ticker.product_id.split('_')
     const optionType = symbolParts.at(-1)
+    const bid = asQuoteSideOrUndefined(ticker.bid, ticker.bid_size)
+    const ask = asQuoteSideOrUndefined(ticker.ask, ticker.ask_size)
 
     yield {
       type: 'option_summary',
@@ -192,13 +194,13 @@ class CryptofacilitiesOptionsSummaryMapper implements Mapper<'cryptofacilities',
       strikePrice: Number(symbolParts.at(-2)),
       expirationDate: new Date(ticker.maturityTime),
 
-      bestBidPrice: asPositiveNumberOrUndefined(ticker.bid),
-      bestBidAmount: asPositiveNumberOrUndefined(ticker.bid_size),
-      bestBidIV: asPositiveNumberOrUndefined(ticker.bid_iv),
+      bestBidPrice: bid?.price,
+      bestBidAmount: bid?.amount,
+      bestBidIV: bid !== undefined ? asPositiveNumberOrUndefined(ticker.bid_iv) : undefined,
 
-      bestAskPrice: asPositiveNumberOrUndefined(ticker.ask),
-      bestAskAmount: asPositiveNumberOrUndefined(ticker.ask_size),
-      bestAskIV: asPositiveNumberOrUndefined(ticker.ask_iv),
+      bestAskPrice: ask?.price,
+      bestAskAmount: ask?.amount,
+      bestAskIV: ask !== undefined ? asPositiveNumberOrUndefined(ticker.ask_iv) : undefined,
 
       lastPrice: asPositiveNumberOrUndefined(ticker.last),
       openInterest: asNumberOrUndefined(ticker.openInterest),
@@ -212,7 +214,7 @@ class CryptofacilitiesOptionsSummaryMapper implements Mapper<'cryptofacilities',
       theta: asNumberOrUndefined(ticker.greeks.theta),
       rho: asNumberOrUndefined(ticker.greeks.rho),
 
-      underlyingPrice: asNumberOrUndefined(ticker.index),
+      underlyingPrice: asPositiveNumberOrUndefined(ticker.index),
       underlyingIndex: ticker.pair,
 
       timestamp: new Date(ticker.time),

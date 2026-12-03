@@ -455,8 +455,8 @@ class OkexV5DerivativeTickerMapper implements Mapper<'okex-futures' | 'okex-swap
       if (message.arg.channel === 'open-interest') {
         const openInterestMessage = dataMessage as OkexV5OpenInterestMessage['data'][0]
 
-        const openInterest = Number(openInterestMessage.oi)
-        if (openInterest > 0) {
+        const openInterest = asNumberOrUndefined(openInterestMessage.oi)
+        if (openInterest !== undefined) {
           pendingTickerInfo.updateOpenInterest(openInterest)
           pendingTickerInfo.updateTimestamp(new Date(Number(openInterestMessage.ts)))
         }
@@ -708,11 +708,11 @@ class OkexV5OptionSummaryMapper implements Mapper<'okex-options', OptionSummary>
 
           bestBidPrice: bid?.price,
           bestBidAmount: bid?.amount,
-          bestBidIV: asPositiveNumberOrUndefined(summary.bidVol),
+          bestBidIV: bid !== undefined ? asPositiveNumberOrUndefined(summary.bidVol) : undefined,
 
           bestAskPrice: ask?.price,
           bestAskAmount: ask?.amount,
-          bestAskIV: asPositiveNumberOrUndefined(summary.askVol),
+          bestAskIV: ask !== undefined ? asPositiveNumberOrUndefined(summary.askVol) : undefined,
 
           lastPrice: asPositiveNumberOrUndefined(lastTickerInfo?.last),
           openInterest: lastOpenInterest,
@@ -1116,6 +1116,8 @@ class OkexOptionSummaryMapper implements Mapper<'okex-options', OptionSummary> {
       const lastUnderlyingPrice = this._indexPrices.get(summary.underlying)
       const delta = asNumberOrUndefined(summary.delta)
       const vega = asNumberOrUndefined(summary.vega)
+      const bid = asQuoteSideOrUndefined(summary.best_bid, summary.best_bid_size)
+      const ask = asQuoteSideOrUndefined(summary.best_ask, summary.best_ask_size)
 
       const optionSummary: OptionSummary = {
         type: 'option_summary',
@@ -1125,13 +1127,13 @@ class OkexOptionSummaryMapper implements Mapper<'okex-options', OptionSummary> {
         strikePrice,
         expirationDate,
 
-        bestBidPrice: asPositiveNumberOrUndefined(summary.best_bid),
-        bestBidAmount: asPositiveNumberOrUndefined(summary.best_bid_size),
-        bestBidIV: asPositiveNumberOrUndefined(summary.bid_vol),
+        bestBidPrice: bid?.price,
+        bestBidAmount: bid?.amount,
+        bestBidIV: bid !== undefined ? asPositiveNumberOrUndefined(summary.bid_vol) : undefined,
 
-        bestAskPrice: asPositiveNumberOrUndefined(summary.best_ask),
-        bestAskAmount: asPositiveNumberOrUndefined(summary.best_ask_size),
-        bestAskIV: asPositiveNumberOrUndefined(summary.ask_vol),
+        bestAskPrice: ask?.price,
+        bestAskAmount: ask?.amount,
+        bestAskIV: ask !== undefined ? asPositiveNumberOrUndefined(summary.ask_vol) : undefined,
 
         lastPrice: asPositiveNumberOrUndefined(summary.last),
         openInterest: asNumberOrUndefined(summary.open_interest),

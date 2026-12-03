@@ -18,17 +18,17 @@ export const deribitMappers = exchangeMappers({
 
 function deribitCasing(symbols: string[]) {
   return symbols.map((symbol) => {
-    if (symbol.endsWith('-C') || symbol.endsWith('-P')) {
-      const parts = symbol.split('-')
-      if (parts[2] !== undefined && parts[2].toUpperCase().includes('D')) {
-        parts[2] = parts[2].replace('D', 'd')
-        return parts.join('-')
-      } else {
-        return symbol.toUpperCase()
-      }
-    } else {
-      return symbol.toUpperCase()
+    const upper = symbol.toUpperCase()
+    const parts = upper.split('-')
+    if (parts.length < 3) {
+      return upper
     }
+
+    // Decimal strikes use lowercase 'd' between digits in Deribit API names (e.g., 1d02 in options, 1d6_2d2 in combos).
+    for (let i = 2; i < parts.length; i++) {
+      parts[i] = parts[i].replace(/(?<=\d)D(?=\d)/g, 'd')
+    }
+    return parts.join('-')
   })
 }
 
@@ -156,8 +156,14 @@ class DeribitDerivativeTickerMapper implements Mapper<'deribit', DerivativeTicke
 
   *map(message: DeribitTickerMessage, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     const deribitTicker = message.params.data
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(deribitTicker.instrument_name, 'deribit')
+    // Deribit spot pairs (e.g., BTC_USDC) contain no '-'; exclude them so only derivatives (perpetuals, futures, spreads/combos) emit.
+    if (!deribitTicker.instrument_name.includes('-')) {
+      return
+    }
 
+    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(deribitTicker.instrument_name.toUpperCase(), 'deribit')
+
+    // Deribit perpetuals use continuous funding (no discrete fundingTimestamp or predictedFundingRate); current_funding is the instantaneous 8h-scaled rate.
     pendingTickerInfo.updateFundingRate(deribitTicker.current_funding)
     pendingTickerInfo.updateIndexPrice(deribitTicker.index_price)
     pendingTickerInfo.updateMarkPrice(deribitTicker.mark_price)
@@ -225,11 +231,11 @@ class DeribitOptionSummaryMapper implements Mapper<'deribit', OptionSummary> {
 
       bestBidPrice: bid?.price,
       bestBidAmount: bid?.amount,
-      bestBidIV: asPositiveNumberOrUndefined(optionInfo.bid_iv),
+      bestBidIV: bid !== undefined ? asPositiveNumberOrUndefined(optionInfo.bid_iv) : undefined,
 
       bestAskPrice: ask?.price,
       bestAskAmount: ask?.amount,
-      bestAskIV: asPositiveNumberOrUndefined(optionInfo.ask_iv),
+      bestAskIV: ask !== undefined ? asPositiveNumberOrUndefined(optionInfo.ask_iv) : undefined,
 
       lastPrice: asPositiveNumberOrUndefined(optionInfo.last_price),
       openInterest: optionInfo.open_interest,

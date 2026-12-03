@@ -515,6 +515,9 @@ class HuobiOptionsSummaryMapper implements Mapper<'huobi-dm-options', OptionSumm
     // Huobi sent mark_price 0 with all greeks 0 when it did not price an option; those zeros are not values.
     const greek = (value: number) => (markPrice !== undefined || value !== 0 ? asNumberOrUndefined(value) : undefined)
 
+    const bestBidPrice = asPositiveNumberOrUndefined(marketIndexMessage.data.bid_one)
+    const bestAskPrice = asPositiveNumberOrUndefined(marketIndexMessage.data.ask_one)
+
     const optionSummary: OptionSummary = {
       type: 'option_summary',
       symbol: marketIndexMessage.data.contract_code,
@@ -523,14 +526,14 @@ class HuobiOptionsSummaryMapper implements Mapper<'huobi-dm-options', OptionSumm
       strikePrice: Number(symbolParts[4]),
       expirationDate,
 
-      bestBidPrice: asPositiveNumberOrUndefined(marketIndexMessage.data.bid_one),
+      bestBidPrice,
 
       bestBidAmount: undefined,
-      bestBidIV: asPositiveNumberOrUndefined(marketIndexMessage.data.iv_bid_one),
+      bestBidIV: bestBidPrice !== undefined ? asPositiveNumberOrUndefined(marketIndexMessage.data.iv_bid_one) : undefined,
 
-      bestAskPrice: asPositiveNumberOrUndefined(marketIndexMessage.data.ask_one),
+      bestAskPrice,
       bestAskAmount: undefined,
-      bestAskIV: asPositiveNumberOrUndefined(marketIndexMessage.data.iv_ask_one),
+      bestAskIV: bestAskPrice !== undefined ? asPositiveNumberOrUndefined(marketIndexMessage.data.iv_ask_one) : undefined,
 
       lastPrice: asPositiveNumberOrUndefined(marketIndexMessage.data.last_price),
 

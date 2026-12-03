@@ -1,6 +1,14 @@
 import { describe, test } from 'node:test'
 import { normalizeBookChanges, normalizeBookTickers, normalizeDerivativeTickers, normalizeOptionsSummary } from '../dist/index.js'
+import { BitfinexRealTimeFeed } from '../dist/realtimefeeds/bitfinex.js'
+import type { Filter } from '../dist/types.js'
 import { assert } from './assertions.ts'
+
+class TestBitfinexRealTimeFeed extends BitfinexRealTimeFeed {
+  map(filters: Filter<string>[]) {
+    return this.mapToSubscribeMessages(filters)
+  }
+}
 
 const localTimestamp = new Date('2026-11-30T00:00:00.000Z')
 
@@ -51,9 +59,188 @@ describe('numeric values', () => {
       data: { granularity: 1000, indexPrice: 90000, markPrice: 90001, timestamp }
     })
     mapOne(kucoin, contractDetails('125'))
-    assert.strictEqual(mapOne(kucoin, markIndex(1795996801000)).openInterest, 125)
+    const kucoinFirst = mapOne(kucoin, markIndex(1795996801000))
+    assert.strictEqual(kucoinFirst.openInterest, 125)
+    assert.strictEqual(kucoinFirst.timestamp.toISOString(), '2026-11-30T00:00:01.000Z')
     mapOne(kucoin, contractDetails('0'))
-    assert.strictEqual(mapOne(kucoin, markIndex(1795996802000)).openInterest, 0)
+    const kucoinZero = mapOne(kucoin, markIndex(1795996802000))
+    assert.strictEqual(kucoinZero.openInterest, 0)
+    assert.strictEqual(kucoinZero.timestamp.toISOString(), '2026-11-30T00:00:02.000Z')
+  })
+
+  test('derivative ticker semantics: KuCoin mark.index.price timestamps, OKX zero OI, Deribit spot/combo, Bitfinex status, Crypto.com filters', () => {
+    // Recorded KuCoin Futures mark.index.price (2026-12-01 12:00): advances timestamp every second after a 60s funding.rate message.
+    const kucoin = normalizeDerivativeTickers('kucoin-futures', localTimestamp)
+    const kucoinFunding = mapOne(kucoin, {
+      subject: 'funding.rate',
+      topic: '/contract/instrument:XBTUSDTM',
+      data: { fundingRate: 0.0001, granularity: 60000, timestamp: 1796126400000 }
+    })
+    assert.strictEqual(kucoinFunding.timestamp.toISOString(), '2026-12-01T12:00:00.000Z')
+    const kucoinMark = mapOne(kucoin, {
+      subject: 'mark.index.price',
+      topic: '/contract/instrument:XBTUSDTM',
+      data: { markPrice: 90001, indexPrice: 90000, granularity: 1000, timestamp: 1796126445000 }
+    })
+    assert.strictEqual(kucoinMark.timestamp.toISOString(), '2026-12-01T12:00:45.000Z')
+
+    // OKX V5 openInterest: literal "0" replaces a previous positive value and advances timestamp.
+    const okx = normalizeDerivativeTickers('okex-futures', localTimestamp)
+    const okxNonZero = mapOne(okx, {
+      arg: { channel: 'open-interest', instId: 'BTC-USD-261127' },
+      data: [{ instId: 'BTC-USD-261127', instType: 'FUTURES', oi: '42', oiCcy: '1', ts: '1796126401000' }]
+    })
+    assert.strictEqual(okxNonZero.openInterest, 42)
+    const okxZero = mapOne(okx, {
+      arg: { channel: 'open-interest', instId: 'BTC-USD-261127' },
+      data: [{ instId: 'BTC-USD-261127', instType: 'FUTURES', oi: '0', oiCcy: '0', ts: '1796126402000' }]
+    })
+    assert.strictEqual(okxZero.openInterest, 0)
+    assert.strictEqual(okxZero.timestamp.toISOString(), '2026-12-01T12:00:02.000Z')
+
+    // Recorded Deribit (2026-12-01 00:00): spot pairs are excluded, futures spreads without open_interest are kept, combos are uppercased.
+    const deribit = normalizeDerivativeTickers('deribit', localTimestamp)
+    assert.deepStrictEqual(
+      [
+        ...deribit.map(
+          {
+            params: {
+              channel: 'ticker.ZORA_USDC.raw',
+              data: {
+                instrument_name: 'ZORA_USDC',
+                index_price: 0.004448,
+                mark_price: 0.004448,
+                last_price: 0.00868,
+                timestamp: 1796083200586
+              }
+            }
+          },
+          localTimestamp
+        )!
+      ],
+      []
+    )
+    const deribitSpread = mapOne(deribit, {
+      params: {
+        channel: 'ticker.BTC-FS-25DEC26_3DEC26.raw',
+        data: {
+          instrument_name: 'BTC-FS-25DEC26_3DEC26',
+          mark_price: 0,
+          index_price: 59500,
+          timestamp: 1796083200600
+        }
+      }
+    })
+    assert.strictEqual(deribitSpread.symbol, 'BTC-FS-25DEC26_3DEC26')
+    assert.strictEqual(deribitSpread.markPrice, 0)
+    const deribitCombo = mapOne(deribit, {
+      params: {
+        channel: 'ticker.XRP_USDC-CS-25DEC26-1d6_2d2.raw',
+        data: {
+          instrument_name: 'XRP_USDC-CS-25DEC26-1d6_2d2',
+          combo_state: 'active',
+          mark_price: 0.014,
+          index_price: 0.942,
+          timestamp: 1796083200700
+        }
+      }
+    })
+    assert.strictEqual(deribitCombo.symbol, 'XRP_USDC-CS-25DEC26-1D6_2D2')
+    assert.deepStrictEqual(
+      deribit.getFilters([
+        deribitCombo.symbol,
+        'XRP_USDC-CDIAG-26MAR27_25DEC26-1D3_1D25',
+        'MATIC_USDC-9MAR24-1D02-C',
+        'BTC-FS-25DEC26_3DEC26'
+      ]),
+      [
+        {
+          channel: 'ticker',
+          symbols: [
+            'XRP_USDC-CS-25DEC26-1d6_2d2',
+            'XRP_USDC-CDIAG-26MAR27_25DEC26-1d3_1d25',
+            'MATIC_USDC-9MAR24-1d02-C',
+            'BTC-FS-25DEC26_3DEC26'
+          ]
+        }
+      ]
+    )
+
+    // Recorded Bitfinex Derivatives status (2026-12-01 04:00): DERIV_PRICE (book mid) and NEXT_FUNDING_ACCRUED stay undefined; SPOT_PRICE stays indexPrice.
+    const bitfinexDeriv = mapOne(normalizeDerivativeTickers('bitfinex-derivatives', localTimestamp), [
+      1,
+      [
+        null,
+        null,
+        60610.946506255,
+        60563.5,
+        null,
+        null,
+        null,
+        1796112000000,
+        0.00038036,
+        4590,
+        null,
+        0.00017913,
+        null,
+        null,
+        60566.4014,
+        null,
+        null,
+        8893.21576361
+      ],
+      1,
+      1796097600296,
+      'status',
+      'BTCF0:USTF0'
+    ])
+    assert.deepStrictEqual(
+      pick(bitfinexDeriv, ['lastPrice', 'predictedFundingRate', 'indexPrice', 'markPrice', 'fundingRate', 'openInterest']),
+      {
+        lastPrice: undefined,
+        predictedFundingRate: undefined,
+        indexPrice: 60563.5,
+        markPrice: 60566.4014,
+        fundingRate: 0.00017913,
+        openInterest: 8893.21576361
+      }
+    )
+
+    // Crypto.com estimatedfunding forecasts the next 4h block (not next hourly settlement) and is excluded from derivative_ticker filters/canHandle.
+    const cryptoCom = normalizeDerivativeTickers('crypto-com', localTimestamp)
+    assert.strictEqual(
+      cryptoCom.getFilters(['BTCUSD-PERP']).some((f) => f.channel === 'estimatedfunding'),
+      false
+    )
+    assert.strictEqual(
+      cryptoCom.canHandle({
+        result: { channel: 'estimatedfunding', instrument_name: 'BTCUSD-PERP', data: [{ v: '0.00001', t: 1796097599000 }] }
+      }),
+      false
+    )
+  })
+
+  test('Bitfinex book_ticker keeps L1 prices without 25-level sizes and subscribes to ticker live', () => {
+    const spotTicker = mapOne(normalizeBookTickers('bitfinex', localTimestamp), [
+      1,
+      [59602, 5.33744419, 59628, 7.0204809, 0, 0, 59610, 100, 60000, 59000],
+      1,
+      1796083216058,
+      'ticker',
+      'BTCUSD'
+    ])
+    assert.deepStrictEqual(pick(spotTicker, ['bidPrice', 'bidAmount', 'askPrice', 'askAmount']), {
+      bidPrice: 59602,
+      bidAmount: undefined,
+      askPrice: 59628,
+      askAmount: undefined
+    })
+
+    const feed = new TestBitfinexRealTimeFeed('bitfinex', [], undefined)
+    assert.deepStrictEqual(feed.map(normalizeBookTickers('bitfinex', localTimestamp).getFilters(['BTCUSD'])), [
+      { event: 'conf', flags: 32768 | 65536 },
+      { event: 'subscribe', channel: 'ticker', symbol: 'tBTCUSD' }
+    ])
   })
 
   const bookTickerCases = [
@@ -141,7 +328,7 @@ describe('numeric values', () => {
     })
   }
 
-  test('option summaries keep real zero greeks, open interest and mark price, and pass non-zero IV as sent', () => {
+  test('option summaries keep real zero greeks, open interest and mark price, and gate side IV on quote side presence', () => {
     // Recorded Bybit SKHY-3DEC26-90-P-USDT (2026-12-03 12:00): no quotes, mark price "0" with mark IV 1.4839.
     const bybit = mapOne(normalizeOptionsSummary('bybit-options', localTimestamp), {
       topic: 'tickers.SKHY-3DEC26-90-P-USDT',
@@ -182,7 +369,7 @@ describe('numeric values', () => {
       }
     )
 
-    // Recorded Deribit SOL_USDC-25DEC26-30-P (2026-12-01 00:00:01): empty bid side, bid_iv still sent.
+    // Recorded Deribit SOL_USDC-25DEC26-30-P (2026-12-01 00:00:01): stale bid_iv sent while bid side is empty must be undefined.
     const deribit = mapOne(normalizeOptionsSummary('deribit', localTimestamp), {
       jsonrpc: '2.0',
       method: 'subscription',
@@ -212,7 +399,7 @@ describe('numeric values', () => {
     assert.deepStrictEqual(pick(deribit, ['bestBidPrice', 'bestBidAmount', 'bestBidIV', 'bestAskPrice', 'bestAskAmount', 'bestAskIV']), {
       bestBidPrice: undefined,
       bestBidAmount: undefined,
-      bestBidIV: 120.81,
+      bestBidIV: undefined,
       bestAskPrice: 0.1,
       bestAskAmount: 10,
       bestAskIV: 157.59
@@ -247,7 +434,7 @@ describe('numeric values', () => {
     })
 
     // Recorded OKX V5 ETH-USD_UM-261204-2500-C (2026-11-30 00:00): the ask left the tickers channel before
-    // a delayed opt-summary arrived; IV from opt-summary is kept.
+    // a delayed opt-summary arrived; stale askVol next to an empty ask side must be undefined.
     const okx = normalizeOptionsSummary('okex-options', localTimestamp)
     mapOne(okx, {
       arg: { channel: 'tickers', instId: 'ETH-USD_UM-261204-2500-C' },
@@ -274,10 +461,50 @@ describe('numeric values', () => {
       bestBidPrice: 0.02,
       bestBidIV: 0.74,
       bestAskPrice: undefined,
-      bestAskIV: 1.50391324,
+      bestAskIV: undefined,
       lastPrice: undefined,
       delta: 0
     })
+
+    // Binance European Options V2: XAU/XAG expire at 17:00 America/New_York (EDT 21:00 UTC / EST 22:00 UTC); crypto expires at 08:00 UTC.
+    const binanceV2 = normalizeOptionsSummary('binance-european-options', localTimestamp)
+    const mapBinanceV2 = (symbol: string) =>
+      mapOne(binanceV2, {
+        stream: `${symbol.split('-')[0].toLowerCase()}usdt@optionMarkPrice`,
+        data: [
+          {
+            s: symbol,
+            mp: '10',
+            E: 1796169600000,
+            i: '2600',
+            bo: '9.5',
+            ao: '10.5',
+            bq: '0',
+            aq: '5',
+            b: '0.35',
+            a: '0.40',
+            d: '0.5',
+            t: '-0.1',
+            g: '0.01',
+            v: '0.2',
+            vo: '0.38'
+          }
+        ]
+      })
+    const xauSummer = mapBinanceV2('XAU-260805-2600-C')
+    assert.strictEqual(xauSummer.expirationDate.toISOString(), '2026-08-05T21:00:00.000Z')
+    assert.deepStrictEqual(pick(xauSummer, ['bestBidPrice', 'bestBidAmount', 'bestBidIV', 'bestAskPrice', 'bestAskAmount', 'bestAskIV']), {
+      bestBidPrice: undefined,
+      bestBidAmount: undefined,
+      bestBidIV: undefined,
+      bestAskPrice: 10.5,
+      bestAskAmount: 5,
+      bestAskIV: 0.4
+    })
+    assert.strictEqual(mapBinanceV2('XAG-261202-39-C').expirationDate.toISOString(), '2026-12-02T22:00:00.000Z')
+    assert.strictEqual(mapBinanceV2('XAU-260308-2600-C').expirationDate.toISOString(), '2026-03-08T21:00:00.000Z')
+    assert.strictEqual(mapBinanceV2('XAU-261101-2600-C').expirationDate.toISOString(), '2026-11-01T22:00:00.000Z')
+    assert.strictEqual(mapBinanceV2('BTC-261202-90000-C').expirationDate.toISOString(), '2026-12-02T08:00:00.000Z')
 
     // Recorded Binance European Options V1 ETH-230602-1400-P (2023-06-02 00:00):
     // negative IV placeholder "-0.00000001" next to a valid ask must map to undefined, while real zero greeks stay 0.

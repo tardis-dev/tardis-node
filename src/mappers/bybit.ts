@@ -139,6 +139,7 @@ class BybitV5BookChangeMapper implements Mapper<'bybit' | 'bybit-spot' | 'bybit-
   }
 }
 
+// Bybit V5 orderbook.1 pushed delta updates until 2025-03-20 and snapshots-only since; keep snapshot state for historical replay.
 class BybitV5BookTickerMapper implements Mapper<'bybit' | 'bybit-spot', BookTicker> {
   private _snapshots: {
     [key: string]: {
@@ -392,11 +393,11 @@ class BybitV5OptionSummaryMapper implements Mapper<'bybit-options', OptionSummar
 
       bestBidPrice: bid?.price,
       bestBidAmount: bid?.amount,
-      bestBidIV: asPositiveNumberOrUndefined(message.data.bidIv),
+      bestBidIV: bid !== undefined ? asPositiveNumberOrUndefined(message.data.bidIv) : undefined,
 
       bestAskPrice: ask?.price,
       bestAskAmount: ask?.amount,
-      bestAskIV: asPositiveNumberOrUndefined(message.data.askIv),
+      bestAskIV: ask !== undefined ? asPositiveNumberOrUndefined(message.data.askIv) : undefined,
 
       lastPrice: asPositiveNumberOrUndefined(message.data.lastPrice),
       openInterest: asNumberOrUndefined(message.data.openInterest),
@@ -411,6 +412,7 @@ class BybitV5OptionSummaryMapper implements Mapper<'bybit-options', OptionSummar
       rho: undefined,
 
       underlyingPrice: asPositiveNumberOrUndefined(message.data.underlyingPrice),
+      // Bybit V5 option tickers do not publish an underlying index identifier.
       underlyingIndex: '',
       timestamp: new Date(message.ts),
       localTimestamp: localTimestamp

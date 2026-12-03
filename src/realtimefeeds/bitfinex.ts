@@ -54,6 +54,14 @@ export class BitfinexRealTimeFeed extends RealTimeFeedBase {
             }
           }
 
+          if (filter.channel === 'ticker') {
+            return {
+              event: 'subscribe',
+              channel: 'ticker',
+              symbol: `t${symbol}`
+            }
+          }
+
           if (filter.channel === 'raw_book') {
             return {
               event: 'subscribe',
