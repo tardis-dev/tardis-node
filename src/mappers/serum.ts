@@ -1,4 +1,4 @@
-import { asNonZeroNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
+import { asPositiveNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, Exchange, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -126,11 +126,11 @@ class SerumBookTickerMapper implements Mapper<'serum' | 'star-atlas', BookTicker
       symbol: message.market.toUpperCase(),
       exchange: this._exchange,
 
-      askAmount: asNonZeroNumberOrUndefined(message.bestAsk?.[1]),
-      askPrice: asNonZeroNumberOrUndefined(message.bestAsk?.[0]),
+      askAmount: asPositiveNumberOrUndefined(message.bestAsk?.[1]),
+      askPrice: asPositiveNumberOrUndefined(message.bestAsk?.[0]),
 
-      bidPrice: asNonZeroNumberOrUndefined(message.bestBid?.[0]),
-      bidAmount: asNonZeroNumberOrUndefined(message.bestBid?.[1]),
+      bidPrice: asPositiveNumberOrUndefined(message.bestBid?.[0]),
+      bidAmount: asPositiveNumberOrUndefined(message.bestBid?.[1]),
       timestamp: new Date(message.timestamp),
       localTimestamp: localTimestamp
     }
