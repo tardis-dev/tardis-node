@@ -12247,6 +12247,53 @@ test('ignore phemex zero prices', () => {
   )
 })
 
+test('ignore phemex legacy market24h zero prices', () => {
+  const localTimestamp = new Date('2023-09-15T12:00:00.4938271Z')
+  // Recorded legacy market24h messages: LUNAOLDUSD (delisted) from 2022-09-15, AAVEUSD from 2023-09-15.
+  const delisted = {
+    market24h: {
+      close: 0,
+      fundingRate: 0,
+      high: 0,
+      indexPrice: 0,
+      low: 0,
+      markPrice: 0,
+      open: 0,
+      openInterest: 0,
+      predFundingRate: 0,
+      symbol: 'LUNAOLDUSD',
+      turnover: 0,
+      volume: 0
+    },
+    timestamp: 1663243206361327861
+  }
+  const noTrades = {
+    market24h: {
+      close: 0,
+      fundingRate: 0,
+      high: 0,
+      indexPrice: 547087,
+      low: 0,
+      markPrice: 0,
+      open: 0,
+      openInterest: 0,
+      predFundingRate: 0,
+      symbol: 'AAVEUSD',
+      turnover: 0,
+      volume: 0
+    },
+    timestamp: 1694779200450226492
+  }
+
+  const mapper = createMapper('phemex', localTimestamp)
+  const mapped = [...mapper.map(delisted, localTimestamp), ...mapper.map(noTrades, localTimestamp)]
+
+  assert.deepEqual(
+    mapped.map((ticker) => [ticker.symbol, ticker.lastPrice, ticker.markPrice, ticker.indexPrice, ticker.openInterest]),
+    [['AAVEUSD', undefined, undefined, 54.7087, 0]]
+  )
+})
+
 test('map phemex spot amounts and prices with currency scales', () => {
   // Recorded messages, books cut to their first levels. The sSHIBUSDT trade equals the volumeEv change in Phemex's own
   // spot_market24h ticker; the 13:09 sREDUSDT trade is RedStone's first, before its 13:30 listTime.
