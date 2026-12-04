@@ -93,28 +93,7 @@ Run tests and validation — see AGENTS.md for the full checklist.
 
 ### 5. Validate live and replay output
 
-After adding or changing a real-time feed, mapper, filter, or upstream API version branch, validate the implementation against actual data in addition to mapper snapshots. Build first because `example.js` imports `dist/index.js`.
-
-```bash
-npm run build
-```
-
-Use `example.js` to check native and normalized output for at least one active symbol and each channel or normalized data type touched by the change. See [AGENTS.md](AGENTS.md) for the manual replay script requirement.
-
-```bash
-node example.js stream <exchange> <symbol> <channel>
-node example.js --normalized stream <exchange> <symbol> <data-type>
-node example.js replay <exchange> <symbol> <channel> <from> <to>
-node example.js --normalized replay <exchange> <symbol> <data-type> <from> <to>
-```
-
-These commands use the public API or the exchange's live WebSocket API. For local recorder → filters → API replay, use the workspace [Local End-to-End Development](../README.md#local-end-to-end-development) workflow.
-
-For new exchanges and changes affecting real-time streaming, verify that expected messages keep arriving for **at least five minutes** after subscriptions are active and any required initial snapshots have arrived. Use representative symbols from each affected instrument class. Check heartbeat handling and reconnect recovery when affected. For snapshot-plus-delta books, verify that normalized output starts with a fresh snapshot after reconnect.
-
-For order book changes, confirm the initial `book_change` has `isSnapshot=true`, later deltas have `isSnapshot=false`, and the first snapshot synchronizes with the first deltas in real-time and replay. For trades, confirm whether the first message is incremental or a recent-trades backfill that should not be normalized. For other mapped types, confirm messages and required fields for the requested symbol.
-
-If a channel is intentionally state-only or should emit nothing for a message variant, validate the paired channel or later payload that should produce the normalized output. Record the symbol, time range, raw channel, normalized type, and any skipped live or replay checks in the PR notes.
+Follow [Exchange Data Validation](docs/EXCHANGE_DATA_VALIDATION.md) for live and replay checks against raw and normalized output.
 
 ## Decision Points
 
