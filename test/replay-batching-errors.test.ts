@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { Transform } from 'node:stream'
-import zlib, { constants, createZstdDecompress, unzipSync } from 'node:zlib'
+import zlib, { constants, createZstdDecompress, inflateRawSync, unzipSync } from 'node:zlib'
 import { assert } from './assertions.ts'
 
 const tempDirs: string[] = []
@@ -66,6 +66,7 @@ mock.module('zlib', {
     constants,
     createGunzip: createControlledGunzip,
     createZstdDecompress,
+    inflateRawSync,
     unzipSync
   }
 })
