@@ -29,8 +29,10 @@ If a channel is intentionally state-only or should emit nothing for a message va
 
 ## Validate numeric field semantics
 
-1. Read the exchange docs for the exact channel and API version. Identify which fields it declares required or nullable and what it says about zero or other placeholders. A TypeScript type records that contract. It cannot confirm what arrived on the wire.
-2. Inspect raw messages before numeric conversion. JSON can omit a field or send `null`, `""`, `0`, or `"0"`. Reading an omitted field in JavaScript gives `undefined`. Pick data where the suspected case can occur, such as a recorded option expiry for missing implied volatility or the old API period for a historical mapper. One payload establishes that a variant occurs. If it is absent from the sample, record it as unobserved in that sample.
-3. Decide what the value means in that message and compare the raw payload with normalized output. Include an ordinary value and the edge case. For cached fields, validate the sequence of messages and check whether each one updates, preserves, or clears the previous value. Use the [mapping rules](../NORMALIZED_MAPPING_GUIDELINES.md#missing-zero-and-negative-values) and [parser guide](../EXCHANGE_NUMERIC_FIELDS.md#choosing-a-parser) to implement the verified behavior.
+1. Check the exchange docs for the exact channel and API version. Identify required fields, nullable fields, and placeholders.
+2. Inspect raw live or recorded messages before conversion. Check whether the field is omitted or contains `null`, `""`, `0`, or `"0"`. Record cases absent from the sample as unobserved. Choose symbols and time windows likely to show the edge case.
+   - For empty bid or ask sides, look at thinly traded symbols with shallow books.
+   - For missing IV, look around option expiry.
+3. Compare raw and normalized output for a typical value and the edge case. For cached fields, check what each message does to the previous value. Follow the [mapping rules](../NORMALIZED_MAPPING_GUIDELINES.md#missing-zero-and-negative-values) and [parser guide](../EXCHANGE_NUMERIC_FIELDS.md#choosing-a-parser).
 
-For example, HTX can send `estimated_rate: null`. Replay a valid predicted funding rate followed by `null` and check that `null` preserves the previous rate. Then send `"0"` and check that zero replaces it. The distinction matters because `Number(null)` and `Number("0")` both produce `0`.
+For HTX `estimated_rate`, replay a valid rate, then `null`, then `"0"`. Check that `null` preserves the rate and `"0"` replaces it with zero.
