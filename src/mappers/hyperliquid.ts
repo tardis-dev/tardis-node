@@ -238,24 +238,27 @@ type HyperliquidWsBookMessage = {
 
 type HyperliquidBookChannel = 'l2Book' | 'fastBook'
 
-type HyperliquidWsLevel = {
-  px: string // price
-  sz: string // size
-  n: number // number of orders
-}
-
-type HyperliquidBboMessage = {
-  channel: 'bbo'
-  data: {
+type HyperliquidBboMessage = HyperliquidMessage<
+  'bbo',
+  {
     coin: string
     time: number
     bbo: [HyperliquidWsLevel, HyperliquidWsLevel]
   }
+>
+
+type HyperliquidWsLevel = {
+  /** price */
+  px: string
+  /** size */
+  sz: string
+  /** number of orders */
+  n: number
 }
 
-type HyperliquidContextMessage = {
-  channel: 'activeAssetCtx'
-  data: {
+type HyperliquidContextMessage = HyperliquidMessage<
+  'activeAssetCtx',
+  {
     coin: 'RENDER'
     ctx: {
       funding: '0.0000125'
@@ -269,4 +272,4 @@ type HyperliquidContextMessage = {
       impactPxs: ['4.9176', '4.9191']
     }
   }
-}
+>
