@@ -206,9 +206,14 @@ class HyperliquidDerivativeTickerMapper implements Mapper<'hyperliquid', Derivat
   }
 }
 
-type HyperliquidTradeMessage = {
-  channel: 'trades'
-  data: [
+type HyperliquidMessage<TChannel extends string, TData> = {
+  channel: TChannel
+  data: TData
+}
+
+type HyperliquidTradeMessage = HyperliquidMessage<
+  'trades',
+  [
     {
       coin: string
       side: string
@@ -219,7 +224,7 @@ type HyperliquidTradeMessage = {
       tid: number // ID unique across all assets
     }
   ]
-}
+>
 
 type HyperliquidWsBookMessage = {
   channel: HyperliquidBookChannel
