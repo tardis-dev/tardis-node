@@ -4,7 +4,7 @@ How to parse exchange numbers in TypeScript mappers and keep large integers exac
 
 ## Choosing a Parser
 
-Choose the parser from the normalized field type in [src/types.ts](src/types.ts) and the helpers in [src/handy.ts](src/handy.ts):
+Choose the parser from the normalized field type in [src/types.ts](../src/types.ts) and the helpers in [src/handy.ts](../src/handy.ts):
 
 | Normalized field                                 | Parser                                  | If missing, `null`, `""`, or non-finite |
 | ------------------------------------------------ | --------------------------------------- | --------------------------------------- |
@@ -15,7 +15,7 @@ Choose the parser from the normalized field type in [src/types.ts](src/types.ts)
 
 > **Warning:** never pass a field that can be missing, `null`, or `""` to `Number(value)`. `Number(null)` and `Number("")` return `0` (creating a value the exchange never sent), and `Number(undefined)` returns `NaN`.
 
-For spreads and combos, where `0` and negative prices are real, pass `{ allowNonPositivePrice: true }` (see [src/mappers/deribit.ts](src/mappers/deribit.ts)).
+For spreads and combos, where `0` and negative prices are real, pass `{ allowNonPositivePrice: true }` (see [src/mappers/deribit.ts](../src/mappers/deribit.ts)).
 
 ## Cached State
 
@@ -27,4 +27,4 @@ pendingTickerInfo.updateOpenInterest(asNumberOrUndefined(message.data.openIntere
 
 ## Precision Before Mapping
 
-Integers above `Number.MAX_SAFE_INTEGER` lose digits during `JSON.parse`, before a mapper runs. For exchanges with affected IDs or nanosecond timestamps, the shared [message parser](src/parsemessage.ts) keeps those fields as strings in both replay and real-time feeds; other exchanges use `JSON.parse` directly. `replay({ skipDecoding: true })` preserves the original message bytes.
+Integers above `Number.MAX_SAFE_INTEGER` lose digits during `JSON.parse`, before a mapper runs. For exchanges with affected IDs or nanosecond timestamps, the shared [message parser](../src/parsemessage.ts) keeps those fields as strings in both replay and real-time feeds; other exchanges use `JSON.parse` directly. `replay({ skipDecoding: true })` preserves the original message bytes.
