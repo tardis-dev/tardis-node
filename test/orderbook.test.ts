@@ -419,4 +419,133 @@ describe('orderbook', () => {
       { price: 11, amount: 11 }
     ])
   })
+
+  test('normalizes unsorted, duplicate, and zero-amount snapshot levels', () => {
+    const orderBook = new OrderBook()
+    orderBook.update({
+      bids: [
+        { price: 100, amount: 1 },
+        { price: 102, amount: 2 },
+        { price: 100, amount: 5 },
+        { price: 99, amount: 0 },
+        { price: 101, amount: 3 },
+        { price: 102, amount: 0 }
+      ],
+      asks: [
+        { price: 105, amount: 4 },
+        { price: 103, amount: 2 },
+        { price: 104, amount: 0 },
+        { price: 103, amount: 7 },
+        { price: 106, amount: 1 }
+      ],
+      exchange: 'binance',
+      isSnapshot: true,
+      localTimestamp: new Date(),
+      timestamp: new Date(),
+      symbol: 'BTCUSD',
+      type: 'book_change'
+    })
+
+    assert.deepStrictEqual(orderBook.bestBid(), { price: 101, amount: 3 })
+    assert.deepStrictEqual(orderBook.bestAsk(), { price: 103, amount: 7 })
+    assert.deepStrictEqual(Array.from(orderBook.bids()), [
+      { price: 101, amount: 3 },
+      { price: 100, amount: 5 }
+    ])
+    assert.deepStrictEqual(Array.from(orderBook.asks()), [
+      { price: 103, amount: 7 },
+      { price: 105, amount: 4 },
+      { price: 106, amount: 1 }
+    ])
+  })
+
+  test('supports lazy snapshot binding, sticky completion, and live page bounds during splits', () => {
+    const orderBook = new OrderBook()
+    const beforeSnapshot = orderBook.bids()
+    const emptyExhausted = orderBook.asks()
+    assert.deepStrictEqual(emptyExhausted.next(), { value: undefined, done: true })
+
+    orderBook.update({
+      bids: [
+        { price: 100, amount: 1 },
+        { price: 99, amount: 2 }
+      ],
+      asks: Array.from({ length: 48 }, (_, index) => ({ price: 101 + index * 2, amount: index + 1 })),
+      exchange: 'binance',
+      isSnapshot: true,
+      localTimestamp: new Date(),
+      timestamp: new Date(),
+      symbol: 'BTCUSD',
+      type: 'book_change'
+    })
+
+    // Created before snapshot, consumed after snapshot -> observes current snapshot
+    assert.deepStrictEqual(beforeSnapshot.next(), { value: { price: 100, amount: 1 }, done: false })
+    assert.deepStrictEqual(beforeSnapshot.next(), { value: { price: 99, amount: 2 }, done: false })
+    assert.deepStrictEqual(beforeSnapshot.next(), { value: undefined, done: true })
+    // Already completed iterator stays done even after new updates
+    assert.deepStrictEqual(emptyExhausted.next(), { value: undefined, done: true })
+
+    // Splitting a page while an iterator is paused must never yield undefined slots
+    const pausedAsks = orderBook.asks()
+    assert.deepStrictEqual(pausedAsks.next().value, { price: 101, amount: 1 })
+    orderBook.update({
+      bids: [],
+      asks: Array.from({ length: 17 }, (_, index) => ({ price: 102 + index * 2, amount: index + 1 })),
+      exchange: 'binance',
+      isSnapshot: false,
+      localTimestamp: new Date(),
+      timestamp: new Date(),
+      symbol: 'BTCUSD',
+      type: 'book_change'
+    })
+    const remaining = Array.from(pausedAsks)
+    assert.ok(remaining.every((level) => level.price !== undefined && level.amount !== undefined))
+
+    // Merging the paused page into the previous page must continue through subsequent pages
+    const mergedBook = new OrderBook()
+    mergedBook.update({
+      bids: [],
+      asks: [{ price: 1, amount: 1 }],
+      exchange: 'binance',
+      isSnapshot: true,
+      localTimestamp: new Date(),
+      timestamp: new Date(),
+      symbol: 'BTCUSD',
+      type: 'book_change'
+    })
+    for (let price = 2; price <= 97; price++) {
+      mergedBook.update({
+        bids: [],
+        asks: [{ price, amount: 1 }],
+        exchange: 'binance',
+        isSnapshot: false,
+        localTimestamp: new Date(),
+        timestamp: new Date(),
+        symbol: 'BTCUSD',
+        type: 'book_change'
+      })
+    }
+    const pausedBeforeMerge = mergedBook.asks()
+    for (let step = 0; step < 33; step++) {
+      pausedBeforeMerge.next()
+    }
+    mergedBook.update({
+      bids: [],
+      asks: Array.from({ length: 16 }, (_, index) => ({ price: 49 + index, amount: 0 })),
+      exchange: 'binance',
+      isSnapshot: false,
+      localTimestamp: new Date(),
+      timestamp: new Date(),
+      symbol: 'BTCUSD',
+      type: 'book_change'
+    })
+    const remainingAfterMerge = Array.from(pausedBeforeMerge)
+    assert.ok(remainingAfterMerge.length > 0)
+    assert.ok(remainingAfterMerge.every((level) => level.price !== undefined && level.amount !== undefined))
+    assert.strictEqual(remainingAfterMerge[remainingAfterMerge.length - 1].price, 97)
+    for (let index = 1; index < remainingAfterMerge.length; index++) {
+      assert.ok(remainingAfterMerge[index].price > remainingAfterMerge[index - 1].price)
+    }
+  })
 })

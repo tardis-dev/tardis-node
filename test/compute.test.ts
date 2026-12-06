@@ -516,7 +516,9 @@ describe('compute(messages, types)', () => {
 
     const boundarySnapshots = []
     for await (const message of compute(boundaryMessages(), computeBookSnapshots({ depth: 2, grouping: 0.01, interval: 0 }))) {
-      if (message.type === 'book_snapshot') boundarySnapshots.push(message)
+      if (message.type === 'book_snapshot') {
+        boundarySnapshots.push(message)
+      }
     }
 
     assert.deepStrictEqual(boundarySnapshots[0].bids, [
@@ -526,6 +528,695 @@ describe('compute(messages, types)', () => {
     assert.deepStrictEqual(boundarySnapshots[0].asks, [
       { price: -0.29, amount: 3 },
       { price: -0.28, amount: 4 }
+    ])
+  })
+
+  test('zero-interval multi-depth book snapshots match standalone computables across deep books, crossed levels, and disconnects', async () => {
+    let seed = 0x51a7f123
+    const nextRandom = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      return seed
+    }
+
+    const input: (BookChange | Trade | { type: 'disconnect'; exchange: 'bitmex'; localTimestamp: Date; symbols: string[] })[] = []
+    let timestampMs = Date.parse('2026-07-01T00:00:00.000Z')
+    const symbols = ['SYM-A', 'SYM-B']
+
+    const pushSnapshot = (symbol: string) => {
+      timestampMs += 10
+      const bids = Array.from({ length: 40 }, (_, index) => ({ price: 1000 - index * 0.5, amount: 1 + (nextRandom() % 20) }))
+      const asks = Array.from({ length: 40 }, (_, index) => ({ price: 1001 + index * 0.5, amount: 1 + (nextRandom() % 20) }))
+      input.push({
+        type: 'book_change',
+        exchange: 'bitmex',
+        symbol,
+        isSnapshot: true,
+        bids,
+        asks,
+        timestamp: new Date(timestampMs),
+        localTimestamp: new Date(timestampMs)
+      })
+    }
+
+    // Update before initial snapshot must be ignored
+    input.push({
+      type: 'book_change',
+      exchange: 'bitmex',
+      symbol: 'SYM-A',
+      isSnapshot: false,
+      bids: [{ price: 999, amount: 1 }],
+      asks: [],
+      timestamp: new Date(timestampMs),
+      localTimestamp: new Date(timestampMs)
+    })
+
+    for (const symbol of symbols) {
+      pushSnapshot(symbol)
+    }
+
+    for (let step = 0; step < 300; step++) {
+      timestampMs += 5
+      if (step === 150) {
+        input.push({ type: 'disconnect', exchange: 'bitmex', localTimestamp: new Date(timestampMs), symbols: [] })
+        for (const symbol of symbols) {
+          pushSnapshot(symbol)
+        }
+        continue
+      }
+      if (step % 17 === 0) {
+        input.push({
+          type: 'trade',
+          exchange: 'bitmex',
+          symbol: symbols[step % symbols.length],
+          id: `t-${step}`,
+          price: 1000,
+          amount: 1,
+          side: 'buy',
+          timestamp: new Date(timestampMs),
+          localTimestamp: new Date(timestampMs)
+        })
+        continue
+      }
+
+      const symbol = symbols[nextRandom() % symbols.length]
+      const mode = nextRandom() % 10
+      const bids: BookChange['bids'] = []
+      const asks: BookChange['asks'] = []
+      if (mode === 0) {
+        // Crossed update
+        bids.push({ price: 1005, amount: 2 })
+      } else if (mode < 4) {
+        // Deep level outside top-25 boundary
+        bids.push({ price: 970 - (nextRandom() % 10) * 0.5, amount: nextRandom() % 3 === 0 ? 0 : 1 + (nextRandom() % 10) })
+        asks.push({ price: 1030 + (nextRandom() % 10) * 0.5, amount: nextRandom() % 3 === 0 ? 0 : 1 + (nextRandom() % 10) })
+      } else {
+        // Active levels inside top-25 (including deletes and updates)
+        const changesCount = 1 + (nextRandom() % 3)
+        for (let changeIndex = 0; changeIndex < changesCount; changeIndex++) {
+          const isBid = nextRandom() % 2 === 0
+          const price = isBid ? 1000 - (nextRandom() % 30) * 0.5 : 1001 + (nextRandom() % 30) * 0.5
+          const amount = nextRandom() % 3 === 0 ? 0 : 1 + (nextRandom() % 50)
+          ;(isBid ? bids : asks).push({ price, amount })
+        }
+      }
+      input.push({
+        type: 'book_change',
+        exchange: 'bitmex',
+        symbol,
+        isSnapshot: false,
+        bids,
+        asks,
+        timestamp: new Date(timestampMs),
+        localTimestamp: new Date(timestampMs)
+      })
+    }
+
+    const toStream = async function* () {
+      for (const message of input) {
+        yield message
+      }
+    }
+
+    let coalescedCrossedCount = 0
+    const onCoalescedCrossed = () => coalescedCrossedCount++
+    const coalescedMessages = []
+    for await (const message of compute(
+      toStream(),
+      computeBookSnapshots({
+        depth: 1,
+        interval: 0,
+        name: 'quotes',
+        removeCrossedLevels: true,
+        onCrossedLevelRemoved: onCoalescedCrossed
+      }),
+      computeBookSnapshots({
+        depth: 5,
+        interval: 0,
+        name: 'book_snapshot_5',
+        removeCrossedLevels: true,
+        onCrossedLevelRemoved: onCoalescedCrossed
+      }),
+      computeBookSnapshots({
+        depth: 25,
+        interval: 0,
+        name: 'book_snapshot_25',
+        removeCrossedLevels: true,
+        onCrossedLevelRemoved: onCoalescedCrossed
+      })
+    )) {
+      coalescedMessages.push(message)
+    }
+
+    // Separating book snapshot factories with a custom computable prevents coalescing and exercises standalone 1-view groups.
+    let independentCrossedCount = 0
+    const onIndependentCrossed = () => independentCrossedCount++
+    const noopFactory = () => ({ sourceDataTypes: [] as string[], *compute() {} })
+    const independentMessages = []
+    for await (const message of compute(
+      toStream(),
+      computeBookSnapshots({
+        depth: 1,
+        interval: 0,
+        name: 'quotes',
+        removeCrossedLevels: true,
+        onCrossedLevelRemoved: onIndependentCrossed
+      }),
+      noopFactory,
+      computeBookSnapshots({
+        depth: 5,
+        interval: 0,
+        name: 'book_snapshot_5',
+        removeCrossedLevels: true,
+        onCrossedLevelRemoved: onIndependentCrossed
+      }),
+      noopFactory,
+      computeBookSnapshots({
+        depth: 25,
+        interval: 0,
+        name: 'book_snapshot_25',
+        removeCrossedLevels: true,
+        onCrossedLevelRemoved: onIndependentCrossed
+      })
+    )) {
+      independentMessages.push(message)
+    }
+
+    assert.strictEqual(coalescedCrossedCount, independentCrossedCount)
+    assert.ok(coalescedCrossedCount > 0)
+    assert.deepStrictEqual(coalescedMessages, independentMessages)
+  })
+
+  test('coalesced mixed interval, zero-interval, grouped, and trade bar computables match independent instances in both orders', async () => {
+    let seed = 0x9e3779b9
+    const nextRandom = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      return seed
+    }
+
+    const input: (BookChange | Trade | { type: 'disconnect'; exchange: 'bitmex'; localTimestamp: Date; symbols: string[] })[] = []
+    let timestampMs = Date.parse('2026-07-01T00:00:00.000Z')
+    const pushSnapshot = (symbol: string) => {
+      timestampMs += 35
+      input.push({
+        type: 'book_change',
+        exchange: 'bitmex',
+        symbol,
+        isSnapshot: true,
+        bids: Array.from({ length: 30 }, (_, index) => ({ price: 1000 - index * 0.5, amount: 1 + (nextRandom() % 10) })),
+        asks: Array.from({ length: 30 }, (_, index) => ({ price: 1001 + index * 0.5, amount: 1 + (nextRandom() % 10) })),
+        timestamp: new Date(timestampMs),
+        localTimestamp: new Date(timestampMs)
+      })
+    }
+
+    pushSnapshot('BTC')
+    pushSnapshot('ETH')
+    for (let step = 0; step < 250; step++) {
+      timestampMs += 25 + (nextRandom() % 80)
+      if (step === 120) {
+        input.push({ type: 'disconnect', exchange: 'bitmex', localTimestamp: new Date(timestampMs), symbols: [] })
+        pushSnapshot('BTC')
+        pushSnapshot('ETH')
+        continue
+      }
+      const symbol = nextRandom() % 2 === 0 ? 'BTC' : 'ETH'
+      if (step % 5 === 0) {
+        input.push({
+          type: 'trade',
+          exchange: 'bitmex',
+          symbol,
+          id: `t-${step}`,
+          price: 1000 + (nextRandom() % 5),
+          amount: 1 + (nextRandom() % 10),
+          side: nextRandom() % 2 === 0 ? 'buy' : 'sell',
+          timestamp: new Date(timestampMs),
+          localTimestamp: new Date(timestampMs)
+        })
+        continue
+      }
+      const isCrossed = nextRandom() % 12 === 0
+      const bids: BookChange['bids'] = isCrossed
+        ? [{ price: 1004, amount: 3 }]
+        : [{ price: 1000 - (nextRandom() % 28) * 0.5, amount: nextRandom() % 3 === 0 ? 0 : 1 + (nextRandom() % 20) }]
+      const asks: BookChange['asks'] = isCrossed
+        ? []
+        : [{ price: 1001 + (nextRandom() % 28) * 0.5, amount: nextRandom() % 3 === 0 ? 0 : 1 + (nextRandom() % 20) }]
+      input.push({
+        type: 'book_change',
+        exchange: 'bitmex',
+        symbol,
+        isSnapshot: false,
+        bids,
+        asks,
+        timestamp: new Date(timestampMs),
+        localTimestamp: new Date(timestampMs)
+      })
+    }
+
+    const toStream = async function* () {
+      for (const message of input) {
+        yield message
+      }
+    }
+    const noopFactory = () => ({ sourceDataTypes: [] as string[], *compute() {} })
+
+    const factoryOrders = [
+      [
+        computeBookSnapshots({ depth: 25, interval: 100, name: 'snap_25_100ms', removeCrossedLevels: true }),
+        computeBookSnapshots({ depth: 1, interval: 0, name: 'quotes', removeCrossedLevels: true }),
+        computeBookSnapshots({ depth: 2, interval: 100, grouping: 2, name: 'grouped_100ms', removeCrossedLevels: true }),
+        computeBookSnapshots({ depth: 5, interval: 0, name: 'snap_5', removeCrossedLevels: true }),
+        computeTradeBars({ kind: 'time', interval: 200, name: 'bars_200ms' })
+      ],
+      [
+        computeBookSnapshots({ depth: 1, interval: 0, name: 'quotes', removeCrossedLevels: true }),
+        computeBookSnapshots({ depth: 2, interval: 0, grouping: 2, name: 'grouped_0ms', removeCrossedLevels: true }),
+        computeBookSnapshots({ depth: 25, interval: 100, name: 'snap_25_100ms', removeCrossedLevels: true }),
+        computeTradeBars({ kind: 'time', interval: 200, name: 'bars_200ms' })
+      ]
+    ]
+
+    for (const factories of factoryOrders) {
+      const coalesced = []
+      for await (const message of compute(toStream(), ...factories)) {
+        coalesced.push(message)
+      }
+
+      const uncoalescedFactories = factories.flatMap((factory) => [factory, noopFactory])
+      const uncoalesced = []
+      for await (const message of compute(toStream(), ...uncoalescedFactories)) {
+        uncoalesced.push(message)
+      }
+
+      assert.deepStrictEqual(coalesced, uncoalesced)
+    }
+
+    // Custom book_change computable between two book snapshot factories keeps exact emission order.
+    const markerFactory = () => ({
+      sourceDataTypes: ['book_change'],
+      *compute(message: any) {
+        yield { ...message, type: 'custom_marker' }
+      }
+    })
+    const ordered: string[] = []
+    const singleSnapshotStream = async function* () {
+      yield createBookChange([{ price: 100, amount: 1 }], [{ price: 101, amount: 2 }], true)
+    }
+    for await (const message of compute(
+      singleSnapshotStream(),
+      computeBookSnapshots({ depth: 1, interval: 0, name: 'first' }),
+      markerFactory,
+      computeBookSnapshots({ depth: 2, interval: 0, name: 'second' })
+    )) {
+      ordered.push(message.type === 'book_snapshot' ? message.name : message.type)
+    }
+    assert.deepStrictEqual(ordered, ['book_change', 'first', 'custom_marker', 'second'])
+  })
+
+  test('isolates empty levels between shared zero-interval snapshots', async () => {
+    const messages = async function* (): AsyncIterableIterator<BookChange> {
+      yield createBookChange([{ price: 100, amount: 1 }], [{ price: 101, amount: 2 }], true)
+      yield createBookChange([{ price: 100, amount: 0 }], [{ price: 101, amount: 0 }])
+    }
+
+    const emptySnapshots = []
+    for await (const message of compute(
+      messages(),
+      computeBookSnapshots({ depth: 1, interval: 0, name: 'depth_1' }),
+      computeBookSnapshots({ depth: 2, interval: 0, name: 'depth_2' })
+    )) {
+      if (message.type === 'book_snapshot') {
+        emptySnapshots.push(message)
+      }
+    }
+
+    const depth1Snapshot = emptySnapshots[2]
+    const depth2Snapshot = emptySnapshots[3]
+    ;(depth1Snapshot.bids[0] as any).amount = 777
+    assert.strictEqual(depth2Snapshot.bids[0].amount, undefined)
+    assert.strictEqual(depth2Snapshot.bids[1].amount, undefined)
+    assert.strictEqual(depth2Snapshot.asks[0].amount, undefined)
+  })
+
+  test('handles fractional depth without throwing', async () => {
+    const messages = async function* (): AsyncIterableIterator<BookChange> {
+      yield createBookChange([{ price: 100, amount: 1 }], [{ price: 101, amount: 2 }], true)
+    }
+
+    const fractionalSnapshots = []
+    for await (const message of compute(messages(), computeBookSnapshots({ depth: 1.5, interval: 0, name: 'frac' }))) {
+      if (message.type === 'book_snapshot') {
+        fractionalSnapshots.push(message)
+      }
+    }
+    assert.strictEqual(fractionalSnapshots[0].bids.length, 2)
+  })
+
+  test('deduplicates crossed-level callbacks across non-contiguous book snapshot factories', async () => {
+    let crossedCalls = 0
+    const onCrossed = () => crossedCalls++
+    const crossStream = async function* (): AsyncIterableIterator<BookChange> {
+      yield { ...createBookChange([{ price: 100, amount: 1 }], [{ price: 101, amount: 2 }], true), timestamp: new Date(0) }
+      yield { ...createBookChange([{ price: 102, amount: 3 }], [], false), timestamp: new Date(50) }
+    }
+    for await (const _ of compute(
+      crossStream(),
+      computeBookSnapshots({ depth: 1, interval: 0, removeCrossedLevels: true, onCrossedLevelRemoved: onCrossed }),
+      computeTradeBars({ kind: 'time', interval: 1000 }),
+      computeBookSnapshots({ depth: 5, interval: 0, removeCrossedLevels: true, onCrossedLevelRemoved: onCrossed })
+    )) {
+    }
+    assert.strictEqual(crossedCalls, 1)
+  })
+
+  test('emits closed interval snapshot before propagating a throwing crossed-level callback', async () => {
+    const throwStream = async function* (): AsyncIterableIterator<BookChange> {
+      yield { ...createBookChange([{ price: 100, amount: 1 }], [{ price: 101, amount: 2 }], true), timestamp: new Date(0) }
+      yield { ...createBookChange([{ price: 100, amount: 5 }], [], false), timestamp: new Date(50) }
+      yield { ...createBookChange([{ price: 105, amount: 3 }], [], false), timestamp: new Date(110) }
+    }
+    const emittedBeforeThrow: number[] = []
+    let caughtError: Error | undefined
+    try {
+      for await (const message of compute(
+        throwStream(),
+        computeBookSnapshots({
+          depth: 1,
+          interval: 100,
+          removeCrossedLevels: true,
+          onCrossedLevelRemoved: () => {
+            throw new Error('callback boom')
+          }
+        })
+      )) {
+        if (message.type === 'book_snapshot') {
+          emittedBeforeThrow.push(message.timestamp.valueOf())
+        }
+      }
+    } catch (error) {
+      caughtError = error as Error
+    }
+    assert.strictEqual(caughtError?.message, 'callback boom')
+    assert.deepStrictEqual(emittedBeforeThrow, [0, 100])
+  })
+
+  test('honors custom factories that decorate compute() on a book snapshot computable', async () => {
+    const decoratedFactory = () => {
+      const inner = computeBookSnapshots({ depth: 1, interval: 0 })()
+      const originalCompute = inner.compute.bind(inner)
+      inner.compute = function* (message) {
+        for (const snapshot of originalCompute(message)) {
+          yield { ...snapshot, name: 'decorated_name' }
+        }
+      }
+      return inner
+    }
+    const decoratedNames = []
+    const singleSnapshotStream = async function* () {
+      yield createBookChange([{ price: 100, amount: 1 }], [{ price: 101, amount: 2 }], true)
+    }
+    for await (const message of compute(singleSnapshotStream(), decoratedFactory)) {
+      if (message.type === 'book_snapshot') {
+        decoratedNames.push(message.name)
+      }
+    }
+    assert.deepStrictEqual(decoratedNames, ['decorated_name'])
+  })
+
+  test('isolates sourceDataTypes mutations across standalone book snapshot instances', async () => {
+    const standalone = computeBookSnapshots({ depth: 1, interval: 0 })()
+    standalone.sourceDataTypes.length = 0
+    const singleSnapshotStream = async function* () {
+      yield createBookChange([{ price: 100, amount: 1 }], [{ price: 101, amount: 2 }], true)
+    }
+
+    // Mutating sourceDataTypes on a decorated instance disables subscriptions for that instance only
+    const disabledFactory = () => {
+      const inner = computeBookSnapshots({ depth: 1, interval: 0 })()
+      inner.sourceDataTypes.length = 0
+      return inner
+    }
+    const disabledSnapshots = []
+    for await (const message of compute(singleSnapshotStream(), disabledFactory)) {
+      if (message.type === 'book_snapshot') {
+        disabledSnapshots.push(message)
+      }
+    }
+    assert.strictEqual(disabledSnapshots.length, 0)
+
+    const snapshotsAfterMutation = []
+    for await (const message of compute(
+      singleSnapshotStream(),
+      computeBookSnapshots({ depth: 1, interval: 0 }),
+      computeTradeBars({ kind: 'tick', interval: 1 })
+    )) {
+      if (message.type === 'book_snapshot') {
+        snapshotsAfterMutation.push(message)
+      }
+    }
+    assert.strictEqual(snapshotsAfterMutation.length, 1)
+  })
+
+  test('resyncs standalone book snapshot views after a throwing crossed-level callback', () => {
+    for (const grouping of [undefined, 1]) {
+      let shouldThrow = true
+      const computable = computeBookSnapshots({
+        depth: 1,
+        interval: 0,
+        grouping,
+        removeCrossedLevels: true,
+        onCrossedLevelRemoved: () => {
+          if (shouldThrow) {
+            shouldThrow = false
+            throw new Error('crossed callback failed')
+          }
+        }
+      })()
+
+      const initial = Array.from(
+        computable.compute(
+          createBookChange(
+            [
+              { price: 100, amount: 1 },
+              { price: 98, amount: 2 }
+            ],
+            [{ price: 102, amount: 3 }],
+            true
+          )
+        )
+      )
+      assert.strictEqual(initial.length, 1)
+      assert.strictEqual(initial[0].bids[0].price, 100)
+      assert.strictEqual(initial[0].asks[0].price, 102)
+
+      assert.throws(() => {
+        Array.from(computable.compute(createBookChange([], [{ price: 99, amount: 4 }], false)))
+      }, /crossed callback failed/)
+
+      const recovered = Array.from(computable.compute(createBookChange([{ price: 100, amount: 0 }], [], false)))
+      assert.strictEqual(recovered.length, 1)
+      assert.strictEqual(recovered[0].bids[0].price, 98)
+      assert.strictEqual(recovered[0].asks[0].price, 99)
+    }
+
+    // Grouped interval view with a throwing crossed-level callback must not leak post-throw tree state
+    // into the closing bucket snapshot or drop the following bucket snapshot.
+    let throwOnce = true
+    const groupedInterval = computeBookSnapshots({
+      depth: 1,
+      grouping: 1,
+      interval: 100,
+      removeCrossedLevels: true,
+      onCrossedLevelRemoved: () => {
+        if (throwOnce) {
+          throwOnce = false
+          throw new Error('interval callback failed')
+        }
+      }
+    })()
+
+    const initial = Array.from(
+      groupedInterval.compute({
+        ...createBookChange([{ price: 99.5, amount: 1 }], [{ price: 101.5, amount: 1 }], true),
+        timestamp: new Date(10)
+      })
+    )
+    assert.strictEqual(initial[0].bids[0].price, 99)
+
+    // First intra-bucket update marks bucket dirty (best bid 100)
+    assert.strictEqual(
+      Array.from(
+        groupedInterval.compute({
+          ...createBookChange([{ price: 100.2, amount: 2 }], [], false),
+          timestamp: new Date(40)
+        })
+      ).length,
+      0
+    )
+
+    // Second intra-bucket update crosses book (best bid 105) and throws inside callback
+    assert.throws(() => {
+      Array.from(
+        groupedInterval.compute({
+          ...createBookChange([{ price: 105.2, amount: 3 }], [], false),
+          timestamp: new Date(80)
+        })
+      )
+    }, /interval callback failed/)
+
+    // Bucket 1 message closes bucket 0 with pre-throw bid 100
+    const bucket0Close = Array.from(
+      groupedInterval.compute({
+        ...createBookChange([{ price: 100.2, amount: 2 }], [], false),
+        timestamp: new Date(120)
+      })
+    )
+    assert.strictEqual(bucket0Close.length, 1)
+    assert.strictEqual(bucket0Close[0].timestamp.valueOf(), 100)
+    assert.strictEqual(bucket0Close[0].bids[0].price, 100)
+
+    // Bucket 2 message closes bucket 1 with resynced bid 105
+    const bucket1Close = Array.from(
+      groupedInterval.compute({
+        ...createBookChange([], [], false),
+        timestamp: new Date(220)
+      })
+    )
+    assert.strictEqual(bucket1Close.length, 1)
+    assert.strictEqual(bucket1Close[0].timestamp.valueOf(), 200)
+    assert.strictEqual(bucket1Close[0].bids[0].price, 105)
+  })
+
+  test('defers grouped interval re-aggregation until bucket close across multiple intra-bucket updates and reverts', async () => {
+    const stream = async function* (): AsyncIterableIterator<BookChange> {
+      // Bucket 0: initial snapshot
+      yield { ...createBookChange([{ price: 100.4, amount: 1 }], [{ price: 101.2, amount: 2 }], true), timestamp: new Date(10) }
+      // Bucket 1: first update marks bucket dirty, later updates defer re-aggregation (including a revert on bids)
+      yield { ...createBookChange([{ price: 100.4, amount: 5 }], [], false), timestamp: new Date(110) }
+      yield { ...createBookChange([{ price: 100.6, amount: 3 }], [{ price: 101.8, amount: 4 }], false), timestamp: new Date(140) }
+      yield {
+        ...createBookChange(
+          [
+            { price: 100.4, amount: 1 },
+            { price: 100.6, amount: 0 }
+          ],
+          [],
+          false
+        ),
+        timestamp: new Date(180)
+      }
+      // Bucket 2: closes bucket 1 with bid reverted to 1 and ask aggregated to 6
+      yield { ...createBookChange([{ price: 99.5, amount: 7 }], [], false), timestamp: new Date(220) }
+      // Bucket 3: closes bucket 2 with second bid level added
+      yield { ...createBookChange([], [], false), timestamp: new Date(320) }
+    }
+
+    const emitted: { timestamp: number; bids: any[]; asks: any[] }[] = []
+    for await (const message of compute(
+      stream(),
+      computeBookSnapshots({ depth: 2, grouping: 1, interval: 100, removeCrossedLevels: true })
+    )) {
+      if (message.type === 'book_snapshot') {
+        emitted.push({ timestamp: message.timestamp.valueOf(), bids: message.bids, asks: message.asks })
+      }
+    }
+
+    assert.deepStrictEqual(emitted, [
+      {
+        timestamp: 10,
+        bids: [
+          { price: 100, amount: 1 },
+          { price: undefined, amount: undefined }
+        ],
+        asks: [
+          { price: 102, amount: 2 },
+          { price: undefined, amount: undefined }
+        ]
+      },
+      {
+        timestamp: 200,
+        bids: [
+          { price: 100, amount: 1 },
+          { price: undefined, amount: undefined }
+        ],
+        asks: [
+          { price: 102, amount: 6 },
+          { price: undefined, amount: undefined }
+        ]
+      },
+      {
+        timestamp: 300,
+        bids: [
+          { price: 100, amount: 1 },
+          { price: 99, amount: 7 }
+        ],
+        asks: [
+          { price: 102, amount: 6 },
+          { price: undefined, amount: undefined }
+        ]
+      }
+    ])
+  })
+
+  test('refreshes deferred grouped interval views accurately at bucket close and before callback errors', async () => {
+    const stream = async function* (): AsyncIterableIterator<BookChange> {
+      // Bucket 0: initial snapshot
+      yield { ...createBookChange([{ price: 100.4, amount: 1 }], [{ price: 101.2, amount: 2 }], true), timestamp: new Date(10) }
+      // Bucket 1: multiple intra-bucket updates (first marks dirty, later ones defer re-aggregation)
+      yield { ...createBookChange([{ price: 100.4, amount: 5 }], [], false), timestamp: new Date(110) }
+      yield { ...createBookChange([{ price: 100.6, amount: 3 }], [{ price: 101.8, amount: 4 }], false), timestamp: new Date(140) }
+      yield { ...createBookChange([{ price: 100.4, amount: 2 }], [], false), timestamp: new Date(180) }
+      // Bucket 2: triggers bucket-1 close and crosses book
+      yield { ...createBookChange([{ price: 103.1, amount: 7 }], [], false), timestamp: new Date(220) }
+    }
+
+    const emitted: { timestamp: number; bids: any[]; asks: any[] }[] = []
+    let caughtError: Error | undefined
+    try {
+      for await (const message of compute(
+        stream(),
+        computeBookSnapshots({
+          depth: 2,
+          grouping: 1,
+          interval: 100,
+          removeCrossedLevels: true,
+          onCrossedLevelRemoved: () => {
+            throw new Error('grouped boom')
+          }
+        })
+      )) {
+        if (message.type === 'book_snapshot') {
+          emitted.push({ timestamp: message.timestamp.valueOf(), bids: message.bids, asks: message.asks })
+        }
+      }
+    } catch (error) {
+      caughtError = error as Error
+    }
+
+    assert.strictEqual(caughtError?.message, 'grouped boom')
+    assert.deepStrictEqual(emitted, [
+      {
+        timestamp: 10,
+        bids: [
+          { price: 100, amount: 1 },
+          { price: undefined, amount: undefined }
+        ],
+        asks: [
+          { price: 102, amount: 2 },
+          { price: undefined, amount: undefined }
+        ]
+      },
+      {
+        timestamp: 200,
+        bids: [
+          { price: 100, amount: 5 },
+          { price: undefined, amount: undefined }
+        ],
+        asks: [
+          { price: 102, amount: 6 },
+          { price: undefined, amount: undefined }
+        ]
+      }
     ])
   })
 })
