@@ -21,7 +21,7 @@ export class OrderBook {
     removeCrossedLevels,
     onCrossedLevelRemoved
   }: { removeCrossedLevels?: boolean; onCrossedLevelRemoved?: OnLevelRemovedCB } = {}) {
-    this._removeCrossedLevels = removeCrossedLevels === true
+    this._removeCrossedLevels = Boolean(removeCrossedLevels)
     if (onCrossedLevelRemoved !== undefined) {
       this._onCrossedLevelRemovedCallbacks = new Set([onCrossedLevelRemoved])
     }
@@ -107,9 +107,6 @@ function removeCrossedLevelsFromBook(
   bookChange: BookChange,
   onCrossedLevelRemovedCallbacks: Iterable<OnLevelRemovedCB> | undefined
 ) {
-  let bestBid = bids.first()
-  let bestAsk = asks.first()
-
   // if after update we have crossed order book (best bid >= best ask)
   // it most likely means that exchange has not published delete message for the other side of the book
   // more info:
@@ -119,25 +116,25 @@ function removeCrossedLevelsFromBook(
   //
   // decide from which side of the book we should remove level so book isn't crossed anymore:
   // if current book update updated "best ask" it means we should remove "best bid", and vice versa
-  const bestAskPrice = bestAsk!.price
+  const bestAskPrice = asks.bestPrice
   const shouldRemoveBestBid = bookChange.asks.some((level) => level.price === bestAskPrice)
 
-  while (bestBid !== undefined && bestAsk !== undefined && bestBid.price >= bestAsk.price) {
+  while (bids.bestPrice >= asks.bestPrice) {
+    const bestBidBefore = onCrossedLevelRemovedCallbacks !== undefined ? bids.first() : undefined
+    const bestAskBefore = onCrossedLevelRemovedCallbacks !== undefined ? asks.first() : undefined
+
     if (shouldRemoveBestBid) {
-      bids.remove(bestBid.price)
+      bids.remove(bids.bestPrice)
     } else {
-      asks.remove(bestAsk.price)
+      asks.remove(asks.bestPrice)
     }
 
-    const newBestBid = bids.first()
-    const newBestAsk = asks.first()
     if (onCrossedLevelRemovedCallbacks !== undefined) {
+      const bestBidAfter = bids.first()
+      const bestAskAfter = asks.first()
       for (const callback of onCrossedLevelRemovedCallbacks) {
-        callback(bookChange, bestBid, newBestBid, bestAsk, newBestAsk)
+        callback(bookChange, bestBidBefore, bestBidAfter, bestAskBefore, bestAskAfter)
       }
     }
-
-    bestBid = newBestBid
-    bestAsk = newBestAsk
   }
 }

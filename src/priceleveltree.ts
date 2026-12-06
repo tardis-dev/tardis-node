@@ -1,13 +1,18 @@
 import type { BookPriceLevel } from './types.ts'
 
 const PAGE_CAPACITY = 64
-// snapshots fill pages to 3/4 so the first inserts after a snapshot do not split every page
-const PAGE_SNAPSHOT_FILL = 48
 const PAGE_MERGE_THRESHOLD = PAGE_CAPACITY >>> 2
 
-export class PriceLevelPage {
-  public readonly prices: number[] = []
-  public readonly amounts: number[] = []
+export type PriceLevelPageView = {
+  readonly prices: readonly number[]
+  readonly amounts: readonly number[]
+}
+
+class PriceLevelPage {
+  constructor(
+    public readonly prices: number[] = [],
+    public readonly amounts: number[] = []
+  ) {}
 }
 
 export class PriceLevelTree {
@@ -31,41 +36,37 @@ export class PriceLevelTree {
     return this._pages.length > 0 ? this._pages[0].prices[0] : NaN
   }
 
-  public get pages(): readonly PriceLevelPage[] {
+  public get pages(): readonly PriceLevelPageView[] {
     return this._pages
   }
 
   public *levels(): IterableIterator<BookPriceLevel> {
-    const pages = this._pages
-    let pageIndex = 0
-    let levelIndex = 0
-
-    while (pageIndex < pages.length) {
-      const page = pages[pageIndex]
-      if (levelIndex < page.prices.length) {
-        const level = { price: page.prices[levelIndex], amount: page.amounts[levelIndex] }
-        levelIndex++
-        yield level
-      } else {
-        pageIndex++
-        levelIndex = 0
+    for (const page of this._pages) {
+      const prices = page.prices
+      const amounts = page.amounts
+      for (let i = 0; i < prices.length; i++) {
+        yield { price: prices[i], amount: amounts[i] }
       }
     }
   }
 
   public replaceFromSnapshot(levels: readonly BookPriceLevel[]) {
     this._pages = []
-    if (levels.length === 0) {
+    const count = levels.length
+    if (count === 0) {
       return
     }
 
-    // Bulk-load the strictly ordered non-zero prefix directly into pages, then normalize any remainder.
+    // Snapshots arrive best-first (most exchanges) or worst-first (e.g. Polymarket); either loads in one pass.
+    // Anything else (unsorted, duplicate, or zero-amount levels) falls back to per-level normalization, last value wins.
     const isAscending = this._isAscending
+    const worstFirst = count > 1 && (isAscending ? levels[0].price > levels[1].price : levels[0].price < levels[1].price)
+    const step = worstFirst ? -1 : 1
     let currentPage: PriceLevelPage | undefined
     let previousPrice = isAscending ? -Infinity : Infinity
-    let index = 0
+    let loaded = 0
 
-    for (; index < levels.length; index++) {
+    for (let index = worstFirst ? count - 1 : 0; loaded < count; loaded++, index += step) {
       const { price, amount } = levels[index]
       const isStrictlyOrdered = isAscending ? price > previousPrice : price < previousPrice
       if (amount === 0 || isStrictlyOrdered === false) {
@@ -73,7 +74,7 @@ export class PriceLevelTree {
       }
       previousPrice = price
 
-      if (currentPage === undefined || currentPage.prices.length === PAGE_SNAPSHOT_FILL) {
+      if (currentPage === undefined || currentPage.prices.length === PAGE_CAPACITY) {
         currentPage = new PriceLevelPage()
         this._pages.push(currentPage)
       }
@@ -81,7 +82,17 @@ export class PriceLevelTree {
       currentPage.amounts.push(amount)
     }
 
-    for (; index < levels.length; index++) {
+    if (loaded === count) {
+      return
+    }
+
+    if (worstFirst) {
+      // A partially loaded worst-first snapshot cannot preserve last-value-wins; replay from index 0.
+      this._pages = []
+      loaded = 0
+    }
+
+    for (let index = loaded; index < count; index++) {
       const level = levels[index]
       if (level.amount === 0) {
         this.remove(level.price)
@@ -154,36 +165,23 @@ export class PriceLevelTree {
       return 0
     }
 
+    const isAscending = this._isAscending
     const firstPagePrices = pages[0].prices
     const firstPageLastPrice = firstPagePrices[firstPagePrices.length - 1]
+    if (isAscending ? price <= firstPageLastPrice : price >= firstPageLastPrice) {
+      return 0
+    }
+
     let low = 1
     let high = pageCount
-
-    if (this._isAscending) {
-      if (price <= firstPageLastPrice) {
-        return 0
-      }
-      while (low < high) {
-        const middle = (low + high) >>> 1
-        const prices = pages[middle].prices
-        if (prices[prices.length - 1] < price) {
-          low = middle + 1
-        } else {
-          high = middle
-        }
-      }
-    } else {
-      if (price >= firstPageLastPrice) {
-        return 0
-      }
-      while (low < high) {
-        const middle = (low + high) >>> 1
-        const prices = pages[middle].prices
-        if (prices[prices.length - 1] > price) {
-          low = middle + 1
-        } else {
-          high = middle
-        }
+    while (low < high) {
+      const middle = (low + high) >>> 1
+      const prices = pages[middle].prices
+      const lastPrice = prices[prices.length - 1]
+      if (isAscending ? lastPrice < price : lastPrice > price) {
+        low = middle + 1
+      } else {
+        high = middle
       }
     }
 
@@ -191,27 +189,17 @@ export class PriceLevelTree {
   }
 
   private _findLevelIndex(page: PriceLevelPage, price: number) {
+    const isAscending = this._isAscending
     const prices = page.prices
     let low = 0
     let high = prices.length
 
-    if (this._isAscending) {
-      while (low < high) {
-        const middle = (low + high) >>> 1
-        if (prices[middle] < price) {
-          low = middle + 1
-        } else {
-          high = middle
-        }
-      }
-    } else {
-      while (low < high) {
-        const middle = (low + high) >>> 1
-        if (prices[middle] > price) {
-          low = middle + 1
-        } else {
-          high = middle
-        }
+    while (low < high) {
+      const middle = (low + high) >>> 1
+      if (isAscending ? prices[middle] < price : prices[middle] > price) {
+        low = middle + 1
+      } else {
+        high = middle
       }
     }
 
@@ -239,18 +227,9 @@ export class PriceLevelTree {
 
 function splitPage(page: PriceLevelPage): PriceLevelPage {
   const splitIndex = PAGE_CAPACITY >>> 1
-  const rightPage = new PriceLevelPage()
-  const leftPrices = page.prices
-  const leftAmounts = page.amounts
-
-  for (let sourceIndex = splitIndex; sourceIndex < PAGE_CAPACITY; sourceIndex++) {
-    rightPage.prices.push(leftPrices[sourceIndex])
-    rightPage.amounts.push(leftAmounts[sourceIndex])
-  }
-
-  leftPrices.length = splitIndex
-  leftAmounts.length = splitIndex
-
+  const rightPage = new PriceLevelPage(page.prices.slice(splitIndex), page.amounts.slice(splitIndex))
+  page.prices.length = splitIndex
+  page.amounts.length = splitIndex
   return rightPage
 }
 
@@ -284,6 +263,4 @@ function appendPage(target: PriceLevelPage, source: PriceLevelPage) {
     target.prices.push(sourcePrices[sourceIndex])
     target.amounts.push(sourceAmounts[sourceIndex])
   }
-  sourcePrices.length = 0
-  sourceAmounts.length = 0
 }

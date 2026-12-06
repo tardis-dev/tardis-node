@@ -7,10 +7,13 @@ type BarKind = 'time' | 'volume' | 'tick'
 
 type TradeBarComputableOptions = { kind: BarKind; interval: number; name?: string }
 
-export const computeTradeBars =
-  (options: TradeBarComputableOptions): (() => Computable<TradeBar>) =>
-  () =>
-    new TradeBarComputable(options)
+export const tradeBarFactories = new WeakSet<Function>()
+
+export const computeTradeBars = (options: TradeBarComputableOptions): (() => Computable<TradeBar>) => {
+  const factory = () => new TradeBarComputable(options)
+  tradeBarFactories.add(factory)
+  return factory
+}
 
 const kindSuffix: { [key in BarKind]: string } = {
   tick: 'ticks',

@@ -3,11 +3,12 @@ import { OnLevelRemovedCB, updateOrderBookTrees } from '../orderbook.ts'
 import { PriceLevelTree } from '../priceleveltree.ts'
 import { BookChange, BookPriceLevel, BookSnapshot, Optional } from '../types.ts'
 import { Computable, ComputableFactory } from './computable.ts'
+import { tradeBarFactories } from './tradebar.ts'
 
 // group - all book snapshot computables of one symbol; they share one order book
 // plan  - what a group has to produce; built once per compute() call and shared by every symbol's group
 // spec  - one requested snapshot (one computeBookSnapshots call)
-// view  - per-symbol state of a spec that needs any (interval or grouped); real-time ungrouped specs have none
+// view  - per-symbol state of a spec when a group has interval or grouped specs; stateless real-time views are shared in the plan
 
 type BookSnapshotComputableOptions = {
   name?: string
@@ -31,21 +32,25 @@ type UngroupedViewSpec = ViewSpecBase & { readonly grouping: undefined }
 type GroupedViewSpec = ViewSpecBase & { readonly grouping: number; readonly groupingPrecisionFactor: number }
 type ViewSpec = UngroupedViewSpec | GroupedViewSpec
 
-type GroupPlan = {
-  readonly specs: readonly ViewSpec[]
-  readonly maxUngroupedDepth: number
-  readonly hasViews: boolean
-  readonly removeCrossedLevels: boolean
-  readonly onCrossedLevelRemovedCallbacks: readonly OnLevelRemovedCB[] | undefined
+type RealtimeView = {
+  readonly kind: 'realtime'
+  readonly spec: UngroupedViewSpec
 }
 
 type IntervalView = {
+  readonly kind: 'interval'
+  readonly spec: UngroupedViewSpec
   bookChanged: boolean
   initialized: boolean
   lastUpdateTimestamp: Date
 }
 
-type GroupedView = IntervalView & {
+type GroupedView = {
+  readonly kind: 'grouped'
+  readonly spec: GroupedViewSpec
+  bookChanged: boolean
+  initialized: boolean
+  lastUpdateTimestamp: Date
   bids: Optional<BookPriceLevel>[]
   asks: Optional<BookPriceLevel>[]
   // worst grouped price of a full side; changes beyond it cannot affect the view
@@ -55,33 +60,44 @@ type GroupedView = IntervalView & {
   needsRefresh: boolean
 }
 
+type SnapshotView = RealtimeView | IntervalView | GroupedView
+type StatefulView = IntervalView | GroupedView
+
+type GroupPlan = {
+  readonly specs: readonly ViewSpec[]
+  readonly realtimeViews: readonly (RealtimeView | undefined)[] | undefined
+  readonly maxUngroupedDepth: number
+  readonly removeCrossedLevels: boolean
+  readonly onCrossedLevelRemovedCallbacks: Iterable<OnLevelRemovedCB> | undefined
+}
+
 const DATE_MIN = new Date(-1)
-const emptyBookLevel: Optional<BookPriceLevel> = {
+const emptyBookLevel: Optional<BookPriceLevel> = Object.freeze({
   price: undefined,
   amount: undefined
-}
+})
 
 const bookSnapshotOptions = new WeakMap<Function, BookSnapshotComputableOptions>()
 
 export const computeBookSnapshots = (options: BookSnapshotComputableOptions): (() => Computable<BookSnapshot>) => {
-  const factory = () => {
-    const callbacks =
-      options.removeCrossedLevels === true && options.onCrossedLevelRemoved !== undefined ? [options.onCrossedLevelRemoved] : undefined
-    return new BookSnapshotGroup(createGroupPlan([options], callbacks))
-  }
+  const callbacks =
+    Boolean(options.removeCrossedLevels) && options.onCrossedLevelRemoved !== undefined ? [options.onCrossedLevelRemoved] : undefined
+  const plan = createGroupPlan([options], callbacks)
+  const factory = () => new BookSnapshotGroup(plan)
   bookSnapshotOptions.set(factory, options)
   return factory
 }
 
-// Merges each run of adjacent computeBookSnapshots factories with the same removeCrossedLevels into one group factory.
-// Only adjacent ones: a custom computable between two of them may also emit on book_change, and output order must hold.
-export function coalesceBookSnapshotFactories(factories: readonly ComputableFactory<any>[]) {
+// Merges runs of computeBookSnapshots factories with the same removeCrossedLevels into one group factory.
+// Built-in trade bars only consume 'trade' messages, so coalescing skips over them without changing output order;
+// unknown custom factories still break a run because they may emit on 'book_change'.
+export function coalesceBookSnapshotFactories(factories: readonly ComputableFactory<any>[]): ComputableFactory<any>[] {
   // Crossed-level callbacks are collected across the whole list and handed to the first removeCrossedLevels group,
   // so each distinct callback fires once per removed level even when the factories end up in several groups.
   let pendingCallbacks: Set<OnLevelRemovedCB> | undefined
   for (const factory of factories) {
     const options = bookSnapshotOptions.get(factory)
-    if (options?.removeCrossedLevels === true && options.onCrossedLevelRemoved !== undefined) {
+    if (Boolean(options?.removeCrossedLevels) && options?.onCrossedLevelRemoved !== undefined) {
       if (pendingCallbacks === undefined) {
         pendingCallbacks = new Set()
       }
@@ -90,7 +106,6 @@ export function coalesceBookSnapshotFactories(factories: readonly ComputableFact
   }
 
   const coalescedFactories: ComputableFactory<any>[] = []
-  let lastGroupFactory: (() => BookSnapshotGroup) | undefined
   let startIndex = 0
 
   while (startIndex < factories.length) {
@@ -101,41 +116,49 @@ export function coalesceBookSnapshotFactories(factories: readonly ComputableFact
       continue
     }
 
-    const removeCrossedLevels = firstOptions.removeCrossedLevels === true
+    const removeCrossedLevels = Boolean(firstOptions.removeCrossedLevels)
     const groupOptions: BookSnapshotComputableOptions[] = [firstOptions]
+    const skippedTradeBars: ComputableFactory<any>[] = []
     let nextIndex = startIndex + 1
 
     while (nextIndex < factories.length) {
-      const nextOptions = bookSnapshotOptions.get(factories[nextIndex])
-      if (nextOptions === undefined || (nextOptions.removeCrossedLevels === true) !== removeCrossedLevels) {
+      const nextFactory = factories[nextIndex]
+      const nextOptions = bookSnapshotOptions.get(nextFactory)
+      if (nextOptions === undefined) {
+        if (tradeBarFactories.has(nextFactory)) {
+          skippedTradeBars.push(nextFactory)
+          nextIndex++
+          continue
+        }
+        break
+      }
+      if (Boolean(nextOptions.removeCrossedLevels) !== removeCrossedLevels) {
         break
       }
       groupOptions.push(nextOptions)
       nextIndex++
     }
 
-    let groupCallbacks: readonly OnLevelRemovedCB[] | undefined
+    let groupCallbacks: Iterable<OnLevelRemovedCB> | undefined
     if (removeCrossedLevels && pendingCallbacks !== undefined) {
-      groupCallbacks = [...pendingCallbacks]
+      groupCallbacks = pendingCallbacks
       pendingCallbacks = undefined
     }
 
     const plan = createGroupPlan(groupOptions, groupCallbacks)
-    lastGroupFactory = () => new BookSnapshotGroup(plan)
-    coalescedFactories.push(lastGroupFactory)
+    coalescedFactories.push(() => new BookSnapshotGroup(plan))
+    for (const tradeBarFactory of skippedTradeBars) {
+      coalescedFactories.push(tradeBarFactory)
+    }
     startIndex = nextIndex
   }
 
-  return {
-    factories: coalescedFactories,
-    // set when everything coalesced into one group, which lets compute() skip the per-symbol map of computables
-    singleBookGroupFactory: coalescedFactories.length === 1 ? lastGroupFactory : undefined
-  }
+  return coalescedFactories
 }
 
 function createGroupPlan(
   optionsList: readonly BookSnapshotComputableOptions[],
-  onCrossedLevelRemovedCallbacks: readonly OnLevelRemovedCB[] | undefined
+  onCrossedLevelRemovedCallbacks: Iterable<OnLevelRemovedCB> | undefined
 ): GroupPlan {
   const specs: ViewSpec[] = []
   let maxUngroupedDepth = 0
@@ -152,38 +175,72 @@ function createGroupPlan(
 
     if (grouping !== undefined) {
       specs.push({ ...base, grouping, groupingPrecisionFactor: grouping ? Math.pow(10, decimalPlaces(grouping)) : NaN })
+      hasViews = true
     } else {
       specs.push({ ...base, grouping })
       if (base.levelCount > maxUngroupedDepth) {
         maxUngroupedDepth = base.levelCount
       }
-    }
-    if (grouping !== undefined || interval !== 0) {
-      hasViews = true
+      if (interval !== 0) {
+        hasViews = true
+      }
     }
   }
 
+  // Share stateless real-time views across all symbols when mixed with interval/grouped specs.
+  const realtimeViews = hasViews
+    ? specs.map((spec): RealtimeView | undefined =>
+        spec.grouping === undefined && spec.interval === 0 ? { kind: 'realtime', spec } : undefined
+      )
+    : undefined
+
   return {
     specs,
+    realtimeViews,
     maxUngroupedDepth,
-    hasViews,
-    removeCrossedLevels: optionsList[0].removeCrossedLevels === true,
+    removeCrossedLevels: Boolean(optionsList[0].removeCrossedLevels),
     onCrossedLevelRemovedCallbacks
   }
 }
 
-function hasBidWithinBoundary(levels: readonly BookPriceLevel[], worstBidPrice: number): boolean {
-  for (const level of levels) {
-    if (level.price >= worstBidPrice) {
-      return true
-    }
+function createViews(plan: GroupPlan): SnapshotView[] | undefined {
+  const realtimeViews = plan.realtimeViews
+  if (realtimeViews === undefined) {
+    return undefined
   }
-  return false
+
+  return plan.specs.map((spec, index): SnapshotView => {
+    const realtimeView = realtimeViews[index]
+    if (realtimeView !== undefined) {
+      return realtimeView
+    }
+    if (spec.grouping !== undefined) {
+      return {
+        kind: 'grouped',
+        spec,
+        bookChanged: false,
+        initialized: false,
+        lastUpdateTimestamp: DATE_MIN,
+        bids: createEmptyLevels(spec.levelCount),
+        asks: createEmptyLevels(spec.levelCount),
+        bidBoundary: undefined,
+        askBoundary: undefined,
+        needsRefresh: false
+      }
+    }
+    return {
+      kind: 'interval',
+      spec,
+      bookChanged: false,
+      initialized: false,
+      lastUpdateTimestamp: DATE_MIN
+    }
+  })
 }
 
-function hasAskWithinBoundary(levels: readonly BookPriceLevel[], worstAskPrice: number): boolean {
+function hasChangeWithinBoundary(levels: readonly BookPriceLevel[], worstPrice: number, isAscending: boolean): boolean {
   for (const level of levels) {
-    if (level.price <= worstAskPrice) {
+    if (isAscending ? level.price <= worstPrice : level.price >= worstPrice) {
       return true
     }
   }
@@ -191,17 +248,13 @@ function hasAskWithinBoundary(levels: readonly BookPriceLevel[], worstAskPrice: 
 }
 
 function materializeLevels(prices: number[], amounts: number[], activeCount: number, levelCount: number): Optional<BookPriceLevel>[] {
-  if (levelCount === 1) {
-    return [activeCount > 0 ? { price: prices[0], amount: amounts[0] } : { price: undefined, amount: undefined }]
-  }
-
   const result = new Array<Optional<BookPriceLevel>>(levelCount)
   const populatedCount = activeCount < levelCount ? activeCount : levelCount
   for (let levelIndex = 0; levelIndex < populatedCount; levelIndex++) {
     result[levelIndex] = { price: prices[levelIndex], amount: amounts[levelIndex] }
   }
   for (let levelIndex = populatedCount; levelIndex < levelCount; levelIndex++) {
-    result[levelIndex] = { price: undefined, amount: undefined }
+    result[levelIndex] = emptyBookLevel
   }
   return result
 }
@@ -211,11 +264,12 @@ function getTimeBucket(timestamp: Date, interval: number) {
 }
 
 // End of the view's current bucket when it has unpublished changes and this timestamp falls into a later bucket.
-function getClosedBucketEnd(view: IntervalView, interval: number, timestamp: Date): Date | undefined {
+function getClosedBucketEnd(view: StatefulView, timestamp: Date): Date | undefined {
   if (view.bookChanged === false || view.initialized === false) {
     return undefined
   }
 
+  const interval = view.spec.interval
   const currentBucket = getTimeBucket(view.lastUpdateTimestamp, interval)
   return getTimeBucket(timestamp, interval) > currentBucket ? new Date((currentBucket + 1) * interval) : undefined
 }
@@ -257,7 +311,30 @@ function createEmptyLevels(levelCount: number): Optional<BookPriceLevel>[] {
   return new Array<Optional<BookPriceLevel>>(levelCount).fill(emptyBookLevel)
 }
 
-export class BookSnapshotGroup implements Computable<BookSnapshot> {
+function buildSnapshot(
+  bookChange: BookChange,
+  spec: ViewSpec,
+  bids: Optional<BookPriceLevel>[],
+  asks: Optional<BookPriceLevel>[],
+  timestamp: Date
+): BookSnapshot {
+  return {
+    type: 'book_snapshot',
+    symbol: bookChange.symbol,
+    exchange: bookChange.exchange,
+    name: spec.name,
+    depth: spec.depth,
+    interval: spec.interval,
+    grouping: spec.grouping,
+    bids,
+    asks,
+    timestamp,
+    localTimestamp: bookChange.localTimestamp
+  }
+}
+
+class BookSnapshotGroup implements Computable<BookSnapshot> {
+  public readonly sourceDataTypes = ['book_change']
   private readonly _plan: GroupPlan
   private readonly _bidsTree = new PriceLevelTree(-1)
   private readonly _asksTree = new PriceLevelTree(1)
@@ -271,54 +348,15 @@ export class BookSnapshotGroup implements Computable<BookSnapshot> {
   private _asksCount = 0
   private _worstAskPrice = Infinity
   private _receivedInitialSnapshot = false
-  private _needsFullResync = false
-  // undefined when the group has only real-time ungrouped specs; otherwise indexed like plan.specs
-  private readonly _views: (IntervalView | GroupedView | undefined)[] | undefined
-  private _sourceDataTypes: string[] | undefined
-
-  // Allocated on first read: compute() never reads it for a single-group setup, which saves an array per symbol.
-  public get sourceDataTypes(): string[] {
-    if (this._sourceDataTypes === undefined) {
-      this._sourceDataTypes = ['book_change']
-    }
-    return this._sourceDataTypes
-  }
+  // undefined when the group has only real-time ungrouped specs (zero per-symbol view allocations)
+  private readonly _views: SnapshotView[] | undefined
 
   constructor(plan: GroupPlan) {
     this._plan = plan
-
-    if (plan.hasViews) {
-      this._views = plan.specs.map((spec) => {
-        if (spec.grouping !== undefined) {
-          const view: GroupedView = {
-            bookChanged: false,
-            initialized: false,
-            lastUpdateTimestamp: DATE_MIN,
-            bids: createEmptyLevels(spec.levelCount),
-            asks: createEmptyLevels(spec.levelCount),
-            bidBoundary: undefined,
-            askBoundary: undefined,
-            needsRefresh: false
-          }
-          return view
-        }
-        return spec.interval !== 0 ? { bookChanged: false, initialized: false, lastUpdateTimestamp: DATE_MIN } : undefined
-      })
-    }
+    this._views = createViews(plan)
   }
 
   public *compute(bookChange: BookChange): IterableIterator<BookSnapshot> {
-    const snapshots: BookSnapshot[] = []
-    try {
-      this.computeInto(bookChange, snapshots)
-    } finally {
-      // snapshots built before a throwing onCrossedLevelRemoved callback are still emitted
-      yield* snapshots
-    }
-  }
-
-  // Same output as compute(), appended to `snapshots` instead of yielded.
-  public computeInto(bookChange: BookChange, snapshots: BookSnapshot[]) {
     if (bookChange.isSnapshot) {
       this._receivedInitialSnapshot = true
     } else if (this._receivedInitialSnapshot === false) {
@@ -326,15 +364,16 @@ export class BookSnapshotGroup implements Computable<BookSnapshot> {
     }
 
     const plan = this._plan
-    const specs = plan.specs
     const views = this._views
     const timestamp = bookChange.timestamp
 
-    const closedBucketSnapshots = views === undefined ? undefined : this._buildClosedBucketSnapshots(bookChange, views, snapshots)
+    const closedBucketSnapshots = views === undefined ? undefined : this._buildClosedBucketSnapshots(bookChange, views)
+    // Emit view 0's closed-bucket snapshot before updating the book so non-throwing crossed-level callbacks see the same order as standalone views.
+    if (closedBucketSnapshots !== undefined && closedBucketSnapshots[0] !== undefined) {
+      yield closedBucketSnapshots[0]
+      closedBucketSnapshots[0] = undefined
+    }
 
-    // stays set when a crossed-level callback throws, so the next message rescans the top levels
-    const needsFullResync = this._needsFullResync
-    this._needsFullResync = true
     const crossedLevelsRemoved = updateOrderBookTrees(
       this._bidsTree,
       this._asksTree,
@@ -342,92 +381,83 @@ export class BookSnapshotGroup implements Computable<BookSnapshot> {
       plan.removeCrossedLevels,
       plan.onCrossedLevelRemovedCallbacks
     )
-    this._needsFullResync = false
 
-    const forceFullScan = crossedLevelsRemoved || needsFullResync
     const maxDepth = plan.maxUngroupedDepth
     // index of the first top level that changed with this message; maxDepth when none did
-    const firstChangedDepth = maxDepth > 0 ? this._syncTopLevels(bookChange, forceFullScan, maxDepth) : maxDepth
+    const firstChangedDepth = maxDepth > 0 ? this._syncTopLevels(bookChange, crossedLevelsRemoved, maxDepth) : maxDepth
 
-    if (views === undefined && firstChangedDepth === maxDepth) {
+    if (views === undefined) {
+      if (firstChangedDepth === maxDepth) {
+        return
+      }
+      for (const spec of plan.specs) {
+        if (firstChangedDepth < spec.levelCount) {
+          yield this._buildUngroupedSnapshot(bookChange, spec, timestamp)
+        }
+      }
       return
     }
 
-    for (let viewIndex = 0; viewIndex < specs.length; viewIndex++) {
-      const spec = specs[viewIndex]
-      const view = views === undefined ? undefined : views[viewIndex]
-
-      if (view === undefined) {
-        if (firstChangedDepth < spec.levelCount) {
-          snapshots.push(this._buildUngroupedSnapshot(bookChange, spec, timestamp))
+    for (let viewIndex = 0; viewIndex < views.length; viewIndex++) {
+      const view = views[viewIndex]
+      if (view.kind === 'realtime') {
+        if (firstChangedDepth < view.spec.levelCount) {
+          yield this._buildUngroupedSnapshot(bookChange, view.spec, timestamp)
         }
         continue
       }
 
       const closedBucketSnapshot = closedBucketSnapshots === undefined ? undefined : closedBucketSnapshots[viewIndex]
       if (closedBucketSnapshot !== undefined) {
-        snapshots.push(closedBucketSnapshot)
+        yield closedBucketSnapshot
       }
 
-      if (spec.grouping !== undefined) {
-        const groupedView = view as GroupedView
-        if (spec.interval !== 0 && view.bookChanged && view.initialized) {
+      if (view.kind === 'grouped') {
+        if (view.spec.interval !== 0 && view.bookChanged && view.initialized) {
           // The bucket is already marked changed, so re-aggregation can wait until it closes.
-          groupedView.needsRefresh = true
+          view.needsRefresh = true
         } else {
-          this._updateGroupedView(bookChange, spec, groupedView, forceFullScan)
+          this._updateGroupedView(bookChange, view, crossedLevelsRemoved)
         }
-      } else if (firstChangedDepth < spec.levelCount) {
+      } else if (firstChangedDepth < view.spec.levelCount) {
         view.bookChanged = true
       }
       view.lastUpdateTimestamp = timestamp
 
       // real-time views publish every change; interval views publish their first snapshot at once
       // and later ones when a bucket closes (see _buildClosedBucketSnapshots)
-      if (view.bookChanged && (spec.interval === 0 || view.initialized === false)) {
-        snapshots.push(this._buildViewSnapshot(bookChange, spec, view, timestamp))
+      if (view.bookChanged && (view.spec.interval === 0 || view.initialized === false)) {
+        const snapshot = this._buildViewSnapshot(bookChange, view, timestamp)
         view.bookChanged = false
         view.initialized = true
+        yield snapshot
       }
     }
   }
 
-  // Interval views whose bucket is closed by this message are snapshotted from the book as it was before the message.
-  // The first view's snapshot is emitted right away: nothing precedes it, and it survives a throwing
-  // onCrossedLevelRemoved callback. The others are returned and emitted in view order after the book update.
-  private _buildClosedBucketSnapshots(
-    bookChange: BookChange,
-    views: (IntervalView | GroupedView | undefined)[],
-    snapshots: BookSnapshot[]
-  ): (BookSnapshot | undefined)[] | undefined {
-    const specs = this._plan.specs
+  // Interval views whose bucket is closed by this message are snapshotted from the book as it was before the message,
+  // then emitted in view order after the update so earlier specs stay ahead of later specs.
+  private _buildClosedBucketSnapshots(bookChange: BookChange, views: SnapshotView[]): (BookSnapshot | undefined)[] | undefined {
     let closedBucketSnapshots: (BookSnapshot | undefined)[] | undefined
 
-    for (let viewIndex = 0; viewIndex < specs.length; viewIndex++) {
-      const spec = specs[viewIndex]
+    for (let viewIndex = 0; viewIndex < views.length; viewIndex++) {
       const view = views[viewIndex]
-      if (view === undefined || spec.interval === 0) {
+      if (view.kind === 'realtime' || view.spec.interval === 0) {
         continue
       }
-      const closedBucketEnd = getClosedBucketEnd(view, spec.interval, bookChange.timestamp)
+      const closedBucketEnd = getClosedBucketEnd(view, bookChange.timestamp)
       if (closedBucketEnd === undefined) {
         continue
       }
 
-      if (spec.grouping !== undefined && (view as GroupedView).needsRefresh) {
-        this._updateGroupedView(bookChange, spec, view as GroupedView, true)
+      if (view.kind === 'grouped' && view.needsRefresh) {
+        this._updateGroupedView(bookChange, view, true)
       }
-      const snapshot = this._buildViewSnapshot(bookChange, spec, view, closedBucketEnd)
+      if (closedBucketSnapshots === undefined) {
+        closedBucketSnapshots = new Array(views.length)
+      }
+      closedBucketSnapshots[viewIndex] = this._buildViewSnapshot(bookChange, view, closedBucketEnd)
       view.bookChanged = false
-
-      if (viewIndex === 0) {
-        snapshots.push(snapshot)
-      } else {
-        if (closedBucketSnapshots === undefined) {
-          closedBucketSnapshots = new Array(specs.length)
-        }
-        closedBucketSnapshots[viewIndex] = snapshot
-      }
     }
 
     return closedBucketSnapshots
@@ -439,13 +469,13 @@ export class BookSnapshotGroup implements Computable<BookSnapshot> {
 
     if (
       fullScan ||
-      (bookChange.bids.length > 0 && (this._bidsCount < maxDepth || hasBidWithinBoundary(bookChange.bids, this._worstBidPrice)))
+      (bookChange.bids.length > 0 && (this._bidsCount < maxDepth || hasChangeWithinBoundary(bookChange.bids, this._worstBidPrice, false)))
     ) {
       firstChangedDepth = this._syncSide(true, maxDepth)
     }
     if (
       fullScan ||
-      (bookChange.asks.length > 0 && (this._asksCount < maxDepth || hasAskWithinBoundary(bookChange.asks, this._worstAskPrice)))
+      (bookChange.asks.length > 0 && (this._asksCount < maxDepth || hasChangeWithinBoundary(bookChange.asks, this._worstAskPrice, true)))
     ) {
       const askChangedDepth = this._syncSide(false, maxDepth)
       if (askChangedDepth < firstChangedDepth) {
@@ -504,26 +534,21 @@ export class BookSnapshotGroup implements Computable<BookSnapshot> {
     return firstChangedDepth
   }
 
-  private _updateGroupedView(bookChange: BookChange, spec: GroupedViewSpec, view: GroupedView, forceFullScan: boolean) {
+  private _updateGroupedView(bookChange: BookChange, view: GroupedView, forceFullScan: boolean) {
     const updateBothSides = forceFullScan || bookChange.isSnapshot
 
-    if (updateBothSides || groupedSideMayHaveChanged(bookChange.bids, view.bidBoundary, spec, false)) {
-      view.bidBoundary = this._aggregateSide(this._bidsTree, view.bids, spec, false, view)
+    if (updateBothSides || groupedSideMayHaveChanged(bookChange.bids, view.bidBoundary, view.spec, false)) {
+      view.bidBoundary = this._aggregateSide(this._bidsTree, view.bids, false, view)
     }
-    if (updateBothSides || groupedSideMayHaveChanged(bookChange.asks, view.askBoundary, spec, true)) {
-      view.askBoundary = this._aggregateSide(this._asksTree, view.asks, spec, true, view)
+    if (updateBothSides || groupedSideMayHaveChanged(bookChange.asks, view.askBoundary, view.spec, true)) {
+      view.askBoundary = this._aggregateSide(this._asksTree, view.asks, true, view)
     }
     view.needsRefresh = false
   }
 
   // Re-aggregates one side into `groupedLevels`, marks the view changed when a level differs, and returns the side's boundary.
-  private _aggregateSide(
-    tree: PriceLevelTree,
-    groupedLevels: Optional<BookPriceLevel>[],
-    spec: GroupedViewSpec,
-    roundUp: boolean,
-    view: GroupedView
-  ) {
+  private _aggregateSide(tree: PriceLevelTree, groupedLevels: Optional<BookPriceLevel>[], roundUp: boolean, view: GroupedView) {
+    const spec = view.spec
     const levelCount = spec.levelCount
     if (levelCount === 0) {
       return undefined
@@ -587,38 +612,20 @@ export class BookSnapshotGroup implements Computable<BookSnapshot> {
   }
 
   private _buildUngroupedSnapshot(bookChange: BookChange, spec: ViewSpec, timestamp: Date): BookSnapshot {
-    return {
-      type: 'book_snapshot',
-      symbol: bookChange.symbol,
-      exchange: bookChange.exchange,
-      name: spec.name,
-      depth: spec.depth,
-      interval: spec.interval,
-      grouping: undefined,
-      bids: materializeLevels(this._bidPrices, this._bidAmounts, this._bidsCount, spec.levelCount),
-      asks: materializeLevels(this._askPrices, this._askAmounts, this._asksCount, spec.levelCount),
-      timestamp,
-      localTimestamp: bookChange.localTimestamp
-    }
+    return buildSnapshot(
+      bookChange,
+      spec,
+      materializeLevels(this._bidPrices, this._bidAmounts, this._bidsCount, spec.levelCount),
+      materializeLevels(this._askPrices, this._askAmounts, this._asksCount, spec.levelCount),
+      timestamp
+    )
   }
 
-  private _buildViewSnapshot(bookChange: BookChange, spec: ViewSpec, view: IntervalView | GroupedView, timestamp: Date): BookSnapshot {
-    if (spec.grouping === undefined) {
-      return this._buildUngroupedSnapshot(bookChange, spec, timestamp)
+  private _buildViewSnapshot(bookChange: BookChange, view: StatefulView, timestamp: Date): BookSnapshot {
+    if (view.kind === 'interval') {
+      return this._buildUngroupedSnapshot(bookChange, view.spec, timestamp)
     }
 
-    return {
-      type: 'book_snapshot',
-      symbol: bookChange.symbol,
-      exchange: bookChange.exchange,
-      name: spec.name,
-      depth: spec.depth,
-      interval: spec.interval,
-      grouping: spec.grouping,
-      bids: [...(view as GroupedView).bids],
-      asks: [...(view as GroupedView).asks],
-      timestamp,
-      localTimestamp: bookChange.localTimestamp
-    }
+    return buildSnapshot(bookChange, view.spec, [...view.bids], [...view.asks], timestamp)
   }
 }
