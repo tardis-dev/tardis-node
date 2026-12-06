@@ -1,4 +1,4 @@
-import { asNonZeroNumberOrUndefined } from '../handy.ts'
+import { asNonZeroNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -212,6 +212,9 @@ class DeribitOptionSummaryMapper implements Mapper<'deribit', OptionSummary> {
     const expirationDate = new Date(symbolParts[1] + 'Z')
     expirationDate.setUTCHours(8)
 
+    const bid = asQuoteSideOrUndefined(optionInfo.best_bid_price, optionInfo.best_bid_amount)
+    const ask = asQuoteSideOrUndefined(optionInfo.best_ask_price, optionInfo.best_ask_amount)
+
     const optionSummary: OptionSummary = {
       type: 'option_summary',
       symbol: optionInfo.instrument_name.toUpperCase(),
@@ -220,19 +223,19 @@ class DeribitOptionSummaryMapper implements Mapper<'deribit', OptionSummary> {
       strikePrice,
       expirationDate,
 
-      bestBidPrice: asNonZeroNumberOrUndefined(optionInfo.best_bid_price),
-      bestBidAmount: asNonZeroNumberOrUndefined(optionInfo.best_bid_amount),
+      bestBidPrice: bid?.price,
+      bestBidAmount: bid?.amount,
       bestBidIV: asNonZeroNumberOrUndefined(optionInfo.bid_iv),
 
-      bestAskPrice: asNonZeroNumberOrUndefined(optionInfo.best_ask_price),
-      bestAskAmount: asNonZeroNumberOrUndefined(optionInfo.best_ask_amount),
+      bestAskPrice: ask?.price,
+      bestAskAmount: ask?.amount,
       bestAskIV: asNonZeroNumberOrUndefined(optionInfo.ask_iv),
 
       lastPrice: asNonZeroNumberOrUndefined(optionInfo.last_price),
       openInterest: optionInfo.open_interest,
 
       markPrice: optionInfo.mark_price,
-      markIV: optionInfo.mark_iv,
+      markIV: asPositiveNumberOrUndefined(optionInfo.mark_iv),
 
       delta: optionInfo.greeks.delta,
       gamma: optionInfo.greeks.gamma,
@@ -240,7 +243,7 @@ class DeribitOptionSummaryMapper implements Mapper<'deribit', OptionSummary> {
       theta: optionInfo.greeks.theta,
       rho: optionInfo.greeks.rho,
 
-      underlyingPrice: optionInfo.underlying_price,
+      underlyingPrice: asPositiveNumberOrUndefined(optionInfo.underlying_price),
       underlyingIndex: optionInfo.underlying_index,
 
       timestamp: new Date(optionInfo.timestamp),
@@ -322,16 +325,19 @@ const deribitBookTickerMapper: Mapper<'deribit', BookTicker> = {
 
   *map(message: DeribitTickerMessage, localTimestamp: Date): IterableIterator<BookTicker> {
     const deribitTicker = message.params.data
+    // Deribit combos and futures spreads can quote at 0 or negative prices; size > 0 decides side presence.
+    const ask = asQuoteSideOrUndefined(deribitTicker.best_ask_price, deribitTicker.best_ask_amount, { allowNonPositivePrice: true })
+    const bid = asQuoteSideOrUndefined(deribitTicker.best_bid_price, deribitTicker.best_bid_amount, { allowNonPositivePrice: true })
 
     const ticker: BookTicker = {
       type: 'book_ticker',
       symbol: deribitTicker.instrument_name.toUpperCase(),
       exchange: 'deribit',
 
-      askAmount: asNonZeroNumberOrUndefined(deribitTicker.best_ask_amount),
-      askPrice: asNonZeroNumberOrUndefined(deribitTicker.best_ask_price),
-      bidPrice: asNonZeroNumberOrUndefined(deribitTicker.best_bid_price),
-      bidAmount: asNonZeroNumberOrUndefined(deribitTicker.best_bid_amount),
+      askAmount: ask?.amount,
+      askPrice: ask?.price,
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
 
       timestamp: new Date(deribitTicker.timestamp),
       localTimestamp: localTimestamp

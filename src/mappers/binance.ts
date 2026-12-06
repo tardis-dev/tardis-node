@@ -1,5 +1,5 @@
 import { debug } from '../debug.ts'
-import { CircularBuffer, fromMicroSecondsToDate, lowerCaseSymbols } from '../handy.ts'
+import { asQuoteSideOrUndefined, CircularBuffer, fromMicroSecondsToDate, lowerCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, FilterForExchange, Liquidation, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
@@ -480,15 +480,17 @@ class BinanceBookTickerMapper implements Mapper<'binance-futures' | 'binance-del
 
   *map(binanceBookTickerResponse: BinanceResponse<BinanceBookTickerData>, localTimestamp: Date) {
     const binanceBookTicker = binanceBookTickerResponse.data
+    const ask = asQuoteSideOrUndefined(binanceBookTicker.a, binanceBookTicker.A)
+    const bid = asQuoteSideOrUndefined(binanceBookTicker.b, binanceBookTicker.B)
 
     const ticker: BookTicker = {
       type: 'book_ticker',
       symbol: binanceBookTicker.s,
       exchange: this._exchange,
-      askAmount: binanceBookTicker.A !== undefined ? Number(binanceBookTicker.A) : undefined,
-      askPrice: binanceBookTicker.a !== undefined ? Number(binanceBookTicker.a) : undefined,
-      bidPrice: binanceBookTicker.b !== undefined ? Number(binanceBookTicker.b) : undefined,
-      bidAmount: binanceBookTicker.B !== undefined ? Number(binanceBookTicker.B) : undefined,
+      askAmount: ask?.amount,
+      askPrice: ask?.price,
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
       timestamp: binanceBookTicker.E !== undefined ? fromMicroSecondsToDate(binanceBookTicker.E) : localTimestamp,
       localTimestamp: localTimestamp
     }

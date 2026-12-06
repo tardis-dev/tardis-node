@@ -1,4 +1,4 @@
-import { asNonZeroNumberOrUndefined, asNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
+import { asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -85,7 +85,8 @@ class BingxBookChangeMapper implements Mapper<BingxExchange, BookChange> {
   private _mapLevels([price, amount]: [string, string]) {
     return {
       price: Number(price),
-      amount: Number(amount)
+      // BingX Spot can emit negative floating-point residue on cleared levels; normalize to 0 (remove level).
+      amount: Math.max(0, Number(amount))
     }
   }
 }
@@ -106,14 +107,17 @@ class BingxBookTickerMapper implements Mapper<BingxExchange, BookTicker> {
   }
 
   *map({ data }: BingxBookTickerMessage | BingxFuturesBookTickerMessage, localTimestamp: Date): IterableIterator<BookTicker> {
+    const bid = asQuoteSideOrUndefined(data.b, data.B)
+    const ask = asQuoteSideOrUndefined(data.a, data.A)
+
     yield {
       type: 'book_ticker',
       exchange: this._exchange,
       symbol: data.s.toUpperCase(),
-      bidPrice: this._isSpot ? asNumberOrUndefined(data.b) : asNonZeroNumberOrUndefined(data.b),
-      bidAmount: this._isSpot ? asNumberOrUndefined(data.B) : asNonZeroNumberOrUndefined(data.B),
-      askPrice: this._isSpot ? asNumberOrUndefined(data.a) : asNonZeroNumberOrUndefined(data.a),
-      askAmount: this._isSpot ? asNumberOrUndefined(data.A) : asNonZeroNumberOrUndefined(data.A),
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
+      askPrice: ask?.price,
+      askAmount: ask?.amount,
       timestamp: new Date(this._isSpot ? data.E : (data as BingxFuturesBookTickerMessage['data']).T),
       localTimestamp
     }

@@ -1,5 +1,5 @@
 import { debug } from '../debug.ts'
-import { asNumberOrUndefined, CircularBuffer, lowerCaseSymbols } from '../handy.ts'
+import { asQuoteSideOrUndefined, CircularBuffer, lowerCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
@@ -222,14 +222,17 @@ class AsterBookTickerMapper implements Mapper<'aster' | 'aster-futures', BookTic
   }
 
   *map({ data }: AsterMessage<AsterBookTickerData>, localTimestamp: Date) {
+    const ask = asQuoteSideOrUndefined(data.a, data.A)
+    const bid = asQuoteSideOrUndefined(data.b, data.B)
+
     const ticker: BookTicker = {
       type: 'book_ticker',
       symbol: data.s,
       exchange: this.exchange,
-      askAmount: asNumberOrUndefined(data.A),
-      askPrice: asNumberOrUndefined(data.a),
-      bidPrice: asNumberOrUndefined(data.b),
-      bidAmount: asNumberOrUndefined(data.B),
+      askAmount: ask?.amount,
+      askPrice: ask?.price,
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
       timestamp: data.E !== undefined ? new Date(data.E) : localTimestamp,
       localTimestamp
     }
