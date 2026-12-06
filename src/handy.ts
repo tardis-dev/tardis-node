@@ -1107,23 +1107,6 @@ export function asNumberOrUndefined(val: string | number | undefined | null) {
 }
 
 /**
- * @deprecated Use `asNumberOrUndefined` or `asPositiveNumberOrUndefined` instead.
- * Remaining call sites are removed in a follow-up mechanical PR.
- */
-export function asNonZeroNumberOrUndefined(val: string | number | undefined | null) {
-  if (val === undefined || val === null || val === '' || val === 0) {
-    return
-  }
-
-  if (typeof val === 'number') {
-    return Number.isFinite(val) ? val : undefined
-  }
-
-  const asNumber = Number(val)
-  return Number.isFinite(asNumber) && asNumber !== 0 ? asNumber : undefined
-}
-
-/**
  * Parses optional numeric fields where only strictly positive numbers (`> 0`) are valid.
  * `0`, negative values, `undefined`, `null`, `''`, `NaN`, `Infinity`, and `-Infinity` map to `undefined`.
  *
