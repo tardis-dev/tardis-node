@@ -34,5 +34,3 @@ If a channel is intentionally state-only or should emit nothing for a message va
    - For empty bid or ask sides, look at thinly traded symbols with shallow books.
    - For missing IV, look around option expiry.
 3. Compare raw and normalized output for a typical value and the edge case. For cached fields, check what each message does to the previous value. Follow the [mapping rules](../NORMALIZED_MAPPING_GUIDELINES.md#missing-zero-and-negative-values) and [parser guide](../EXCHANGE_NUMERIC_FIELDS.md#choosing-a-parser).
-
-For HTX `estimated_rate`, replay a valid rate, then `null`, then `"0"`. Check that `null` preserves the rate and `"0"` replaces it with zero.

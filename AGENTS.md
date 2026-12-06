@@ -30,7 +30,7 @@ The default suite includes one short, fixed replay through the public Tardis API
 
 ## Validation
 
-- For new exchange support and behavior-changing mapper or real-time feed changes, follow the evidence checklist in [ADD_NEW_EXCHANGE.md](ADD_NEW_EXCHANGE.md) and check raw and normalized output using [Exchange Data Validation](docs/EXCHANGE_DATA_VALIDATION.md).
+- For new exchange support and behavior-changing mapper, real-time feed, filter, or upstream API version changes, follow the evidence checklist in [ADD_NEW_EXCHANGE.md](ADD_NEW_EXCHANGE.md) and check raw and normalized output using [Exchange Data Validation](docs/EXCHANGE_DATA_VALIDATION.md); mapper snapshots alone are not enough.
 - For source, test, dependency, or build configuration changes, run `npm test`.
 - For files covered by Prettier, run `npm run check-format`.
 - Manual `replay()` / `replayNormalized()` checks must run from a real `.mjs`/`.js` file, not from `node --input-type=module` or STDIN. Replay uses worker threads, and workers inherit `execArgv`; `--input-type` makes Node reject the worker file with `ERR_INPUT_TYPE_NOT_ALLOWED`.
@@ -41,6 +41,7 @@ The default suite includes one short, fixed replay through the public Tardis API
 - [ADD_NEW_EXCHANGE.md](ADD_NEW_EXCHANGE.md) — add mappers and realtime feed for a new exchange
 - [NORMALIZED_MAPPING_GUIDELINES.md](NORMALIZED_MAPPING_GUIDELINES.md) — normalized mapper semantics and snapshot alignment rules
 - [EXCHANGE_NUMERIC_FIELDS.md](EXCHANGE_NUMERIC_FIELDS.md) — numeric parsing helpers and pre-mapper integer precision
+- [docs/EXCHANGE_DATA_VALIDATION.md](docs/EXCHANGE_DATA_VALIDATION.md) — live, replay, and numeric-field checks against raw and normalized output
 
 ## Publishing
 
