@@ -1110,7 +1110,7 @@ export function asNumberOrUndefined(val: string | number | undefined | null) {
  * Parses optional numeric fields where only strictly positive numbers (`> 0`) are valid.
  * `0`, negative values, `undefined`, `null`, `''`, `NaN`, `Infinity`, and `-Infinity` map to `undefined`.
  *
- * See `NORMALIZED_MAPPING_GUIDELINES.md` for which fields allow `0` vs strictly `> 0`.
+ * See `docs/NORMALIZED_MAPPING_GUIDELINES.md` for which fields allow `0` vs strictly `> 0`.
  */
 export function asPositiveNumberOrUndefined(val: string | number | undefined | null) {
   const asNumber = asNumberOrUndefined(val)

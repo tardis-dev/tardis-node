@@ -33,4 +33,4 @@ If a channel is intentionally state-only or should emit nothing for a message va
 2. Inspect raw live or recorded messages before conversion. Check whether the field is omitted or contains `null`, `""`, `0`, or `"0"`. Record cases absent from the sample as unobserved. Choose symbols and time windows likely to show the edge case.
    - For empty bid or ask sides, look at thinly traded symbols with shallow books.
    - For missing IV, look around option expiry.
-3. Compare raw and normalized output for a typical value and the edge case. For cached fields, check what each message does to the previous value. Follow the [mapping rules](../NORMALIZED_MAPPING_GUIDELINES.md#missing-zero-and-negative-values) and [parser guide](../EXCHANGE_NUMERIC_FIELDS.md#choosing-a-parser).
+3. Compare raw and normalized output for a typical value and the edge case. For cached fields, check what each message does to the previous value. Follow the [mapping rules](NORMALIZED_MAPPING_GUIDELINES.md#missing-zero-and-negative-values) and [parser guide](EXCHANGE_NUMERIC_FIELDS.md#choosing-a-parser).
