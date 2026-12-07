@@ -180,16 +180,7 @@ export interface InstrumentInfo {
     contractMultiplier?: number
     minTradeAmount?: number
     minNotional?: number
-    makerFee?: number
-    takerFee?: number
-    quanto?: boolean
-    inverse?: boolean
-    settlementCurrency?: string
-    underlyingIndex?: string
     underlyingType?: UnderlyingType
-    contractType?: ContractType
     expiry?: string
-    quoteCurrency?: string
-    type?: string
   }[]
 }
