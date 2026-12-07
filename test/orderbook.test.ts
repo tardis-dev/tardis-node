@@ -547,6 +547,20 @@ describe('orderbook', () => {
     assert.deepStrictEqual(beforeSnapshot.next(), { value: undefined, done: true })
     // Already completed iterator stays done even after new updates
     assert.deepStrictEqual(emptyExhausted.next(), { value: undefined, done: true })
+
+    // Native ES2025 iterator helpers and early close via break / return()
+    assert.deepStrictEqual((orderBook.bids() as IteratorObject<unknown>).take(1).toArray(), [{ price: 100, amount: 1 }])
+
+    const earlyClosed = orderBook.bids()
+    for (const level of earlyClosed) {
+      assert.deepStrictEqual(level, { price: 100, amount: 1 })
+      break
+    }
+    assert.deepStrictEqual(earlyClosed.next(), { value: undefined, done: true })
+
+    const closedBeforeStart = orderBook.bids()
+    assert.deepStrictEqual(closedBeforeStart.return?.(), { value: undefined, done: true })
+    assert.deepStrictEqual(closedBeforeStart.next(), { value: undefined, done: true })
   })
 
   test('accepts truthy removeCrossedLevels and keeps clearing crossed levels if callback mutates copies', () => {

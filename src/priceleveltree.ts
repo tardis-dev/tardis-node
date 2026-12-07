@@ -40,14 +40,8 @@ export class PriceLevelTree {
     return this._pages
   }
 
-  public *levels(): IterableIterator<BookPriceLevel> {
-    for (const page of this._pages) {
-      const prices = page.prices
-      const amounts = page.amounts
-      for (let i = 0; i < prices.length; i++) {
-        yield { price: prices[i], amount: amounts[i] }
-      }
-    }
+  public levels(): IterableIterator<BookPriceLevel> {
+    return new PriceLevelIterator(this)
   }
 
   public replaceFromSnapshot(levels: readonly BookPriceLevel[]) {
@@ -262,5 +256,49 @@ function appendPage(target: PriceLevelPage, source: PriceLevelPage) {
   for (let sourceIndex = 0; sourceIndex < sourcePrices.length; sourceIndex++) {
     target.prices.push(sourcePrices[sourceIndex])
     target.amounts.push(sourceAmounts[sourceIndex])
+  }
+}
+
+class PriceLevelIterator extends Iterator<BookPriceLevel> {
+  private _tree: PriceLevelTree | undefined
+  private _pages: readonly PriceLevelPageView[] | undefined
+  private _pageIndex = 0
+  private _levelIndex = 0
+
+  constructor(tree: PriceLevelTree) {
+    super()
+    this._tree = tree
+  }
+
+  public next(): IteratorResult<BookPriceLevel, undefined> {
+    let pages = this._pages
+    if (pages === undefined) {
+      if (this._tree === undefined) {
+        return { value: undefined, done: true }
+      }
+      pages = this._tree.pages
+      this._pages = pages
+    }
+
+    while (this._pageIndex < pages.length) {
+      const page = pages[this._pageIndex]
+      const levelIndex = this._levelIndex
+      if (levelIndex < page.prices.length) {
+        this._levelIndex = levelIndex + 1
+        return { value: { price: page.prices[levelIndex], amount: page.amounts[levelIndex] }, done: false }
+      }
+      this._pageIndex++
+      this._levelIndex = 0
+    }
+
+    this._pages = undefined
+    this._tree = undefined
+    return { value: undefined, done: true }
+  }
+
+  public return(value?: undefined): IteratorResult<BookPriceLevel, undefined> {
+    this._pages = undefined
+    this._tree = undefined
+    return { value, done: true }
   }
 }

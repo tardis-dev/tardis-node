@@ -1066,4 +1066,36 @@ describe('compute(messages, types)', () => {
       assert.strictEqual(nextSnapshots.length, 0)
     }
   })
+
+  test('snapshots options at computeBookSnapshots factory creation time', async () => {
+    const options = { depth: 1, interval: 0 }
+    const factory = computeBookSnapshots(options)
+    options.depth = 2
+
+    const change = createBookChange(
+      [
+        { price: 100, amount: 1 },
+        { price: 99, amount: 2 }
+      ],
+      [{ price: 101, amount: 3 }],
+      true
+    )
+
+    const [directSnapshot] = Array.from(factory().compute(change))
+    const stream = async function* (): AsyncIterableIterator<BookChange> {
+      yield change
+    }
+    const computedSnapshots = []
+    for await (const message of compute(stream(), factory)) {
+      if (message.type === 'book_snapshot') {
+        computedSnapshots.push(message)
+      }
+    }
+
+    assert.strictEqual(directSnapshot.depth, 1)
+    assert.strictEqual(directSnapshot.bids.length, 1)
+    assert.strictEqual(computedSnapshots.length, 1)
+    assert.strictEqual(computedSnapshots[0].depth, 1)
+    assert.strictEqual(computedSnapshots[0].bids.length, 1)
+  })
 })

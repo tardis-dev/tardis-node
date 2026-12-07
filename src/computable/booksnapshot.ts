@@ -79,12 +79,26 @@ const emptyBookLevel: Optional<BookPriceLevel> = Object.freeze({
 
 const bookSnapshotOptions = new WeakMap<Function, BookSnapshotComputableOptions>()
 
-export const computeBookSnapshots = (options: BookSnapshotComputableOptions): (() => Computable<BookSnapshot>) => {
-  const callbacks =
-    Boolean(options.removeCrossedLevels) && options.onCrossedLevelRemoved !== undefined ? [options.onCrossedLevelRemoved] : undefined
-  const plan = createGroupPlan([options], callbacks)
+export const computeBookSnapshots = ({
+  name,
+  depth,
+  grouping,
+  interval,
+  removeCrossedLevels,
+  onCrossedLevelRemoved
+}: BookSnapshotComputableOptions): (() => Computable<BookSnapshot>) => {
+  const snapshotOptions: BookSnapshotComputableOptions = {
+    name,
+    depth,
+    grouping,
+    interval,
+    removeCrossedLevels,
+    onCrossedLevelRemoved
+  }
+  const callbacks = Boolean(removeCrossedLevels) && onCrossedLevelRemoved !== undefined ? [onCrossedLevelRemoved] : undefined
+  const plan = createGroupPlan([snapshotOptions], callbacks)
   const factory = () => new BookSnapshotGroup(plan)
-  bookSnapshotOptions.set(factory, options)
+  bookSnapshotOptions.set(factory, snapshotOptions)
   return factory
 }
 
