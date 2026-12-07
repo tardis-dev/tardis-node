@@ -45,6 +45,9 @@ test('streams Hyperliquid l2 snapshots and deltas and resets the book on reconne
             ]
           : [['90'], ['110']]
       send({ s: { coin, time: time + 1000, levels: levels.map((side) => side.map((px) => ({ px, sz: '1', n: 1 }))) } })
+      // A late diff older than the snapshot and one at the same timestamp are both covered by it.
+      send({ u: delta })
+      send({ u: { ...delta, t: time + 1000 } })
 
       if (subscriptions.length === 1) {
         const diff = {

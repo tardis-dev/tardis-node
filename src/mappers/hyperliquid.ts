@@ -140,22 +140,28 @@ class HyperliquidL2BookChangeMapper implements Mapper<'hyperliquid', BookChange>
     // Hyperliquid sends incremental updates in `u` and full snapshots in `s`.
     if ('u' in data) {
       const book = this._books.get(data.u.c)
-      if (book === undefined) {
+      // Diffs can arrive after a snapshot that already covers their exchange timestamp.
+      if (book === undefined || data.u.t <= book.snapshotTime) {
         return
       }
 
-      const nextBook = { ...book }
+      const bid = this.applyUpdates(data.u, book.bid, 'bid')
+      const ask = this.applyUpdates(data.u, book.ask, 'ask')
       const bookChange: BookChange = {
         type: 'book_change',
         symbol: data.u.c.toUpperCase(),
         exchange: 'hyperliquid',
         isSnapshot: false,
-        bids: this.applyUpdates(nextBook, 'bidPrices', data.u),
-        asks: this.applyUpdates(nextBook, 'askPrices', data.u),
+        bids: bid.changes,
+        asks: ask.changes,
         timestamp: new Date(data.u.t),
         localTimestamp
       }
-      this._books.set(data.u.c, nextBook)
+      this._books.set(data.u.c, {
+        snapshotTime: book.snapshotTime,
+        bid: bid.prices,
+        ask: ask.prices
+      })
       yield bookChange
       return
     }
@@ -171,22 +177,25 @@ class HyperliquidL2BookChangeMapper implements Mapper<'hyperliquid', BookChange>
       localTimestamp
     }
     this._books.set(data.s.coin, {
-      bidPrices: bookChange.bids.map(({ price }) => price).sort((a, b) => b - a),
-      askPrices: bookChange.asks.map(({ price }) => price).sort((a, b) => a - b)
+      snapshotTime: data.s.time,
+      bid: bookChange.bids.map(({ price }) => price).sort((a, b) => b - a),
+      ask: bookChange.asks.map(({ price }) => price).sort((a, b) => a - b)
     })
     yield bookChange
   }
 
-  private applyUpdates(nextBook: HyperliquidL2Book, side: keyof HyperliquidL2Book, diff: HyperliquidL2Diff) {
-    const isBid = side === 'bidPrices'
-    const updates = diff.l[isBid ? 0 : 1]
-    const removals = diff.r[isBid ? 0 : 1]
+  private applyUpdates(diff: HyperliquidL2Diff, previousPrices: number[], side: 'bid' | 'ask') {
+    const updates = diff.l[side === 'bid' ? 0 : 1]
+    const removals = diff.r[side === 'bid' ? 0 : 1]
     const changes: BookPriceLevel[] = []
+
     if (updates.length === 0 && removals.length === 0) {
-      return changes
+      return {
+        prices: previousPrices,
+        changes
+      }
     }
 
-    const previousPrices = nextBook[side]
     const prices = new Set(previousPrices)
     // Every removal index refers to the same previous book, even when several levels are removed.
     for (const index of removals) {
@@ -209,8 +218,10 @@ class HyperliquidL2BookChangeMapper implements Mapper<'hyperliquid', BookChange>
       })
     }
 
-    nextBook[side] = [...prices].sort(isBid ? (a, b) => b - a : (a, b) => a - b)
-    return changes
+    return {
+      prices: [...prices].sort(side === 'bid' ? (a, b) => b - a : (a, b) => a - b),
+      changes
+    }
   }
 }
 
@@ -332,8 +343,9 @@ type HyperliquidWsBook = {
 }
 
 type HyperliquidL2Book = {
-  bidPrices: number[]
-  askPrices: number[]
+  snapshotTime: number
+  bid: number[]
+  ask: number[]
 }
 
 type HyperliquidL2Diff = {
