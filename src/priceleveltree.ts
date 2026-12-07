@@ -1,116 +1,196 @@
-import { BookPriceLevel, Writeable } from './types.ts'
+import type { BookPriceLevel } from './types.ts'
 
 const PAGE_CAPACITY = 64
 const PAGE_MERGE_THRESHOLD = PAGE_CAPACITY >>> 2
 
+export type PriceLevelPageView = {
+  readonly prices: readonly number[]
+  readonly amounts: readonly number[]
+}
+
 class PriceLevelPage {
-  public readonly levels: Writeable<BookPriceLevel>[] = []
-  public count = 0
+  constructor(
+    public readonly prices: number[] = [],
+    public readonly amounts: number[] = []
+  ) {}
 }
 
 export class PriceLevelTree {
   private _pages: PriceLevelPage[] = []
+  private readonly _isAscending: boolean
 
-  constructor(private readonly _direction: 1 | -1) {}
+  constructor(direction: 1 | -1) {
+    this._isAscending = direction === 1
+  }
 
-  public clear() {
+  public first(): BookPriceLevel | undefined {
+    if (this._pages.length === 0) {
+      return undefined
+    }
+    const firstPage = this._pages[0]
+    return { price: firstPage.prices[0], amount: firstPage.amounts[0] }
+  }
+
+  // NaN when the side is empty, so `bids.bestPrice >= asks.bestPrice` is false for an empty side
+  public get bestPrice(): number {
+    return this._pages.length > 0 ? this._pages[0].prices[0] : NaN
+  }
+
+  public get pages(): readonly PriceLevelPageView[] {
+    return this._pages
+  }
+
+  public levels(): IterableIterator<BookPriceLevel> {
+    return new PriceLevelIterator(this)
+  }
+
+  public replaceFromSnapshot(levels: readonly BookPriceLevel[]) {
     this._pages = []
+    const count = levels.length
+    if (count === 0) {
+      return
+    }
+
+    // Snapshots arrive best-first (most exchanges) or worst-first (e.g. Polymarket); either loads in one pass.
+    // Anything else (unsorted, duplicate, or zero-amount levels) falls back to per-level normalization, last value wins.
+    const isAscending = this._isAscending
+    const worstFirst = count > 1 && (isAscending ? levels[0].price > levels[1].price : levels[0].price < levels[1].price)
+    const step = worstFirst ? -1 : 1
+    let currentPage: PriceLevelPage | undefined
+    let previousPrice = isAscending ? -Infinity : Infinity
+    let loaded = 0
+
+    for (let index = worstFirst ? count - 1 : 0; loaded < count; loaded++, index += step) {
+      const { price, amount } = levels[index]
+      const isStrictlyOrdered = isAscending ? price > previousPrice : price < previousPrice
+      if (amount === 0 || isStrictlyOrdered === false) {
+        break
+      }
+      previousPrice = price
+
+      if (currentPage === undefined || currentPage.prices.length === PAGE_CAPACITY) {
+        currentPage = new PriceLevelPage()
+        this._pages.push(currentPage)
+      }
+      currentPage.prices.push(price)
+      currentPage.amounts.push(amount)
+    }
+
+    if (loaded === count) {
+      return
+    }
+
+    if (worstFirst) {
+      // A partially loaded worst-first snapshot cannot preserve last-value-wins; replay from index 0.
+      this._pages = []
+      loaded = 0
+    }
+
+    for (let index = loaded; index < count; index++) {
+      const level = levels[index]
+      if (level.amount === 0) {
+        this.remove(level.price)
+      } else {
+        this.upsert(level.price, level.amount)
+      }
+    }
   }
 
-  public upsert(data: BookPriceLevel) {
-    if (this._pages.length === 0) {
+  public upsert(price: number, amount: number) {
+    const pages = this._pages
+    if (pages.length === 0) {
       const page = new PriceLevelPage()
-      page.levels[0] = { ...data }
-      page.count = 1
-      this._pages.push(page)
+      page.prices.push(price)
+      page.amounts.push(amount)
+      pages.push(page)
       return
     }
 
-    const pageIndex = this._findPageIndex(data.price)
-    const page = this._pages[pageIndex]
-    const levelIndex = this._findLevelIndex(page, data.price)
-    const existing = page.levels[levelIndex]
+    const pageIndex = this._findPageIndex(price)
+    const page = pages[pageIndex]
+    const levelIndex = this._findLevelIndex(page, price)
 
-    if (existing !== undefined && existing.price === data.price) {
-      existing.amount = data.amount
+    if (levelIndex < page.prices.length && page.prices[levelIndex] === price) {
+      page.amounts[levelIndex] = amount
       return
     }
 
-    const storedData = { ...data }
-    if (page.count < PAGE_CAPACITY) {
-      insertIntoPage(page, levelIndex, storedData)
+    if (page.prices.length < PAGE_CAPACITY) {
+      insertIntoPage(page, levelIndex, price, amount)
       return
     }
 
-    const splitIndex = PAGE_CAPACITY >>> 1
-    const rightPage = new PriceLevelPage()
-    for (let index = splitIndex; index < PAGE_CAPACITY; index++) {
-      rightPage.levels[rightPage.count++] = page.levels[index]
-    }
-    page.levels.length = splitIndex
-    page.count = splitIndex
-    this._pages.splice(pageIndex + 1, 0, rightPage)
+    const rightPage = splitPage(page)
+    pages.splice(pageIndex + 1, 0, rightPage)
 
-    if (levelIndex <= splitIndex) {
-      insertIntoPage(page, levelIndex, storedData)
+    if (levelIndex <= page.prices.length) {
+      insertIntoPage(page, levelIndex, price, amount)
     } else {
-      insertIntoPage(rightPage, levelIndex - splitIndex, storedData)
+      insertIntoPage(rightPage, levelIndex - page.prices.length, price, amount)
     }
   }
 
-  public remove(data: BookPriceLevel) {
-    if (this._pages.length === 0) {
-      return false
+  public remove(price: number) {
+    const pages = this._pages
+    if (pages.length === 0) {
+      return
     }
 
-    const pageIndex = this._findPageIndex(data.price)
-    const page = this._pages[pageIndex]
-    const levelIndex = this._findLevelIndex(page, data.price)
-    const existing = page.levels[levelIndex]
+    const pageIndex = this._findPageIndex(price)
+    const page = pages[pageIndex]
+    const levelIndex = this._findLevelIndex(page, price)
 
-    if (existing === undefined || existing.price !== data.price) {
-      return false
+    if (levelIndex >= page.prices.length || page.prices[levelIndex] !== price) {
+      return
     }
 
     removeFromPage(page, levelIndex)
-    if (page.count === 0) {
-      this._pages.splice(pageIndex, 1)
-    } else if (page.count <= PAGE_MERGE_THRESHOLD) {
+    if (page.prices.length === 0) {
+      pages.splice(pageIndex, 1)
+    } else if (page.prices.length <= PAGE_MERGE_THRESHOLD) {
       this._mergePage(pageIndex)
     }
-
-    return true
-  }
-
-  public iterator() {
-    return new PriceLevelTreeIterator(this._pages)
   }
 
   private _findPageIndex(price: number) {
-    let low = 0
-    let high = this._pages.length
+    const pages = this._pages
+    const pageCount = pages.length
+    if (pageCount === 1) {
+      return 0
+    }
 
+    const isAscending = this._isAscending
+    const firstPagePrices = pages[0].prices
+    const firstPageLastPrice = firstPagePrices[firstPagePrices.length - 1]
+    if (isAscending ? price <= firstPageLastPrice : price >= firstPageLastPrice) {
+      return 0
+    }
+
+    let low = 1
+    let high = pageCount
     while (low < high) {
       const middle = (low + high) >>> 1
-      const page = this._pages[middle]
-      const lastLevel = page.levels[page.count - 1]!
-      if (this._comparePrices(lastLevel.price, price) < 0) {
+      const prices = pages[middle].prices
+      const lastPrice = prices[prices.length - 1]
+      if (isAscending ? lastPrice < price : lastPrice > price) {
         low = middle + 1
       } else {
         high = middle
       }
     }
 
-    return low === this._pages.length ? low - 1 : low
+    return low === pageCount ? low - 1 : low
   }
 
   private _findLevelIndex(page: PriceLevelPage, price: number) {
+    const isAscending = this._isAscending
+    const prices = page.prices
     let low = 0
-    let high = page.count
+    let high = prices.length
 
     while (low < high) {
       const middle = (low + high) >>> 1
-      if (this._comparePrices(page.levels[middle]!.price, price) < 0) {
+      if (isAscending ? prices[middle] < price : prices[middle] > price) {
         low = middle + 1
       } else {
         high = middle
@@ -120,69 +200,105 @@ export class PriceLevelTree {
     return low
   }
 
-  private _comparePrices(priceA: number, priceB: number) {
-    return this._direction * (priceA - priceB)
-  }
-
   private _mergePage(pageIndex: number) {
-    const page = this._pages[pageIndex]
-    const previousPage = pageIndex > 0 ? this._pages[pageIndex - 1] : undefined
-    const nextPage = pageIndex + 1 < this._pages.length ? this._pages[pageIndex + 1] : undefined
-    const canMergePrevious = previousPage !== undefined && previousPage.count + page.count <= PAGE_CAPACITY
-    const canMergeNext = nextPage !== undefined && page.count + nextPage.count <= PAGE_CAPACITY
+    const pages = this._pages
+    const page = pages[pageIndex]
+    const previousPage = pageIndex > 0 ? pages[pageIndex - 1] : undefined
+    const nextPage = pageIndex + 1 < pages.length ? pages[pageIndex + 1] : undefined
+    const levelCount = page.prices.length
+    const canMergePrevious = previousPage !== undefined && previousPage.prices.length + levelCount <= PAGE_CAPACITY
+    const canMergeNext = nextPage !== undefined && levelCount + nextPage.prices.length <= PAGE_CAPACITY
 
-    if (canMergePrevious && (!canMergeNext || previousPage!.count <= nextPage!.count)) {
+    if (canMergePrevious && (!canMergeNext || previousPage!.prices.length <= nextPage!.prices.length)) {
       appendPage(previousPage!, page)
-      this._pages.splice(pageIndex, 1)
+      pages.splice(pageIndex, 1)
     } else if (canMergeNext) {
       appendPage(page, nextPage!)
-      this._pages.splice(pageIndex + 1, 1)
+      pages.splice(pageIndex + 1, 1)
     }
   }
 }
 
-class PriceLevelTreeIterator {
+function splitPage(page: PriceLevelPage): PriceLevelPage {
+  const splitIndex = PAGE_CAPACITY >>> 1
+  const rightPage = new PriceLevelPage(page.prices.slice(splitIndex), page.amounts.slice(splitIndex))
+  page.prices.length = splitIndex
+  page.amounts.length = splitIndex
+  return rightPage
+}
+
+function insertIntoPage(page: PriceLevelPage, insertIndex: number, price: number, amount: number) {
+  const prices = page.prices
+  const amounts = page.amounts
+  for (let current = prices.length; current > insertIndex; current--) {
+    prices[current] = prices[current - 1]
+    amounts[current] = amounts[current - 1]
+  }
+  prices[insertIndex] = price
+  amounts[insertIndex] = amount
+}
+
+function removeFromPage(page: PriceLevelPage, removeIndex: number) {
+  const prices = page.prices
+  const amounts = page.amounts
+  const lastIndex = prices.length - 1
+  for (let current = removeIndex; current < lastIndex; current++) {
+    prices[current] = prices[current + 1]
+    amounts[current] = amounts[current + 1]
+  }
+  prices.pop()
+  amounts.pop()
+}
+
+function appendPage(target: PriceLevelPage, source: PriceLevelPage) {
+  const sourcePrices = source.prices
+  const sourceAmounts = source.amounts
+  for (let sourceIndex = 0; sourceIndex < sourcePrices.length; sourceIndex++) {
+    target.prices.push(sourcePrices[sourceIndex])
+    target.amounts.push(sourceAmounts[sourceIndex])
+  }
+}
+
+class PriceLevelIterator extends Iterator<BookPriceLevel> {
+  private _tree: PriceLevelTree | undefined
+  private _pages: readonly PriceLevelPageView[] | undefined
   private _pageIndex = 0
   private _levelIndex = 0
 
-  constructor(private readonly _pages: readonly PriceLevelPage[]) {}
+  constructor(tree: PriceLevelTree) {
+    super()
+    this._tree = tree
+  }
 
-  public next() {
-    while (this._pageIndex < this._pages.length) {
-      const page = this._pages[this._pageIndex]
-      if (this._levelIndex < page.count) {
-        return page.levels[this._levelIndex++]!
+  public next(): IteratorResult<BookPriceLevel, undefined> {
+    let pages = this._pages
+    if (pages === undefined) {
+      if (this._tree === undefined) {
+        return { value: undefined, done: true }
       }
+      pages = this._tree.pages
+      this._pages = pages
+    }
 
+    while (this._pageIndex < pages.length) {
+      const page = pages[this._pageIndex]
+      const levelIndex = this._levelIndex
+      if (levelIndex < page.prices.length) {
+        this._levelIndex = levelIndex + 1
+        return { value: { price: page.prices[levelIndex], amount: page.amounts[levelIndex] }, done: false }
+      }
       this._pageIndex++
       this._levelIndex = 0
     }
 
-    return null
+    this._pages = undefined
+    this._tree = undefined
+    return { value: undefined, done: true }
   }
-}
 
-function insertIntoPage(page: PriceLevelPage, index: number, data: Writeable<BookPriceLevel>) {
-  for (let current = page.count; current > index; current--) {
-    page.levels[current] = page.levels[current - 1]
+  public return(value?: undefined): IteratorResult<BookPriceLevel, undefined> {
+    this._pages = undefined
+    this._tree = undefined
+    return { value, done: true }
   }
-  page.levels[index] = data
-  page.count++
-}
-
-function removeFromPage(page: PriceLevelPage, index: number) {
-  page.count--
-  for (let current = index; current < page.count; current++) {
-    page.levels[current] = page.levels[current + 1]
-  }
-  page.levels.pop()
-}
-
-function appendPage(target: PriceLevelPage, source: PriceLevelPage) {
-  for (let index = 0; index < source.count; index++) {
-    target.levels[target.count + index] = source.levels[index]
-  }
-  target.count += source.count
-  source.levels.length = 0
-  source.count = 0
 }
