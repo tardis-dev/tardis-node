@@ -419,4 +419,188 @@ describe('orderbook', () => {
       { price: 11, amount: 11 }
     ])
   })
+
+  test('normalizes unsorted, duplicate, and zero-amount snapshot levels', () => {
+    const orderBook = new OrderBook()
+    orderBook.update({
+      bids: [
+        { price: 100, amount: 1 },
+        { price: 102, amount: 2 },
+        { price: 100, amount: 5 },
+        { price: 99, amount: 0 },
+        { price: 101, amount: 3 },
+        { price: 102, amount: 0 }
+      ],
+      asks: [
+        { price: 105, amount: 4 },
+        { price: 103, amount: 2 },
+        { price: 104, amount: 0 },
+        { price: 103, amount: 7 },
+        { price: 106, amount: 1 }
+      ],
+      exchange: 'binance',
+      isSnapshot: true,
+      localTimestamp: new Date(),
+      timestamp: new Date(),
+      symbol: 'BTCUSD',
+      type: 'book_change'
+    })
+
+    assert.deepStrictEqual(orderBook.bestBid(), { price: 101, amount: 3 })
+    assert.deepStrictEqual(orderBook.bestAsk(), { price: 103, amount: 7 })
+    assert.deepStrictEqual(Array.from(orderBook.bids()), [
+      { price: 101, amount: 3 },
+      { price: 100, amount: 5 }
+    ])
+    assert.deepStrictEqual(Array.from(orderBook.asks()), [
+      { price: 103, amount: 7 },
+      { price: 105, amount: 4 },
+      { price: 106, amount: 1 }
+    ])
+  })
+
+  test('loads worst-first snapshots and preserves last-value-wins on duplicate zero-amount entries', () => {
+    const orderBook = new OrderBook()
+    const snapshot = (bids: { price: number; amount: number }[], asks: { price: number; amount: number }[]) =>
+      orderBook.update({
+        bids,
+        asks,
+        exchange: 'polymarket',
+        isSnapshot: true,
+        localTimestamp: new Date(),
+        timestamp: new Date(),
+        symbol: 'TOKEN',
+        type: 'book_change'
+      })
+
+    // Multi-page worst-first snapshot (bids ascending, asks descending)
+    const bidsWorstFirst = Array.from({ length: 130 }, (_, i) => ({ price: i + 1, amount: i + 10 }))
+    const asksWorstFirst = Array.from({ length: 130 }, (_, i) => ({ price: 300 - i, amount: i + 20 }))
+    snapshot(bidsWorstFirst, asksWorstFirst)
+    assert.deepStrictEqual(Array.from(orderBook.bids()), [...bidsWorstFirst].reverse())
+    assert.deepStrictEqual(Array.from(orderBook.asks()), [...asksWorstFirst].reverse())
+
+    // Worst-first with duplicate price followed by zero must remove that level (last value wins)
+    snapshot(
+      [
+        { price: 98, amount: 1 },
+        { price: 99, amount: 5 },
+        { price: 99, amount: 0 },
+        { price: 100, amount: 1 }
+      ],
+      [
+        { price: 103, amount: 1 },
+        { price: 102, amount: 5 },
+        { price: 102, amount: 0 },
+        { price: 101, amount: 1 }
+      ]
+    )
+    assert.deepStrictEqual(Array.from(orderBook.bids()), [
+      { price: 100, amount: 1 },
+      { price: 98, amount: 1 }
+    ])
+    assert.deepStrictEqual(Array.from(orderBook.asks()), [
+      { price: 101, amount: 1 },
+      { price: 103, amount: 1 }
+    ])
+
+    // Worst-first with zero followed by non-zero at the same price must keep the later non-zero amount
+    snapshot(
+      [
+        { price: 98, amount: 1 },
+        { price: 99, amount: 0 },
+        { price: 99, amount: 5 },
+        { price: 100, amount: 1 }
+      ],
+      []
+    )
+    assert.deepStrictEqual(Array.from(orderBook.bids()), [
+      { price: 100, amount: 1 },
+      { price: 99, amount: 5 },
+      { price: 98, amount: 1 }
+    ])
+  })
+
+  test('supports lazy snapshot binding and sticky completion', () => {
+    const orderBook = new OrderBook()
+    const beforeSnapshot = orderBook.bids()
+    const emptyExhausted = orderBook.asks()
+    assert.deepStrictEqual(emptyExhausted.next(), { value: undefined, done: true })
+
+    orderBook.update({
+      bids: [
+        { price: 100, amount: 1 },
+        { price: 99, amount: 2 }
+      ],
+      asks: [{ price: 101, amount: 1 }],
+      exchange: 'binance',
+      isSnapshot: true,
+      localTimestamp: new Date(),
+      timestamp: new Date(),
+      symbol: 'BTCUSD',
+      type: 'book_change'
+    })
+
+    // Created before snapshot, consumed after snapshot -> observes current snapshot
+    assert.deepStrictEqual(beforeSnapshot.next(), { value: { price: 100, amount: 1 }, done: false })
+    assert.deepStrictEqual(beforeSnapshot.next(), { value: { price: 99, amount: 2 }, done: false })
+    assert.deepStrictEqual(beforeSnapshot.next(), { value: undefined, done: true })
+    // Already completed iterator stays done even after new updates
+    assert.deepStrictEqual(emptyExhausted.next(), { value: undefined, done: true })
+
+    // Native ES2025 iterator helpers and early close via break / return()
+    assert.deepStrictEqual((orderBook.bids() as IteratorObject<unknown>).take(1).toArray(), [{ price: 100, amount: 1 }])
+
+    const earlyClosed = orderBook.bids()
+    for (const level of earlyClosed) {
+      assert.deepStrictEqual(level, { price: 100, amount: 1 })
+      break
+    }
+    assert.deepStrictEqual(earlyClosed.next(), { value: undefined, done: true })
+
+    const closedBeforeStart = orderBook.bids()
+    assert.deepStrictEqual(closedBeforeStart.return?.(), { value: undefined, done: true })
+    assert.deepStrictEqual(closedBeforeStart.next(), { value: undefined, done: true })
+  })
+
+  test('accepts truthy removeCrossedLevels and keeps clearing crossed levels if callback mutates copies', () => {
+    const truthyBook = new OrderBook({ removeCrossedLevels: 1 as any })
+    truthyBook.update({
+      bids: [{ price: 100, amount: 1 }],
+      asks: [{ price: 99, amount: 1 }],
+      exchange: 'binance',
+      isSnapshot: true,
+      localTimestamp: new Date(),
+      timestamp: new Date(),
+      symbol: 'BTCUSD',
+      type: 'book_change'
+    })
+    assert.strictEqual(truthyBook.bestBid(), undefined)
+    assert.deepStrictEqual(truthyBook.bestAsk(), { price: 99, amount: 1 })
+
+    const mutatingBook = new OrderBook({
+      removeCrossedLevels: true,
+      onCrossedLevelRemoved: (_change, _beforeBid, afterBid) => {
+        if (afterBid !== undefined) {
+          ;(afterBid as any).price = 1
+        }
+      }
+    })
+    mutatingBook.update({
+      bids: [
+        { price: 103, amount: 1 },
+        { price: 102, amount: 1 },
+        { price: 100, amount: 1 }
+      ],
+      asks: [{ price: 101, amount: 1 }],
+      exchange: 'binance',
+      isSnapshot: true,
+      localTimestamp: new Date(),
+      timestamp: new Date(),
+      symbol: 'BTCUSD',
+      type: 'book_change'
+    })
+    assert.deepStrictEqual(mutatingBook.bestBid(), { price: 100, amount: 1 })
+    assert.deepStrictEqual(mutatingBook.bestAsk(), { price: 101, amount: 1 })
+  })
 })

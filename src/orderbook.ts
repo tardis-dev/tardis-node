@@ -12,7 +12,7 @@ export type OnLevelRemovedCB = (
 export class OrderBook {
   private readonly _bids = new PriceLevelTree(-1)
   private readonly _asks = new PriceLevelTree(1)
-  private readonly _removeCrossedLevels: boolean | undefined
+  private readonly _removeCrossedLevels: boolean
   private _onCrossedLevelRemovedCallbacks: Set<OnLevelRemovedCB> | undefined
 
   private _receivedInitialSnapshot = false
@@ -21,7 +21,7 @@ export class OrderBook {
     removeCrossedLevels,
     onCrossedLevelRemoved
   }: { removeCrossedLevels?: boolean; onCrossedLevelRemoved?: OnLevelRemovedCB } = {}) {
-    this._removeCrossedLevels = removeCrossedLevels
+    this._removeCrossedLevels = Boolean(removeCrossedLevels)
     if (onCrossedLevelRemoved !== undefined) {
       this._onCrossedLevelRemovedCallbacks = new Set([onCrossedLevelRemoved])
     }
@@ -35,135 +35,106 @@ export class OrderBook {
   }
 
   public update(bookChange: BookChange) {
-    // clear everything up, when snapshot received so we don't have stale levels by accident
     if (bookChange.isSnapshot) {
-      this._bids.clear()
-      this._asks.clear()
       this._receivedInitialSnapshot = true
-    }
-    // process updates as long as we've received initial snapshot, otherwise ignore such messages
-    if (this._receivedInitialSnapshot) {
-      applyPriceLevelChanges(this._asks, bookChange.asks)
-      applyPriceLevelChanges(this._bids, bookChange.bids)
+    } else if (this._receivedInitialSnapshot === false) {
+      return
     }
 
-    if (this._removeCrossedLevels) {
-      this._removeCrossedLevelsIfNeeded(bookChange)
-    }
+    updateOrderBookTrees(this._bids, this._asks, bookChange, this._removeCrossedLevels, this._onCrossedLevelRemovedCallbacks)
   }
 
   public bestBid() {
-    const result = this.bids().next()
-
-    if (result.done === false) {
-      return result.value
-    }
-    return undefined
+    return this._bids.first()
   }
 
   public bestAsk() {
-    const result = this.asks().next()
-
-    if (result.done === false) {
-      return result.value
-    }
-    return undefined
+    return this._asks.first()
   }
 
-  private _removeCrossedLevelsIfNeeded(bookChange: BookChange) {
-    let bestBid = this.bestBid()
-    let bestAsk = this.bestAsk()
-    let bookIsCrossed = bestBid !== undefined && bestAsk !== undefined && bestBid.price >= bestAsk.price
-    // if after update we have crossed order book (best bid >= best ask)
-    // it most likely means that exchange has not published delete message for the other side of the book
-    // more info:
-    // https://www.reddit.com/r/KrakenSupport/comments/d1a4nx/websocket_orderbook_receiving_wrong_bid_price_for/
-    // https://www.reddit.com/r/BitMEX/comments/8lbj9e/bidask_ledger_weirdness/
-    // https://twitter.com/coinarb/status/931260529993170944
+  public bids(): IterableIterator<BookPriceLevel> {
+    return this._bids.levels()
+  }
 
-    if (bookIsCrossed) {
-      // decide from which side of the book we should remove level so book isn't crossed anymore
-      // if current book update updated "best ask" it means we should remove "best bid" as exchange hasn't provided book change update
-      // that deletes it, and vice versa for for "best bids"
+  public asks(): IterableIterator<BookPriceLevel> {
+    return this._asks.levels()
+  }
+}
 
-      const shouldRemoveBestBid = bookChange.asks.some((s) => s.price === bestAsk!.price)
-
-      while (bookIsCrossed) {
-        if (shouldRemoveBestBid) {
-          this._removeBestBid()
-        } else {
-          this._removeBestAsk()
-        }
-
-        const newBestBid = this.bestBid()
-        const newBestAsk = this.bestAsk()
-        if (this._onCrossedLevelRemovedCallbacks !== undefined) {
-          for (const callback of this._onCrossedLevelRemovedCallbacks) {
-            callback(bookChange, bestBid, newBestBid, bestAsk, newBestAsk)
-          }
-        }
-
-        bestBid = newBestBid
-        bestAsk = newBestAsk
-        bookIsCrossed = bestBid !== undefined && bestAsk !== undefined && bestBid.price >= bestAsk.price
-      }
+// Shared by OrderBook and the book snapshot engine (not re-exported from index.ts).
+// Callers skip book changes that arrive before the initial snapshot. Returns true when crossed levels were removed.
+export function updateOrderBookTrees(
+  bids: PriceLevelTree,
+  asks: PriceLevelTree,
+  bookChange: BookChange,
+  removeCrossedLevels: boolean,
+  onCrossedLevelRemovedCallbacks: Iterable<OnLevelRemovedCB> | undefined
+): boolean {
+  if (bookChange.isSnapshot) {
+    asks.replaceFromSnapshot(bookChange.asks)
+    bids.replaceFromSnapshot(bookChange.bids)
+  } else {
+    if (bookChange.asks.length > 0) {
+      applyPriceLevelChanges(asks, bookChange.asks)
+    }
+    if (bookChange.bids.length > 0) {
+      applyPriceLevelChanges(bids, bookChange.bids)
     }
   }
 
-  private _removeBestAsk() {
-    const bestAsk = this.bestAsk()
-
-    if (bestAsk !== undefined) {
-      applyPriceLevelChanges(this._asks, [
-        {
-          price: bestAsk.price,
-          amount: 0
-        }
-      ])
-    }
+  // bestPrice is NaN for an empty side, which makes this comparison false
+  if (removeCrossedLevels && bids.bestPrice >= asks.bestPrice) {
+    removeCrossedLevelsFromBook(bids, asks, bookChange, onCrossedLevelRemovedCallbacks)
+    return true
   }
 
-  private _removeBestBid() {
-    const bestBid = this.bestBid()
+  return false
+}
 
-    if (bestBid !== undefined) {
-      applyPriceLevelChanges(this._bids, [
-        {
-          price: bestBid.price,
-          amount: 0
-        }
-      ])
-    }
-  }
-
-  public *bids(): IterableIterator<BookPriceLevel> {
-    const iterator = this._bids.iterator()
-    let level = iterator.next()
-
-    while (level !== null) {
-      yield level
-      level = iterator.next()
-    }
-  }
-
-  public *asks(): IterableIterator<BookPriceLevel> {
-    const iterator = this._asks.iterator()
-    let level = iterator.next()
-
-    while (level !== null) {
-      yield level
-      level = iterator.next()
+function applyPriceLevelChanges(tree: PriceLevelTree, priceLevelChanges: readonly BookPriceLevel[]) {
+  for (const priceLevel of priceLevelChanges) {
+    if (priceLevel.amount === 0) {
+      tree.remove(priceLevel.price)
+    } else {
+      tree.upsert(priceLevel.price, priceLevel.amount)
     }
   }
 }
 
-function applyPriceLevelChanges(tree: PriceLevelTree, priceLevelChanges: BookPriceLevel[]) {
-  for (const priceLevel of priceLevelChanges) {
-    if (priceLevel.amount === 0) {
-      tree.remove(priceLevel)
-      continue
+function removeCrossedLevelsFromBook(
+  bids: PriceLevelTree,
+  asks: PriceLevelTree,
+  bookChange: BookChange,
+  onCrossedLevelRemovedCallbacks: Iterable<OnLevelRemovedCB> | undefined
+) {
+  // if after update we have crossed order book (best bid >= best ask)
+  // it most likely means that exchange has not published delete message for the other side of the book
+  // more info:
+  // https://www.reddit.com/r/KrakenSupport/comments/d1a4nx/websocket_orderbook_receiving_wrong_bid_price_for/
+  // https://www.reddit.com/r/BitMEX/comments/8lbj9e/bidask_ledger_weirdness/
+  // https://twitter.com/coinarb/status/931260529993170944
+  //
+  // decide from which side of the book we should remove level so book isn't crossed anymore:
+  // if current book update updated "best ask" it means we should remove "best bid", and vice versa
+  const bestAskPrice = asks.bestPrice
+  const shouldRemoveBestBid = bookChange.asks.some((level) => level.price === bestAskPrice)
+
+  while (bids.bestPrice >= asks.bestPrice) {
+    const bestBidBefore = onCrossedLevelRemovedCallbacks !== undefined ? bids.first() : undefined
+    const bestAskBefore = onCrossedLevelRemovedCallbacks !== undefined ? asks.first() : undefined
+
+    if (shouldRemoveBestBid) {
+      bids.remove(bids.bestPrice)
+    } else {
+      asks.remove(asks.bestPrice)
     }
 
-    tree.upsert(priceLevel)
+    if (onCrossedLevelRemovedCallbacks !== undefined) {
+      const bestBidAfter = bids.first()
+      const bestAskAfter = asks.first()
+      for (const callback of onCrossedLevelRemovedCallbacks) {
+        callback(bookChange, bestBidBefore, bestBidAfter, bestAskBefore, bestAskAfter)
+      }
+    }
   }
 }

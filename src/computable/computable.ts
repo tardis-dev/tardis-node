@@ -1,6 +1,6 @@
 import { Disconnect, Exchange, NormalizedData } from '../types.ts'
 import { closeIterator, createManagedRealTimeIterator, isManagedRealTimeIterator } from '../realtimeiterator.ts'
-import { ComputableContext, createWithContext } from './context.ts'
+import { coalesceBookSnapshotFactories } from './booksnapshot.ts'
 
 export type Computable<T extends NormalizedData> = {
   readonly sourceDataTypes: string[]
@@ -14,7 +14,7 @@ async function* _compute<T extends ComputableFactory<any>[], U extends Normalize
   ...computables: T
 ): AsyncIterableIterator<T extends ComputableFactory<infer Z>[] ? (U extends Disconnect ? U | Z | Disconnect : U | Z) : never> {
   try {
-    const factory = new Computables(computables)
+    const computablesBySymbol = new Computables(coalesceBookSnapshotFactories(computables))
 
     for await (const message of messages) {
       // always pass through source message
@@ -22,18 +22,17 @@ async function* _compute<T extends ComputableFactory<any>[], U extends Normalize
 
       if (message.type === 'disconnect') {
         // reset all computables for given exchange if we've received disconnect for it
-        factory.reset(message.exchange)
+        computablesBySymbol.reset(message.exchange)
         continue
       }
 
       const normalizedMessage = message as NormalizedData
-      const id = normalizedMessage.name !== undefined ? `${normalizedMessage.symbol}:${normalizedMessage.name}` : normalizedMessage.symbol
+      const matched = computablesBySymbol.getMatched(normalizedMessage)
+      if (matched === undefined) {
+        continue
+      }
 
-      const computablesMap = factory.getOrCreate(normalizedMessage.exchange, id)
-      const computables = computablesMap[normalizedMessage.type]
-      if (!computables) continue
-
-      for (const computable of computables) {
+      for (const computable of matched) {
         for (const computedMessage of computable.compute(normalizedMessage)) {
           yield computedMessage
         }
@@ -57,48 +56,45 @@ export function compute<T extends ComputableFactory<any>[], U extends Normalized
   return iterator
 }
 
+type ComputablesByDataType = { [dataType: string]: Computable<any>[] }
+
 class Computables {
-  private _computables: {
-    [ex in Exchange]?: {
-      [key: string]: { [dataType: string]: Computable<any>[] }
-    }
-  } = {}
+  private readonly _computables = new Map<Exchange, Map<string, ComputablesByDataType>>()
 
-  constructor(private readonly _computablesFactories: ComputableFactory<any>[]) {}
+  constructor(private readonly _factories: ComputableFactory<any>[]) {}
 
-  getOrCreate(exchange: Exchange, id: string) {
-    if (this._computables[exchange] === undefined) {
-      this._computables[exchange] = {}
+  getMatched(message: NormalizedData): Computable<any>[] | undefined {
+    let bySymbol = this._computables.get(message.exchange)
+    if (bySymbol === undefined) {
+      bySymbol = new Map()
+      this._computables.set(message.exchange, bySymbol)
     }
 
-    if (this._computables[exchange]![id] === undefined) {
-      const context: ComputableContext = new Map()
-      this._computables[exchange]![id] = createComputablesMap(
-        this._computablesFactories.map((factory) => createWithContext(factory, context))
-      )
+    const symbolKey = message.name !== undefined ? `${message.symbol}:${message.name}` : message.symbol
+    let entry = bySymbol.get(symbolKey)
+    if (entry === undefined) {
+      entry = createComputablesMap(this._factories.map((factory) => factory()))
+      bySymbol.set(symbolKey, entry)
     }
 
-    return this._computables[exchange]![id]!
+    return entry[message.type]
   }
 
   reset(exchange: Exchange) {
-    this._computables[exchange] = undefined
+    this._computables.delete(exchange)
   }
 }
 
 function createComputablesMap(computables: Computable<any>[]) {
-  return computables.reduce(
-    (acc, computable) => {
-      computable.sourceDataTypes.forEach((dataType) => {
-        const existing = acc[dataType]
-        if (!existing) {
-          acc[dataType] = [computable]
-        } else {
-          acc[dataType].push(computable)
-        }
-      })
-      return acc
-    },
-    {} as { [dataType: string]: Computable<any>[] }
-  )
+  return computables.reduce((acc, computable) => {
+    computable.sourceDataTypes.forEach((dataType) => {
+      const existing = acc[dataType]
+      if (!existing) {
+        acc[dataType] = [computable]
+      } else {
+        acc[dataType].push(computable)
+      }
+    })
+    return acc
+  }, {} as ComputablesByDataType)
 }

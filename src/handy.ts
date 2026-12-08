@@ -1088,10 +1088,10 @@ export function decimalPlaces(n: number) {
 
 /**
  * Parses optional numeric fields where:
- * * `0` **is valid and preserved**
- * * `undefined`, `null`, `NaN`, `Infinity`, and `-Infinity` are treated as not valid and mapped to `undefined`
+ * * `0` and negative values **are valid and preserved**
+ * * `undefined`, `null`, `''`, `NaN`, `Infinity`, and `-Infinity` map to `undefined`
  *
- * Use for nullable/optional numeric fields such as open interest, funding rates, and greeks.
+ * Use for nullable/optional numeric fields such as open interest, option mark prices, funding rates, and greeks.
  */
 export function asNumberOrUndefined(val: string | number | undefined | null) {
   if (val === undefined || val === null || val === '') {
@@ -1107,22 +1107,37 @@ export function asNumberOrUndefined(val: string | number | undefined | null) {
 }
 
 /**
- * Parses optional numeric fields where:
- * * `0`, `undefined`, `null`, `NaN`, `Infinity`, and `-Infinity` are treated as not valid and mapped to `undefined`.
+ * Parses optional numeric fields where only strictly positive numbers (`> 0`) are valid.
+ * `0`, negative values, `undefined`, `null`, `''`, `NaN`, `Infinity`, and `-Infinity` map to `undefined`.
  *
- * Use for empty quote/top-of-book values that exchanges encode as zero.
+ * See `docs/NORMALIZED_MAPPING_GUIDELINES.md` for which fields allow `0` vs strictly `> 0`.
  */
-export function asNonZeroNumberOrUndefined(val: string | number | undefined | null) {
-  if (val === undefined || val === null || val === '' || val === 0) {
+export function asPositiveNumberOrUndefined(val: string | number | undefined | null) {
+  const asNumber = asNumberOrUndefined(val)
+  return asNumber !== undefined && asNumber > 0 ? asNumber : undefined
+}
+
+/**
+ * Parses a quote side (`price` + `amount`) as one pair.
+ * Returns `{ price, amount }` only when `amount > 0` and `price` is valid; otherwise `undefined`.
+ * Pass `{ allowNonPositivePrice: true }` for spreads and combos where `0` or negative prices are real.
+ */
+export function asQuoteSideOrUndefined(
+  rawPrice: string | number | undefined | null,
+  rawAmount: string | number | undefined | null,
+  options?: { allowNonPositivePrice?: boolean }
+): { price: number; amount: number } | undefined {
+  const amount = asPositiveNumberOrUndefined(rawAmount)
+  if (amount === undefined) {
     return
   }
 
-  if (typeof val === 'number') {
-    return Number.isFinite(val) ? val : undefined
+  const price = options?.allowNonPositivePrice ? asNumberOrUndefined(rawPrice) : asPositiveNumberOrUndefined(rawPrice)
+  if (price === undefined) {
+    return
   }
 
-  const asNumber = Number(val)
-  return Number.isFinite(asNumber) && asNumber !== 0 ? asNumber : undefined
+  return { price, amount }
 }
 
 export function upperCaseSymbols(symbols: string[]) {

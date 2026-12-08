@@ -1,4 +1,4 @@
-import { asNonZeroNumberOrUndefined, lowerCaseSymbols, upperCaseSymbols } from '../handy.ts'
+import { asNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined, lowerCaseSymbols, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, OptionSummary, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -285,10 +285,10 @@ class BinanceEuropeanOptionSummaryMapper implements Mapper<'binance-european-opt
 
     const underlyingIndex = `${base}USDT`
 
-    const bestBidPrice = asNonZeroNumberOrUndefined(optionInfo.bo)
-    const bestBidIV = bestBidPrice !== undefined ? asNonZeroNumberOrUndefined(optionInfo.b) : undefined
-    const bestAskPrice = asNonZeroNumberOrUndefined(optionInfo.ao)
-    const bestAskIV = bestAskPrice !== undefined ? asNonZeroNumberOrUndefined(optionInfo.a) : undefined
+    const bestBidPrice = asPositiveNumberOrUndefined(optionInfo.bo)
+    const bestBidIV = bestBidPrice !== undefined ? asPositiveNumberOrUndefined(optionInfo.b) : undefined
+    const bestAskPrice = asPositiveNumberOrUndefined(optionInfo.ao)
+    const bestAskIV = bestAskPrice !== undefined ? asPositiveNumberOrUndefined(optionInfo.a) : undefined
 
     const optionSummary: OptionSummary = {
       type: 'option_summary',
@@ -299,24 +299,24 @@ class BinanceEuropeanOptionSummaryMapper implements Mapper<'binance-european-opt
       expirationDate,
 
       bestBidPrice,
-      bestBidAmount: asNonZeroNumberOrUndefined(optionInfo.bq),
-      bestBidIV: bestBidIV === -1 ? undefined : bestBidIV,
+      bestBidAmount: asPositiveNumberOrUndefined(optionInfo.bq),
+      bestBidIV,
 
       bestAskPrice,
-      bestAskAmount: asNonZeroNumberOrUndefined(optionInfo.aq),
-      bestAskIV: bestAskIV === -1 ? undefined : bestAskIV,
+      bestAskAmount: asPositiveNumberOrUndefined(optionInfo.aq),
+      bestAskIV,
 
-      lastPrice: asNonZeroNumberOrUndefined(optionInfo.c),
+      lastPrice: asPositiveNumberOrUndefined(optionInfo.c),
 
       openInterest: this._openInterests.get(optionInfo.s),
 
-      markPrice: asNonZeroNumberOrUndefined(optionInfo.mp),
+      markPrice: asNumberOrUndefined(optionInfo.mp),
       markIV: undefined,
 
-      delta: asNonZeroNumberOrUndefined(optionInfo.d),
-      gamma: asNonZeroNumberOrUndefined(optionInfo.g),
-      vega: asNonZeroNumberOrUndefined(optionInfo.v),
-      theta: asNonZeroNumberOrUndefined(optionInfo.t),
+      delta: asNumberOrUndefined(optionInfo.d),
+      gamma: asNumberOrUndefined(optionInfo.g),
+      vega: asNumberOrUndefined(optionInfo.v),
+      theta: asNumberOrUndefined(optionInfo.t),
       rho: undefined,
 
       underlyingPrice: this._indexPrices.get(underlyingIndex),
@@ -403,18 +403,19 @@ class BinanceEuropeanOptionSummaryMapperV2 implements Mapper<'binance-european-o
       const isPut = optionType === 'P'
       const underlyingIndex = `${base}USDT`
 
-      const bestBidPrice = asNonZeroNumberOrUndefined(markData.bo)
-      const bestBidIV = bestBidPrice !== undefined ? asNonZeroNumberOrUndefined(markData.b) : undefined
-      const bestAskPrice = asNonZeroNumberOrUndefined(markData.ao)
-      const bestAskIV = bestAskPrice !== undefined ? asNonZeroNumberOrUndefined(markData.a) : undefined
+      const bid = asQuoteSideOrUndefined(markData.bo, markData.bq)
+      const ask = asQuoteSideOrUndefined(markData.ao, markData.aq)
+      // Keep master's price-only gate for IV; aligning option IV with side pairs is tracked in a follow-up PR.
+      const bestBidIV = asPositiveNumberOrUndefined(markData.bo) !== undefined ? asPositiveNumberOrUndefined(markData.b) : undefined
+      const bestAskIV = asPositiveNumberOrUndefined(markData.ao) !== undefined ? asPositiveNumberOrUndefined(markData.a) : undefined
 
-      const markPrice = asNonZeroNumberOrUndefined(markData.mp)
-      const markIV = asNonZeroNumberOrUndefined(markData.vo)
-      const delta = asNonZeroNumberOrUndefined(markData.d)
-      const gamma = asNonZeroNumberOrUndefined(markData.g)
-      const vega = asNonZeroNumberOrUndefined(markData.v)
-      const theta = asNonZeroNumberOrUndefined(markData.t)
-      const underlyingPrice = asNonZeroNumberOrUndefined(markData.i) // Index price is included in mark price data
+      const markPrice = asNumberOrUndefined(markData.mp)
+      const markIV = asPositiveNumberOrUndefined(markData.vo)
+      const delta = asNumberOrUndefined(markData.d)
+      const gamma = asNumberOrUndefined(markData.g)
+      const vega = asNumberOrUndefined(markData.v)
+      const theta = asNumberOrUndefined(markData.t)
+      const underlyingPrice = asPositiveNumberOrUndefined(markData.i) // Index price is included in mark price data
 
       const optionSummary: OptionSummary = {
         type: 'option_summary',
@@ -424,13 +425,13 @@ class BinanceEuropeanOptionSummaryMapperV2 implements Mapper<'binance-european-o
         strikePrice: Number(strikePrice),
         expirationDate,
 
-        bestBidPrice,
-        bestBidAmount: asNonZeroNumberOrUndefined(markData.bq),
-        bestBidIV: bestBidIV === -1 ? undefined : bestBidIV,
+        bestBidPrice: bid?.price,
+        bestBidAmount: bid?.amount,
+        bestBidIV,
 
-        bestAskPrice,
-        bestAskAmount: asNonZeroNumberOrUndefined(markData.aq),
-        bestAskIV: bestAskIV === -1 ? undefined : bestAskIV,
+        bestAskPrice: ask?.price,
+        bestAskAmount: ask?.amount,
+        bestAskIV,
 
         lastPrice: this._lastPrices.get(markData.s),
 

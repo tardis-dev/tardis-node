@@ -650,27 +650,42 @@ for (const response of [
   })
 }
 
-test('BingX spot book tickers preserve missing fields and zero amounts', () => {
+test('BingX spot book tickers treat a zero size as an absent side', () => {
   const mapper = normalizeBookTickers('bingx', localTimestamp)
-  const bidMessage = {
-    dataType: 'BTC-USDT@bookTicker',
-    data: { e: 'bookTicker', E: localTimestamp.valueOf(), s: 'BTC-USDT', b: '100', B: '0' }
+  // Recorded CAT-USDT frame (2026-12-01 03:00:13): ask size "0.00" next to the last ask price.
+  const message = {
+    code: 0,
+    data: { A: '0.00', B: '2891085.66', E: 1796094013351, a: '0.000001394', b: '0.000001389', e: 'bookTicker', s: 'CAT-USDT' },
+    dataType: 'CAT-USDT@bookTicker',
+    success: true,
+    timestamp: 1796094013351
   }
-  const [bidOnly] = [...mapper.map(bidMessage, localTimestamp)!]
-  assert.strictEqual(bidOnly.bidPrice, 100)
-  assert.strictEqual(bidOnly.bidAmount, 0)
-  assert.strictEqual(bidOnly.askPrice, undefined)
-  assert.strictEqual(bidOnly.askAmount, undefined)
+  const [bookTicker] = [...mapper.map(message, localTimestamp)!]
+  assert.strictEqual(bookTicker.bidPrice, 0.000001389)
+  assert.strictEqual(bookTicker.bidAmount, 2891085.66)
+  assert.strictEqual(bookTicker.askPrice, undefined)
+  assert.strictEqual(bookTicker.askAmount, undefined)
+})
 
-  const askMessage = {
-    dataType: 'BTC-USDT@bookTicker',
-    data: { e: 'bookTicker', E: localTimestamp.valueOf(), s: 'BTC-USDT', a: '101', A: '0' }
+test('BingX spot book changes clamp negative floating-point residue to zero (level removal)', () => {
+  const mapper = normalizeBookChanges('bingx', localTimestamp)
+  // Recorded CAT-USDT@incrDepth update (2026-12-01 03:00) with negative float residue (-7 * 2^-28).
+  const message = {
+    code: 0,
+    timestamp: 1796094000456,
+    dataType: 'CAT-USDT@incrDepth',
+    data: {
+      action: 'update',
+      lastUpdateId: 100,
+      bids: { '0.000001362': '9911893.5' },
+      asks: { '0.000001394': '-0.0000000260770320892334', '0.000001395': '2508024.3' }
+    }
   }
-  const [askOnly] = [...mapper.map(askMessage, localTimestamp)!]
-  assert.strictEqual(askOnly.bidPrice, undefined)
-  assert.strictEqual(askOnly.bidAmount, undefined)
-  assert.strictEqual(askOnly.askPrice, 101)
-  assert.strictEqual(askOnly.askAmount, 0)
+  const [bookChange] = [...mapper.map(message, localTimestamp)!]
+  assert.deepStrictEqual(bookChange.asks, [
+    { price: 0.000001394, amount: 0 },
+    { price: 0.000001395, amount: 2508024.3 }
+  ])
 })
 
 test('BingX futures retains zero-price empty-side handling', () => {

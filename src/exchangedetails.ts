@@ -54,6 +54,13 @@ type ChannelDetails = {
   apiVersion?: string
   additionalInfo?: string
   generated?: true
+  changes?: {
+    until: string
+    frequency?: string
+    sourceFor?: string[]
+    apiVersion?: string
+    generated?: true
+  }[]
 }
 
 type DataCenter = {

@@ -1,4 +1,4 @@
-import { asNonZeroNumberOrUndefined, asNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
+import { asPositiveNumberOrUndefined, asNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, DerivativeTicker, Exchange, Trade, BookTicker, Liquidation } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -137,6 +137,7 @@ class GateIOFuturesBookChangeMapper implements Mapper<'gate-io-futures', BookCha
 
   *map(depthMessage: GateIOFuturesOrderBookSnapshot | GateIOFuturesOrderBookUpdate, localTimestamp: Date): IterableIterator<BookChange> {
     if (depthMessage.event === 'all') {
+      // Legacy order_book empty placeholder snapshots carry t === 0 (added in 61ce384); skip to avoid wiping OrderBook.
       if (depthMessage.result.t === 0) {
         return
       }
@@ -207,7 +208,7 @@ class GateIOFuturesDerivativeTickerMapper implements Mapper<'gate-io-futures', D
 
       pendingTickerInfo.updateFundingRate(asNumberOrUndefined(futuresTicker.funding_rate))
       pendingTickerInfo.updatePredictedFundingRate(asNumberOrUndefined(futuresTicker.funding_rate_indicative))
-      const fundingNextApply = asNonZeroNumberOrUndefined(futuresTicker.funding_next_apply)
+      const fundingNextApply = asPositiveNumberOrUndefined(futuresTicker.funding_next_apply)
       if (fundingNextApply !== undefined) {
         pendingTickerInfo.updateFundingTimestamp(new Date(fundingNextApply * 1000))
       }

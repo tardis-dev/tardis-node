@@ -1,4 +1,4 @@
-import { asNonZeroNumberOrUndefined, parseμs } from '../handy.ts'
+import { asPositiveNumberOrUndefined, asQuoteSideOrUndefined, parseμs } from '../handy.ts'
 import { BookChange, BookTicker, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -168,11 +168,11 @@ const krakenBookTickerMapper: Mapper<'kraken', BookTicker> = {
       symbol: message[3],
       exchange: 'kraken',
 
-      askAmount: asNonZeroNumberOrUndefined(askVolume),
-      askPrice: asNonZeroNumberOrUndefined(ask),
+      askAmount: asPositiveNumberOrUndefined(askVolume),
+      askPrice: asPositiveNumberOrUndefined(ask),
 
-      bidPrice: asNonZeroNumberOrUndefined(bid),
-      bidAmount: asNonZeroNumberOrUndefined(bidVolume),
+      bidPrice: asPositiveNumberOrUndefined(bid),
+      bidAmount: asPositiveNumberOrUndefined(bidVolume),
       timestamp,
       localTimestamp: localTimestamp
     }
@@ -270,8 +270,13 @@ class KrakenV2BookChangeMapper implements Mapper<'kraken', BookChange> {
 
   *map(message: KrakenV2Book, localTimestamp: Date): IterableIterator<BookChange> {
     for (const book of message.data) {
-      const timestamp = new Date(book.timestamp)
-      timestamp.μs = parseμs(book.timestamp)
+      let timestamp = new Date(book.timestamp)
+      if (!(timestamp.valueOf() > 0)) {
+        // Never drop L2 book messages on epoch-0 or invalid event time so OrderBook never misses a reset or level change.
+        timestamp = localTimestamp
+      } else {
+        timestamp.μs = parseμs(book.timestamp)
+      }
 
       yield {
         type: 'book_change',
@@ -307,19 +312,23 @@ class KrakenV2BookTickerMapper implements Mapper<'kraken', BookTicker> {
   *map(message: KrakenV2Ticker, localTimestamp: Date): IterableIterator<BookTicker> {
     for (const tickerMessage of message.data) {
       const timestamp = new Date(tickerMessage.timestamp)
+      // Skip Kraken V2 epoch-0 ticker placeholders (e.g. inactive cancel_only pairs with zero quotes).
       if (timestamp.valueOf() === 0) {
         continue
       }
       timestamp.μs = parseμs(tickerMessage.timestamp)
 
+      const ask = asQuoteSideOrUndefined(tickerMessage.ask, tickerMessage.ask_qty)
+      const bid = asQuoteSideOrUndefined(tickerMessage.bid, tickerMessage.bid_qty)
+
       yield {
         type: 'book_ticker',
         symbol: tickerMessage.symbol,
         exchange: 'kraken',
-        askAmount: tickerMessage.ask_qty === 0 ? undefined : tickerMessage.ask_qty,
-        askPrice: tickerMessage.ask === 0 ? undefined : tickerMessage.ask,
-        bidPrice: tickerMessage.bid === 0 ? undefined : tickerMessage.bid,
-        bidAmount: tickerMessage.bid_qty === 0 ? undefined : tickerMessage.bid_qty,
+        askAmount: ask?.amount,
+        askPrice: ask?.price,
+        bidPrice: bid?.price,
+        bidAmount: bid?.amount,
         timestamp,
         localTimestamp
       }

@@ -1,4 +1,4 @@
-import { asNonZeroNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
+import { asNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { getOkexOptionsFamilyOrIndex, getOkexOptionsUnderlyingIndex } from '../okexsymbols.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
@@ -256,6 +256,7 @@ class OkexV5BookChangeMapper implements Mapper<OKEX_EXCHANGES, BookChange> {
 
       const timestamp = new Date(Number(message.ts))
 
+      // Same guard as V3 (533465a, 2020) against invalid OKX book updates with an epoch-0 timestamp.
       if (timestamp.valueOf() === 0) {
         continue
       }
@@ -357,11 +358,11 @@ class OkexV5BookTickerMapper implements Mapper<OKEX_EXCHANGES, BookTicker> {
         symbol: okexTicker.instId,
         exchange: this._exchange,
 
-        askAmount: asNonZeroNumberOrUndefined(okexTicker.askSz),
-        askPrice: asNonZeroNumberOrUndefined(okexTicker.askPx),
+        askAmount: asPositiveNumberOrUndefined(okexTicker.askSz),
+        askPrice: asPositiveNumberOrUndefined(okexTicker.askPx),
 
-        bidPrice: asNonZeroNumberOrUndefined(okexTicker.bidPx),
-        bidAmount: asNonZeroNumberOrUndefined(okexTicker.bidSz),
+        bidPrice: asPositiveNumberOrUndefined(okexTicker.bidPx),
+        bidAmount: asPositiveNumberOrUndefined(okexTicker.bidSz),
         timestamp: new Date(Number(okexTicker.ts)),
         localTimestamp: localTimestamp
       }
@@ -634,7 +635,7 @@ class OkexV5OptionSummaryMapper implements Mapper<'okex-options', OptionSummary>
       for (const dataMessage of message.data) {
         const indexTickerMessage = dataMessage as OkexV5IndexTickerMessage['data'][0]
 
-        const lastIndexPrice = asNonZeroNumberOrUndefined(indexTickerMessage.idxPx)
+        const lastIndexPrice = asPositiveNumberOrUndefined(indexTickerMessage.idxPx)
         if (lastIndexPrice !== undefined) {
           this._indexPrices.set(indexTickerMessage.instId, lastIndexPrice)
         }
@@ -646,7 +647,7 @@ class OkexV5OptionSummaryMapper implements Mapper<'okex-options', OptionSummary>
       for (const dataMessage of message.data) {
         const openInterestMessage = dataMessage as OkexV5OpenInterestMessage['data'][0]
 
-        const openInterestValue = asNonZeroNumberOrUndefined(openInterestMessage.oi)
+        const openInterestValue = asNumberOrUndefined(openInterestMessage.oi)
         if (openInterestValue !== undefined) {
           this._openInterests.set(openInterestMessage.instId, openInterestValue)
         }
@@ -658,7 +659,7 @@ class OkexV5OptionSummaryMapper implements Mapper<'okex-options', OptionSummary>
       for (const dataMessage of message.data) {
         const markPriceMessage = dataMessage as OkexV5MarkPriceMessage['data'][0]
 
-        const markPrice = asNonZeroNumberOrUndefined(markPriceMessage.markPx)
+        const markPrice = asNumberOrUndefined(markPriceMessage.markPx)
         if (markPrice !== undefined) {
           this._markPrices.set(markPriceMessage.instId, markPrice)
         }
@@ -694,6 +695,9 @@ class OkexV5OptionSummaryMapper implements Mapper<'okex-options', OptionSummary>
 
         const lastTickerInfo = this._tickers.get(summary.instId)
 
+        const bid = asQuoteSideOrUndefined(lastTickerInfo?.bidPx, lastTickerInfo?.bidSz)
+        const ask = asQuoteSideOrUndefined(lastTickerInfo?.askPx, lastTickerInfo?.askSz)
+
         const optionSummary: OptionSummary = {
           type: 'option_summary',
           symbol: summary.instId,
@@ -702,24 +706,24 @@ class OkexV5OptionSummaryMapper implements Mapper<'okex-options', OptionSummary>
           strikePrice,
           expirationDate,
 
-          bestBidPrice: asNonZeroNumberOrUndefined(lastTickerInfo?.bidPx),
-          bestBidAmount: asNonZeroNumberOrUndefined(lastTickerInfo?.bidSz),
-          bestBidIV: asNonZeroNumberOrUndefined(summary.bidVol),
+          bestBidPrice: bid?.price,
+          bestBidAmount: bid?.amount,
+          bestBidIV: asPositiveNumberOrUndefined(summary.bidVol),
 
-          bestAskPrice: asNonZeroNumberOrUndefined(lastTickerInfo?.askPx),
-          bestAskAmount: asNonZeroNumberOrUndefined(lastTickerInfo?.askSz),
-          bestAskIV: asNonZeroNumberOrUndefined(summary.askVol),
+          bestAskPrice: ask?.price,
+          bestAskAmount: ask?.amount,
+          bestAskIV: asPositiveNumberOrUndefined(summary.askVol),
 
-          lastPrice: asNonZeroNumberOrUndefined(lastTickerInfo?.last),
+          lastPrice: asPositiveNumberOrUndefined(lastTickerInfo?.last),
           openInterest: lastOpenInterest,
 
           markPrice: lastMarkPrice,
-          markIV: asNonZeroNumberOrUndefined(summary.markVol),
+          markIV: asPositiveNumberOrUndefined(summary.markVol),
 
-          delta: asNonZeroNumberOrUndefined(summary.delta),
-          gamma: asNonZeroNumberOrUndefined(summary.gamma),
-          vega: asNonZeroNumberOrUndefined(summary.vega),
-          theta: asNonZeroNumberOrUndefined(summary.theta),
+          delta: asNumberOrUndefined(summary.delta),
+          gamma: asNumberOrUndefined(summary.gamma),
+          vega: asNumberOrUndefined(summary.vega),
+          theta: asNumberOrUndefined(summary.theta),
           rho: undefined,
 
           underlyingPrice: lastUnderlyingPrice,
@@ -980,6 +984,7 @@ class OkexBookChangeMapper implements Mapper<OKEX_EXCHANGES, BookChange> {
 
       const timestamp = new Date(message.timestamp)
 
+      // Added in 533465a (2020) to skip invalid OKX book updates with an epoch-0 timestamp.
       if (timestamp.valueOf() === 0) {
         continue
       }
@@ -1109,6 +1114,8 @@ class OkexOptionSummaryMapper implements Mapper<'okex-options', OptionSummary> {
 
       const expirationDate = new Date(Date.UTC(+('20' + dateArray[1]), +dateArray[2] - 1, +dateArray[3], 8, 0, 0, 0))
       const lastUnderlyingPrice = this._indexPrices.get(summary.underlying)
+      const delta = asNumberOrUndefined(summary.delta)
+      const vega = asNumberOrUndefined(summary.vega)
 
       const optionSummary: OptionSummary = {
         type: 'option_summary',
@@ -1118,24 +1125,25 @@ class OkexOptionSummaryMapper implements Mapper<'okex-options', OptionSummary> {
         strikePrice,
         expirationDate,
 
-        bestBidPrice: asNonZeroNumberOrUndefined(summary.best_bid),
-        bestBidAmount: asNonZeroNumberOrUndefined(summary.best_bid_size),
-        bestBidIV: asNonZeroNumberOrUndefined(summary.bid_vol),
+        bestBidPrice: asPositiveNumberOrUndefined(summary.best_bid),
+        bestBidAmount: asPositiveNumberOrUndefined(summary.best_bid_size),
+        bestBidIV: asPositiveNumberOrUndefined(summary.bid_vol),
 
-        bestAskPrice: asNonZeroNumberOrUndefined(summary.best_ask),
-        bestAskAmount: asNonZeroNumberOrUndefined(summary.best_ask_size),
-        bestAskIV: asNonZeroNumberOrUndefined(summary.ask_vol),
+        bestAskPrice: asPositiveNumberOrUndefined(summary.best_ask),
+        bestAskAmount: asPositiveNumberOrUndefined(summary.best_ask_size),
+        bestAskIV: asPositiveNumberOrUndefined(summary.ask_vol),
 
-        lastPrice: asNonZeroNumberOrUndefined(summary.last),
-        openInterest: asNonZeroNumberOrUndefined(summary.open_interest),
+        lastPrice: asPositiveNumberOrUndefined(summary.last),
+        openInterest: asNumberOrUndefined(summary.open_interest),
 
-        markPrice: asNonZeroNumberOrUndefined(summary.mark_price),
-        markIV: asNonZeroNumberOrUndefined(summary.mark_vol),
+        markPrice: asNumberOrUndefined(summary.mark_price),
+        markIV: asPositiveNumberOrUndefined(summary.mark_vol),
 
-        delta: asNonZeroNumberOrUndefined(summary.delta),
-        gamma: asNonZeroNumberOrUndefined(summary.gamma),
-        vega: asNonZeroNumberOrUndefined(summary.vega),
-        theta: asNonZeroNumberOrUndefined(summary.theta),
+        delta,
+        gamma: asNumberOrUndefined(summary.gamma),
+        // When OKX V3 sent empty or infinite greeks, vega still came as "0".
+        vega: vega === 0 && delta === undefined ? undefined : vega,
+        theta: asNumberOrUndefined(summary.theta),
         rho: undefined,
 
         underlyingPrice: lastUnderlyingPrice,
@@ -1225,11 +1233,11 @@ class OkexBookTickerMapper implements Mapper<OKEX_EXCHANGES, BookTicker> {
         symbol: okexTicker.instrument_id,
         exchange: this._exchange,
 
-        askAmount: asNonZeroNumberOrUndefined(okexTicker.best_ask_size),
-        askPrice: asNonZeroNumberOrUndefined(okexTicker.best_ask),
+        askAmount: asPositiveNumberOrUndefined(okexTicker.best_ask_size),
+        askPrice: asPositiveNumberOrUndefined(okexTicker.best_ask),
 
-        bidPrice: asNonZeroNumberOrUndefined(okexTicker.best_bid),
-        bidAmount: asNonZeroNumberOrUndefined(okexTicker.best_bid_size),
+        bidPrice: asPositiveNumberOrUndefined(okexTicker.best_bid),
+        bidAmount: asPositiveNumberOrUndefined(okexTicker.best_bid_size),
         timestamp: new Date(okexTicker.timestamp),
         localTimestamp: localTimestamp
       }
