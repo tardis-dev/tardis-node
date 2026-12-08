@@ -1,4 +1,11 @@
-import { asPositiveNumberOrUndefined, asNumberOrUndefined, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
+import {
+  asNonNegativeNumberOrUndefined,
+  asNumberOrUndefined,
+  asPositiveNumberOrUndefined,
+  asQuoteSideOrUndefined,
+  fromMicroSecondsToDate,
+  upperCaseSymbols
+} from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -92,14 +99,17 @@ class WhiteBitBookTickerMapper implements Mapper<'whitebit', BookTicker> {
         continue
       }
 
+      const bid = asQuoteSideOrUndefined(bidPrice, bidAmount)
+      const ask = asQuoteSideOrUndefined(askPrice, askAmount)
+
       yield {
         type: 'book_ticker',
         exchange: 'whitebit',
         symbol: symbol.toUpperCase(),
-        bidPrice: asPositiveNumberOrUndefined(bidPrice),
-        bidAmount: asPositiveNumberOrUndefined(bidAmount),
-        askPrice: asPositiveNumberOrUndefined(askPrice),
-        askAmount: asPositiveNumberOrUndefined(askAmount),
+        bidPrice: bid?.price,
+        bidAmount: bid?.amount,
+        askPrice: ask?.price,
+        askAmount: ask?.amount,
         timestamp: fromMicroSecondsToDate(Math.round(transactionTime * 1e6)),
         localTimestamp
       }
@@ -142,13 +152,13 @@ class WhiteBitDerivativeTickerMapper implements Mapper<'whitebit', DerivativeTic
       }
 
       this._symbolsWithTrades.add(symbol)
-      ticker.updateLastPrice(asNumberOrUndefined(latestTrade.price))
+      ticker.updateLastPrice(asPositiveNumberOrUndefined(latestTrade.price))
       return
     }
 
     if (method === 'futures_update') {
       // REST has no trade timestamp, so use its price only until a WebSocket trade has been accepted.
-      ticker.updateOpenInterest(asNumberOrUndefined(params[1].open_interest))
+      ticker.updateOpenInterest(asNonNegativeNumberOrUndefined(params[1].open_interest))
       if (!this._symbolsWithTrades.has(symbol)) {
         ticker.updateLastPrice(asPositiveNumberOrUndefined(params[1].last_price))
       }
@@ -156,7 +166,7 @@ class WhiteBitDerivativeTickerMapper implements Mapper<'whitebit', DerivativeTic
     }
 
     const [, markPrice, indexPrice, fundingRate, fundingTime, serverTime] = params
-    ticker.updateMarkPrice(asNumberOrUndefined(markPrice))
+    ticker.updateMarkPrice(asPositiveNumberOrUndefined(markPrice))
     ticker.updateIndexPrice(asPositiveNumberOrUndefined(indexPrice))
     // Markets that have not started trading report zero index price and funding fields.
     if (fundingTime > 0) {

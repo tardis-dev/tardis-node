@@ -1,4 +1,4 @@
-import { asPositiveNumberOrUndefined, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
+import { asQuoteSideOrUndefined, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -175,14 +175,17 @@ class GeminiV3BookTickerMapper implements Mapper<'gemini', BookTicker> {
   }
 
   *map(message: GeminiV3BookTicker, localTimestamp: Date): IterableIterator<BookTicker> {
+    const ask = asQuoteSideOrUndefined(message.a, message.A)
+    const bid = asQuoteSideOrUndefined(message.b, message.B)
+
     yield {
       type: 'book_ticker',
       symbol: message.s.toUpperCase(),
       exchange: 'gemini',
-      askAmount: asPositiveNumberOrUndefined(message.A),
-      askPrice: asPositiveNumberOrUndefined(message.a),
-      bidAmount: asPositiveNumberOrUndefined(message.B),
-      bidPrice: asPositiveNumberOrUndefined(message.b),
+      askAmount: ask?.amount,
+      askPrice: ask?.price,
+      bidAmount: bid?.amount,
+      bidPrice: bid?.price,
       timestamp: fromMicroSecondsToDate(Math.floor(message.E / 1000)),
       localTimestamp
     }

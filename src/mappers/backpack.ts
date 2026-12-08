@@ -1,4 +1,11 @@
-import { asNumberOrUndefined, CircularBuffer, fromMicroSecondsToDate } from '../handy.ts'
+import {
+  asNonNegativeNumberOrUndefined,
+  asNumberOrUndefined,
+  asPositiveNumberOrUndefined,
+  asQuoteSideOrUndefined,
+  CircularBuffer,
+  fromMicroSecondsToDate
+} from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
@@ -158,14 +165,17 @@ class BackpackBookTickerMapper implements Mapper<'backpack', BookTicker> {
     return [{ channel: 'bookTicker', symbols } as const]
   }
   *map({ data }: BackpackBookTickerMessage, localTimestamp: Date) {
+    const ask = asQuoteSideOrUndefined(data.a, data.A)
+    const bid = asQuoteSideOrUndefined(data.b, data.B)
+
     yield {
       type: 'book_ticker',
       exchange: 'backpack',
       symbol: data.s.toUpperCase(),
-      askPrice: asNumberOrUndefined(data.a),
-      askAmount: asNumberOrUndefined(data.A),
-      bidPrice: asNumberOrUndefined(data.b),
-      bidAmount: asNumberOrUndefined(data.B),
+      askPrice: ask?.price,
+      askAmount: ask?.amount,
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
       timestamp: fromMicroSecondsToDate(data.E),
       localTimestamp
     } as const
@@ -196,18 +206,18 @@ class BackpackDerivativeTickerMapper implements Mapper<'backpack', DerivativeTic
     // Ticker and open interest update cached state. markPrice owns output and its
     // microsecond event timestamp, avoiding regressions between independent channels.
     if (stream.startsWith('openInterest.')) {
-      ticker.updateOpenInterest(asNumberOrUndefined((data as BackpackOpenInterestMessage['data']).o))
+      ticker.updateOpenInterest(asNonNegativeNumberOrUndefined((data as BackpackOpenInterestMessage['data']).o))
       return
     }
 
     if (stream.startsWith('ticker.')) {
-      ticker.updateLastPrice(asNumberOrUndefined((data as BackpackTickerMessage['data']).c))
+      ticker.updateLastPrice(asPositiveNumberOrUndefined((data as BackpackTickerMessage['data']).c))
       return
     }
 
     const mark = data as BackpackMarkPriceMessage['data']
-    ticker.updateMarkPrice(asNumberOrUndefined(mark.p))
-    ticker.updateIndexPrice(asNumberOrUndefined(mark.i))
+    ticker.updateMarkPrice(asPositiveNumberOrUndefined(mark.p))
+    ticker.updateIndexPrice(asPositiveNumberOrUndefined(mark.i))
     ticker.updateFundingRate(asNumberOrUndefined(mark.f))
     ticker.updateFundingTimestamp(new Date(mark.n))
     ticker.updateTimestamp(fromMicroSecondsToDate(mark.E))

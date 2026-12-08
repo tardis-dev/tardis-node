@@ -2814,7 +2814,7 @@ exports[`map kucoin-futures messages 11`] = `
     "predictedFundingRate": undefined,
     "indexPrice": 39615.44,
     "markPrice": 39610.11,
-    "timestamp": "2024-01-24T04:00:00.000Z",
+    "timestamp": "2024-01-24T04:00:01.000Z",
     "localTimestamp": "2024-01-22T00:00:00.081Z"
   }
 ]
@@ -2833,7 +2833,7 @@ exports[`map kucoin-futures messages 12`] = `
     "predictedFundingRate": undefined,
     "indexPrice": 39615.44,
     "markPrice": 39610.11,
-    "timestamp": "2024-01-24T04:00:00.000Z",
+    "timestamp": "2024-01-24T04:00:01.000Z",
     "localTimestamp": "2024-01-22T00:00:00.081Z"
   }
 ]
@@ -2852,7 +2852,7 @@ exports[`map kucoin-futures messages 13`] = `
     "predictedFundingRate": undefined,
     "indexPrice": 39618,
     "markPrice": 39612.67,
-    "timestamp": "2024-01-24T04:00:00.000Z",
+    "timestamp": "2024-01-24T04:00:02.000Z",
     "localTimestamp": "2024-01-22T00:00:00.081Z"
   }
 ]
@@ -2871,7 +2871,7 @@ exports[`map kucoin-futures messages 14`] = `
     "predictedFundingRate": undefined,
     "indexPrice": 39618,
     "markPrice": 39612.67,
-    "timestamp": "2024-01-24T04:00:00.000Z",
+    "timestamp": "2024-01-24T04:00:02.000Z",
     "localTimestamp": "2024-01-22T00:00:00.081Z"
   }
 ]
@@ -2890,7 +2890,7 @@ exports[`map kucoin-futures messages 15`] = `
     "predictedFundingRate": undefined,
     "indexPrice": 39618,
     "markPrice": 39612.67,
-    "timestamp": "2024-01-24T04:00:00.000Z",
+    "timestamp": "2024-01-24T04:00:02.000Z",
     "localTimestamp": "2024-01-22T00:00:00.081Z"
   }
 ]
@@ -3672,22 +3672,7 @@ exports[`map woo-x legacy messages 1`] = `
 `;
 
 exports[`map woo-x legacy messages 10`] = `
-[
-  {
-    "type": "derivative_ticker",
-    "symbol": "PERP_BTC_USDT",
-    "exchange": "woo-x",
-    "lastPrice": 22703.97,
-    "openInterest": undefined,
-    "fundingRate": 0.00000782,
-    "fundingTimestamp": "2023-01-23T01:00:00.005Z",
-    "predictedFundingRate": undefined,
-    "indexPrice": 22708.44,
-    "markPrice": 22711.11,
-    "timestamp": "2023-01-23T00:00:59.820Z",
-    "localTimestamp": "2023-01-23T00:00:00.464Z"
-  }
-]
+[]
 `;
 
 exports[`map woo-x legacy messages 11`] = `
@@ -3696,14 +3681,14 @@ exports[`map woo-x legacy messages 11`] = `
     "type": "derivative_ticker",
     "symbol": "PERP_BTC_USDT",
     "exchange": "woo-x",
-    "lastPrice": 22703.97,
+    "lastPrice": undefined,
     "openInterest": 83.2241,
     "fundingRate": 0.00000782,
     "fundingTimestamp": "2023-01-23T01:00:00.005Z",
     "predictedFundingRate": undefined,
     "indexPrice": 22708.44,
     "markPrice": 22711.11,
-    "timestamp": "2023-01-23T00:00:59.820Z",
+    "timestamp": "2023-01-23T00:00:59.002Z",
     "localTimestamp": "2023-01-23T00:00:00.464Z"
   }
 ]
@@ -5903,10 +5888,10 @@ exports[`mappers > map bitfinex book ticker messages with trailing null placehol
     "type": "book_ticker",
     "symbol": "BTCUSD",
     "exchange": "bitfinex",
-    "askAmount": 1.22665447,
+    "askAmount": undefined,
     "askPrice": 71760,
     "bidPrice": 71741,
-    "bidAmount": 0.26742262,
+    "bidAmount": undefined,
     "timestamp": "2026-04-10T00:00:00.144Z",
     "localTimestamp": "2026-04-10T00:00:00.164Z"
   }
@@ -5919,10 +5904,10 @@ exports[`mappers > map bitfinex derivatives book ticker messages with trailing n
     "type": "book_ticker",
     "symbol": "BTCF0:USTF0",
     "exchange": "bitfinex-derivatives",
-    "askAmount": 6.16257014,
+    "askAmount": undefined,
     "askPrice": 71847,
     "bidPrice": 71800,
-    "bidAmount": 7.47322491,
+    "bidAmount": undefined,
     "timestamp": "2026-04-10T00:00:00.139Z",
     "localTimestamp": "2026-04-10T00:00:00.152Z"
   }
@@ -5939,11 +5924,11 @@ exports[`mappers > map bitfinex derivatives messages 10`] = `
     "type": "derivative_ticker",
     "symbol": "BTCF0:USTF0",
     "exchange": "bitfinex-derivatives",
-    "lastPrice": 9166.30324769,
+    "lastPrice": undefined,
     "openInterest": 3005.25851857,
     "fundingRate": 0,
     "fundingTimestamp": "2020-05-28T00:00:00.000Z",
-    "predictedFundingRate": -0.00001415,
+    "predictedFundingRate": undefined,
     "indexPrice": 9169.35,
     "markPrice": 9170.3525,
     "timestamp": "2020-05-27T16:27:00.986Z",
@@ -6030,11 +6015,11 @@ exports[`mappers > map bitfinex derivatives messages 2`] = `
     "type": "derivative_ticker",
     "symbol": "BTCF0:USTF0",
     "exchange": "bitfinex-derivatives",
-    "lastPrice": 173.535,
+    "lastPrice": undefined,
     "openInterest": undefined,
     "fundingRate": undefined,
     "fundingTimestamp": "2019-09-29T08:00:00.000Z",
-    "predictedFundingRate": 0,
+    "predictedFundingRate": undefined,
     "indexPrice": 173.57,
     "markPrice": undefined,
     "timestamp": "2019-09-29T00:00:01.369Z",
@@ -6069,11 +6054,11 @@ exports[`mappers > map bitfinex derivatives messages 4`] = `
     "type": "derivative_ticker",
     "symbol": "BTCF0:USTF0",
     "exchange": "bitfinex-derivatives",
-    "lastPrice": 8090.5,
+    "lastPrice": undefined,
     "openInterest": undefined,
     "fundingRate": 0.00196337,
     "fundingTimestamp": "2019-09-30T08:00:00.000Z",
-    "predictedFundingRate": 0.00000843,
+    "predictedFundingRate": undefined,
     "indexPrice": 8051.45,
     "markPrice": undefined,
     "timestamp": "2019-09-30T00:00:52.225Z",
@@ -6088,11 +6073,11 @@ exports[`mappers > map bitfinex derivatives messages 5`] = `
     "type": "derivative_ticker",
     "symbol": "BTCF0:USTF0",
     "exchange": "bitfinex-derivatives",
-    "lastPrice": 8192.7,
+    "lastPrice": undefined,
     "openInterest": undefined,
     "fundingRate": 0,
     "fundingTimestamp": "2019-10-08T08:00:00.000Z",
-    "predictedFundingRate": -1.4e-7,
+    "predictedFundingRate": undefined,
     "indexPrice": 8197.3,
     "markPrice": 8196.973333333333,
     "timestamp": "2019-10-08T00:00:32.311Z",
@@ -6107,11 +6092,11 @@ exports[`mappers > map bitfinex derivatives messages 6`] = `
     "type": "derivative_ticker",
     "symbol": "BTCF0:USTF0",
     "exchange": "bitfinex-derivatives",
-    "lastPrice": 8210.5,
+    "lastPrice": undefined,
     "openInterest": undefined,
     "fundingRate": 0,
     "fundingTimestamp": "2019-10-08T08:00:00.000Z",
-    "predictedFundingRate": 0.00000725,
+    "predictedFundingRate": undefined,
     "indexPrice": 8208.45,
     "markPrice": 8208.893333333333,
     "timestamp": "2019-10-08T00:14:59.520Z",
@@ -6186,10 +6171,10 @@ exports[`mappers > map bitfinex messages 13`] = `
     "type": "book_ticker",
     "symbol": "MATIC:BTC",
     "exchange": "bitfinex",
-    "askAmount": 197418.99101772,
+    "askAmount": undefined,
     "askPrice": 0.00002274,
     "bidPrice": 0.00002271,
-    "bidAmount": 657877.4673439099,
+    "bidAmount": undefined,
     "timestamp": "2021-10-11T00:00:36.166Z",
     "localTimestamp": "2019-08-01T00:00:02.496Z"
   }
@@ -8633,9 +8618,9 @@ exports[`mappers > map cryptofacilities messages 13`] = `
     "exchange": "cryptofacilities",
     "lastPrice": 196.85,
     "openInterest": 2239386,
-    "fundingRate": 7.94427729016e-7,
+    "fundingRate": 0.000156359265625,
     "fundingTimestamp": "2021-04-01T04:00:00.000Z",
-    "predictedFundingRate": 7.94427729016e-7,
+    "predictedFundingRate": 0.000156359265625,
     "indexPrice": 196.82,
     "markPrice": 197.05,
     "timestamp": "2021-04-01T00:00:00.598Z",
@@ -8657,6 +8642,20 @@ exports[`mappers > map cryptofacilities messages 13`] = `
 
 exports[`mappers > map cryptofacilities messages 14`] = `
 [
+  {
+    "type": "derivative_ticker",
+    "symbol": "PF_SUIUSD",
+    "exchange": "cryptofacilities",
+    "lastPrice": undefined,
+    "openInterest": 0,
+    "fundingRate": undefined,
+    "fundingTimestamp": undefined,
+    "predictedFundingRate": undefined,
+    "indexPrice": 1.3336,
+    "markPrice": 1.3336,
+    "timestamp": "2023-05-03T12:20:02.169Z",
+    "localTimestamp": "2019-09-01T00:00:01.275Z"
+  },
   {
     "type": "book_ticker",
     "symbol": "PF_SUIUSD",
@@ -8787,9 +8786,9 @@ exports[`mappers > map cryptofacilities messages 3`] = `
     "exchange": "cryptofacilities",
     "lastPrice": 60.35,
     "openInterest": 631360,
-    "fundingRate": 0.000001739491032443,
+    "fundingRate": 0.000104908704166667,
     "fundingTimestamp": "2019-04-01T04:00:00.000Z",
-    "predictedFundingRate": 0.000001739491032443,
+    "predictedFundingRate": 0.000104908704166667,
     "indexPrice": 60.31,
     "markPrice": 60.38,
     "timestamp": "2019-04-01T00:00:00.695Z",
@@ -8849,9 +8848,9 @@ exports[`mappers > map cryptofacilities messages 6`] = `
     "exchange": "cryptofacilities",
     "lastPrice": 64.34,
     "openInterest": 2074134,
-    "fundingRate": -8.92730506785e-7,
+    "fundingRate": -0.000057456135416667,
     "fundingTimestamp": "2019-09-01T04:00:00.000Z",
-    "predictedFundingRate": -0.000001509794776119,
+    "predictedFundingRate": -0.00009711,
     "indexPrice": 64.33,
     "markPrice": 64.295,
     "timestamp": "2019-09-01T00:00:52.217Z",
@@ -9013,9 +9012,9 @@ exports[`mappers > map delta messages 14`] = `
     "exchange": "delta",
     "lastPrice": undefined,
     "openInterest": undefined,
-    "fundingRate": 0.01,
+    "fundingRate": 0.0001,
     "fundingTimestamp": "2020-10-13T16:00:00.000000Z",
-    "predictedFundingRate": 0.010000000000000002,
+    "predictedFundingRate": 0.00010000000000000002,
     "indexPrice": undefined,
     "markPrice": undefined,
     "timestamp": "2020-10-13T10:34:07.941647Z",
@@ -9032,9 +9031,9 @@ exports[`mappers > map delta messages 15`] = `
     "exchange": "delta",
     "lastPrice": undefined,
     "openInterest": undefined,
-    "fundingRate": 0.01,
+    "fundingRate": 0.0001,
     "fundingTimestamp": "2020-10-13T16:00:00.000000Z",
-    "predictedFundingRate": 0.010000000000000002,
+    "predictedFundingRate": 0.00010000000000000002,
     "indexPrice": undefined,
     "markPrice": 11536.746127,
     "timestamp": "2020-10-13T10:34:12.946976Z",
@@ -9078,20 +9077,6 @@ exports[`mappers > map delta messages 17`] = `
     "price": 0.2,
     "amount": 215.45,
     "side": "buy",
-    "timestamp": "2021-03-31T14:04:59.982823Z",
-    "localTimestamp": "2020-10-14T00:00:01.275Z"
-  },
-  {
-    "type": "derivative_ticker",
-    "symbol": "DETO_USDT",
-    "exchange": "delta",
-    "lastPrice": 0.2,
-    "openInterest": undefined,
-    "fundingRate": undefined,
-    "fundingTimestamp": undefined,
-    "predictedFundingRate": undefined,
-    "indexPrice": undefined,
-    "markPrice": undefined,
     "timestamp": "2021-03-31T14:04:59.982823Z",
     "localTimestamp": "2020-10-14T00:00:01.275Z"
   }
@@ -9325,7 +9310,7 @@ exports[`mappers > map delta messages 5`] = `
     "exchange": "delta",
     "lastPrice": undefined,
     "openInterest": undefined,
-    "fundingRate": -0.01,
+    "fundingRate": -0.0001,
     "fundingTimestamp": undefined,
     "predictedFundingRate": undefined,
     "indexPrice": undefined,
@@ -9355,7 +9340,7 @@ exports[`mappers > map delta messages 6`] = `
     "exchange": "delta",
     "lastPrice": 9522,
     "openInterest": undefined,
-    "fundingRate": -0.01,
+    "fundingRate": -0.0001,
     "fundingTimestamp": undefined,
     "predictedFundingRate": undefined,
     "indexPrice": undefined,
@@ -9399,7 +9384,7 @@ exports[`mappers > map delta messages 8`] = `
     "exchange": "delta",
     "lastPrice": undefined,
     "openInterest": undefined,
-    "fundingRate": 0.08354928018352789,
+    "fundingRate": 0.0008354928018352789,
     "fundingTimestamp": undefined,
     "predictedFundingRate": undefined,
     "indexPrice": undefined,
@@ -9418,9 +9403,9 @@ exports[`mappers > map delta messages 9`] = `
     "exchange": "delta",
     "lastPrice": undefined,
     "openInterest": undefined,
-    "fundingRate": 0.010000000000000002,
+    "fundingRate": 0.00010000000000000002,
     "fundingTimestamp": "2020-07-22T08:00:00.000000Z",
-    "predictedFundingRate": 0.01,
+    "predictedFundingRate": 0.0001,
     "indexPrice": undefined,
     "markPrice": undefined,
     "timestamp": "2020-07-22T00:00:26.629157Z",
@@ -10104,7 +10089,7 @@ exports[`mappers > map deribit messages 7`] = `
     "bestBidIV": undefined,
     "bestAskPrice": undefined,
     "bestAskAmount": undefined,
-    "bestAskIV": 500,
+    "bestAskIV": undefined,
     "lastPrice": 0.0005,
     "openInterest": 0,
     "markPrice": 0,

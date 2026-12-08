@@ -54,6 +54,15 @@ export class BitfinexRealTimeFeed extends RealTimeFeedBase {
             }
           }
 
+          if (filter.channel === 'ticker') {
+            return {
+              event: 'subscribe',
+              channel: 'ticker',
+              // Bitfinex WS resolves unprefixed symbols for both trading pairs (t...) and funding currencies (f...).
+              symbol
+            }
+          }
+
           if (filter.channel === 'raw_book') {
             return {
               event: 'subscribe',

@@ -1,4 +1,11 @@
-import { asNumberOrUndefined, asPositiveNumberOrUndefined, CircularBuffer, upperCaseSymbols } from '../handy.ts'
+import {
+  asNonNegativeNumberOrUndefined,
+  asNumberOrUndefined,
+  asPositiveNumberOrUndefined,
+  asQuoteSideOrUndefined,
+  CircularBuffer,
+  upperCaseSymbols
+} from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, FilterForExchange, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -346,7 +353,7 @@ class HuobiDerivativeTickerMapper implements Mapper<'huobi-dm' | 'huobi-dm-swap'
       } else {
         // open interest message
         const openInterest = message.data[0]
-        pendingTickerInfo.updateOpenInterest(Number(openInterest.volume))
+        pendingTickerInfo.updateOpenInterest(asNonNegativeNumberOrUndefined(openInterest.volume))
         // Cache OI until the next basis or funding message; OI alone should not emit a ticker.
         return
       }
@@ -494,7 +501,10 @@ class HuobiOptionsSummaryMapper implements Mapper<'huobi-dm-options', OptionSumm
     if (message.ch.endsWith('.open_interest')) {
       const openInterestMessage = message as HuobiOptionsOpenInterestMessage
       for (const ioMessage of openInterestMessage.data) {
-        this._openInterest.set(ioMessage.contract_code, ioMessage.volume)
+        const openInterest = asNonNegativeNumberOrUndefined(ioMessage.volume)
+        if (openInterest !== undefined) {
+          this._openInterest.set(ioMessage.contract_code, openInterest)
+        }
       }
 
       return
@@ -515,6 +525,9 @@ class HuobiOptionsSummaryMapper implements Mapper<'huobi-dm-options', OptionSumm
     // Huobi sent mark_price 0 with all greeks 0 when it did not price an option; those zeros are not values.
     const greek = (value: number) => (markPrice !== undefined || value !== 0 ? asNumberOrUndefined(value) : undefined)
 
+    const bestBidPrice = asPositiveNumberOrUndefined(marketIndexMessage.data.bid_one)
+    const bestAskPrice = asPositiveNumberOrUndefined(marketIndexMessage.data.ask_one)
+
     const optionSummary: OptionSummary = {
       type: 'option_summary',
       symbol: marketIndexMessage.data.contract_code,
@@ -523,14 +536,14 @@ class HuobiOptionsSummaryMapper implements Mapper<'huobi-dm-options', OptionSumm
       strikePrice: Number(symbolParts[4]),
       expirationDate,
 
-      bestBidPrice: asPositiveNumberOrUndefined(marketIndexMessage.data.bid_one),
-
+      // option_market_index publishes top-of-book prices without sizes, so quote amounts stay undefined.
+      bestBidPrice,
       bestBidAmount: undefined,
-      bestBidIV: asPositiveNumberOrUndefined(marketIndexMessage.data.iv_bid_one),
+      bestBidIV: bestBidPrice !== undefined ? asPositiveNumberOrUndefined(marketIndexMessage.data.iv_bid_one) : undefined,
 
-      bestAskPrice: asPositiveNumberOrUndefined(marketIndexMessage.data.ask_one),
+      bestAskPrice,
       bestAskAmount: undefined,
-      bestAskIV: asPositiveNumberOrUndefined(marketIndexMessage.data.iv_ask_one),
+      bestAskIV: bestAskPrice !== undefined ? asPositiveNumberOrUndefined(marketIndexMessage.data.iv_ask_one) : undefined,
 
       lastPrice: asPositiveNumberOrUndefined(marketIndexMessage.data.last_price),
 
@@ -584,30 +597,34 @@ class HuobiBookTickerMapper implements Mapper<'huobi' | 'huobi-dm' | 'huobi-dm-s
       if (message.tick.quoteTime === 0) {
         return
       }
+      const ask = asQuoteSideOrUndefined(message.tick.ask, message.tick.askSize)
+      const bid = asQuoteSideOrUndefined(message.tick.bid, message.tick.bidSize)
       yield {
         type: 'book_ticker',
         symbol,
         exchange: this._exchange,
 
-        askAmount: asPositiveNumberOrUndefined(message.tick.askSize),
-        askPrice: asPositiveNumberOrUndefined(message.tick.ask),
+        askAmount: ask?.amount,
+        askPrice: ask?.price,
 
-        bidPrice: asPositiveNumberOrUndefined(message.tick.bid),
-        bidAmount: asPositiveNumberOrUndefined(message.tick.bidSize),
+        bidPrice: bid?.price,
+        bidAmount: bid?.amount,
         timestamp: new Date(message.tick.quoteTime),
         localTimestamp: localTimestamp
       }
     } else {
+      const ask = asQuoteSideOrUndefined(message.tick.ask?.[0], message.tick.ask?.[1])
+      const bid = asQuoteSideOrUndefined(message.tick.bid?.[0], message.tick.bid?.[1])
       yield {
         type: 'book_ticker',
         symbol,
         exchange: this._exchange,
 
-        askAmount: asPositiveNumberOrUndefined(message.tick.ask?.[1]),
-        askPrice: asPositiveNumberOrUndefined(message.tick.ask?.[0]),
+        askAmount: ask?.amount,
+        askPrice: ask?.price,
 
-        bidPrice: asPositiveNumberOrUndefined(message.tick.bid?.[0]),
-        bidAmount: asPositiveNumberOrUndefined(message.tick.bid?.[1]),
+        bidPrice: bid?.price,
+        bidAmount: bid?.amount,
         timestamp: new Date(message.tick.ts),
         localTimestamp: localTimestamp
       }

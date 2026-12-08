@@ -1,4 +1,10 @@
-import { fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
+import {
+  asNumberOrUndefined,
+  asPositiveNumberOrUndefined,
+  asQuoteSideOrUndefined,
+  fromMicroSecondsToDate,
+  upperCaseSymbols
+} from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -176,22 +182,30 @@ class DeltaDerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
   }
 
   *map(message: DeltaTrade | DeltaMarkPrice | DeltaFundingRate, localTimestamp: Date): IterableIterator<DerivativeTicker> {
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.symbol.replace('MARK:', ''), 'delta')
+    const symbol = message.symbol.replace('MARK:', '')
+    if (!isDerivative(symbol)) {
+      return
+    }
+    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'delta')
+    const parsePrice = allowsNonPositivePrice(symbol) ? asNumberOrUndefined : asPositiveNumberOrUndefined
 
     if (message.type === 'recent_trade' || message.type === 'all_trades') {
-      pendingTickerInfo.updateLastPrice(Number(message.price))
+      pendingTickerInfo.updateLastPrice(parsePrice(message.price))
     }
     if (message.type === 'mark_price') {
-      pendingTickerInfo.updateMarkPrice(Number(message.price))
+      pendingTickerInfo.updateMarkPrice(parsePrice(message.price))
     }
 
     if (message.type === 'funding_rate') {
-      if (message.funding_rate !== undefined) {
-        pendingTickerInfo.updateFundingRate(Number(message.funding_rate))
+      // Delta publishes funding rates in percentage points; normalized rates are fractions.
+      const fundingRate = asNumberOrUndefined(message.funding_rate)
+      if (fundingRate !== undefined) {
+        pendingTickerInfo.updateFundingRate(fundingRate / 100)
       }
 
-      if (message.predicted_funding_rate !== undefined) {
-        pendingTickerInfo.updatePredictedFundingRate(Number(message.predicted_funding_rate))
+      const predictedFundingRate = asNumberOrUndefined(message.predicted_funding_rate)
+      if (predictedFundingRate !== undefined) {
+        pendingTickerInfo.updatePredictedFundingRate(predictedFundingRate / 100)
       }
 
       if (message.next_funding_realization !== undefined) {
@@ -205,6 +219,18 @@ class DeltaDerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
       yield pendingTickerInfo.getSnapshot(localTimestamp)
     }
   }
+}
+
+const DELTA_SINGLE_OPTION_PREFIX = /^(?:C|P|B-C|B-P|TC|TP)-/
+const DELTA_SPOT_SYMBOL = /^(?!.*USD_)[A-Z0-9]+_(?:USDT|USDC|BTC|INR)$/
+
+function isDerivative(symbol: string) {
+  return !DELTA_SINGLE_OPTION_PREFIX.test(symbol) && !DELTA_SPOT_SYMBOL.test(symbol)
+}
+
+function allowsNonPositivePrice(symbol: string) {
+  // Spreads/combos (CS-/PS-) and interest rate swaps (IRS-) legitimately quote zero or negative prices.
+  return symbol.startsWith('CS-') || symbol.startsWith('PS-') || symbol.startsWith('IRS-')
 }
 
 class DeltaBookTickerMapper implements Mapper<'delta', BookTicker> {
@@ -224,14 +250,18 @@ class DeltaBookTickerMapper implements Mapper<'delta', BookTicker> {
   }
 
   *map(message: DeltaL1Message, localTimestamp: Date) {
+    const allowNonPositivePrice = allowsNonPositivePrice(message.symbol)
+    const ask = asQuoteSideOrUndefined(message.best_ask, message.ask_qty, { allowNonPositivePrice })
+    const bid = asQuoteSideOrUndefined(message.best_bid, message.bid_qty, { allowNonPositivePrice })
+
     const ticker: BookTicker = {
       type: 'book_ticker',
       symbol: message.symbol,
       exchange: 'delta',
-      askAmount: message.ask_qty !== undefined ? Number(message.ask_qty) : undefined,
-      askPrice: message.best_ask !== undefined ? Number(message.best_ask) : undefined,
-      bidPrice: message.best_bid !== undefined ? Number(message.best_bid) : undefined,
-      bidAmount: message.bid_qty !== undefined ? Number(message.bid_qty) : undefined,
+      askAmount: ask?.amount,
+      askPrice: ask?.price,
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
       timestamp: message.timestamp !== undefined ? fromMicroSecondsToDate(message.timestamp) : localTimestamp,
       localTimestamp: localTimestamp
     }

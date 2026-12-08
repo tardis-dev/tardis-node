@@ -1,9 +1,11 @@
-import { asPositiveNumberOrUndefined, asNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
+import { asNonNegativeNumberOrUndefined, asNumberOrUndefined, asPositiveNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, DerivativeTicker, Exchange, Trade, BookTicker, Liquidation } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 // https://www.gate.io/docs/futures/ws/index.html
+// On 2022-08-08 08:00 UTC Gate.io switched perpetuals to real-time funding and deprecated funding_rate_indicative.
+const GATE_IO_FUTURES_REALTIME_FUNDING_SWITCH_DATE = new Date('2022-08-08T08:00:00.000Z')
 
 export const gateIOFuturesMappers = exchangeMappers({
   'gate-io-futures': {
@@ -12,7 +14,13 @@ export const gateIOFuturesMappers = exchangeMappers({
       { until: new Date('2026-10-21T00:00:00.000Z'), use: () => new GateIOFuturesBookChangeMapper('gate-io-futures') },
       { use: () => new GateIOFuturesOrderBookV2Mapper() }
     ]),
-    derivativeTickers: () => new GateIOFuturesDerivativeTickerMapper(),
+    derivativeTickers: mapper([
+      {
+        until: GATE_IO_FUTURES_REALTIME_FUNDING_SWITCH_DATE,
+        use: () => new GateIOFuturesDerivativeTickerMapper({ mapPredictedFundingRate: true })
+      },
+      { use: () => new GateIOFuturesDerivativeTickerMapper({ mapPredictedFundingRate: false }) }
+    ]),
     bookTickers: () => new GateIOFuturesBookTickerMapper('gate-io-futures'),
     liquidations: () => new GateIOFuturesLiquidationsMapper()
   }
@@ -179,6 +187,11 @@ class GateIOFuturesBookChangeMapper implements Mapper<'gate-io-futures', BookCha
 
 class GateIOFuturesDerivativeTickerMapper implements Mapper<'gate-io-futures', DerivativeTicker> {
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  private readonly _mapPredictedFundingRate: boolean
+
+  constructor({ mapPredictedFundingRate }: { mapPredictedFundingRate: boolean }) {
+    this._mapPredictedFundingRate = mapPredictedFundingRate
+  }
 
   canHandle(message: GateIOFuturesTicker) {
     return message.channel === 'futures.tickers' && message.event === 'update'
@@ -207,18 +220,20 @@ class GateIOFuturesDerivativeTickerMapper implements Mapper<'gate-io-futures', D
       const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(futuresTicker.contract, 'gate-io-futures')
 
       pendingTickerInfo.updateFundingRate(asNumberOrUndefined(futuresTicker.funding_rate))
-      pendingTickerInfo.updatePredictedFundingRate(asNumberOrUndefined(futuresTicker.funding_rate_indicative))
+      if (this._mapPredictedFundingRate) {
+        pendingTickerInfo.updatePredictedFundingRate(asNumberOrUndefined(futuresTicker.funding_rate_indicative))
+      }
       const fundingNextApply = asPositiveNumberOrUndefined(futuresTicker.funding_next_apply)
       if (fundingNextApply !== undefined) {
         pendingTickerInfo.updateFundingTimestamp(new Date(fundingNextApply * 1000))
       }
-      pendingTickerInfo.updateIndexPrice(Number(futuresTicker.index_price))
-      pendingTickerInfo.updateMarkPrice(Number(futuresTicker.mark_price))
-      pendingTickerInfo.updateLastPrice(Number(futuresTicker.last))
+      pendingTickerInfo.updateIndexPrice(asPositiveNumberOrUndefined(futuresTicker.index_price))
+      pendingTickerInfo.updateMarkPrice(asPositiveNumberOrUndefined(futuresTicker.mark_price))
+      pendingTickerInfo.updateLastPrice(asPositiveNumberOrUndefined(futuresTicker.last))
       pendingTickerInfo.updateTimestamp(timestamp)
 
       if (futuresTicker.total_size !== undefined) {
-        pendingTickerInfo.updateOpenInterest(Number(futuresTicker.total_size))
+        pendingTickerInfo.updateOpenInterest(asNonNegativeNumberOrUndefined(futuresTicker.total_size))
       }
 
       if (pendingTickerInfo.hasChanged()) {
@@ -248,20 +263,20 @@ class GateIOFuturesBookTickerMapper implements Mapper<'gate-io-futures', BookTic
 
   *map(gateIoFuturesBookTickerMessage: GateIOFuturesBookTicker, localTimestamp: Date): IterableIterator<BookTicker> {
     const gateIoFuturesBookTicker = gateIoFuturesBookTickerMessage.result
-    const askAmount = Number(gateIoFuturesBookTicker.A)
-    const bidAmount = Number(gateIoFuturesBookTicker.B)
 
     if (gateIoFuturesBookTicker.t === 0) {
       return
     }
+    // Gate.io Futures marks an empty side with an empty price string (""); without X-Gate-Size-Decimal,
+    // real fractional sizes < 1 contract truncate to 0/"0", so price must not be cleared when size is 0.
     const ticker: BookTicker = {
       type: 'book_ticker',
       symbol: gateIoFuturesBookTicker.s,
       exchange: this._exchange,
-      askAmount: askAmount !== 0 ? askAmount : undefined,
-      askPrice: gateIoFuturesBookTicker.a !== '' ? Number(gateIoFuturesBookTicker.a) : undefined,
-      bidPrice: gateIoFuturesBookTicker.b !== '' ? Number(gateIoFuturesBookTicker.b) : undefined,
-      bidAmount: bidAmount !== 0 ? bidAmount : undefined,
+      askAmount: asPositiveNumberOrUndefined(gateIoFuturesBookTicker.A),
+      askPrice: asPositiveNumberOrUndefined(gateIoFuturesBookTicker.a),
+      bidPrice: asPositiveNumberOrUndefined(gateIoFuturesBookTicker.b),
+      bidAmount: asPositiveNumberOrUndefined(gateIoFuturesBookTicker.B),
       timestamp: gateIoFuturesBookTicker.t !== undefined ? new Date(gateIoFuturesBookTicker.t) : localTimestamp,
       localTimestamp: localTimestamp
     }

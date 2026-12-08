@@ -1,4 +1,4 @@
-import { asPositiveNumberOrUndefined, asQuoteSideOrUndefined } from '../handy.ts'
+import { asNonNegativeNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -17,19 +17,8 @@ export const deribitMappers = exchangeMappers({
 })
 
 function deribitCasing(symbols: string[]) {
-  return symbols.map((symbol) => {
-    if (symbol.endsWith('-C') || symbol.endsWith('-P')) {
-      const parts = symbol.split('-')
-      if (parts[2] !== undefined && parts[2].toUpperCase().includes('D')) {
-        parts[2] = parts[2].replace('D', 'd')
-        return parts.join('-')
-      } else {
-        return symbol.toUpperCase()
-      }
-    } else {
-      return symbol.toUpperCase()
-    }
-  })
+  // Normalized Deribit symbols are uppercase, while its API uses lowercase 'd' for decimal strikes (e.g. 1d02, 1d6_2d2).
+  return symbols.map((symbol) => symbol.toUpperCase().replace(/(?<=\d)D(?=\d)/g, 'd'))
 }
 
 const deribitTradesMapper: Mapper<'deribit', Trade> = {
@@ -156,12 +145,18 @@ class DeribitDerivativeTickerMapper implements Mapper<'deribit', DerivativeTicke
 
   *map(message: DeribitTickerMessage, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     const deribitTicker = message.params.data
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(deribitTicker.instrument_name, 'deribit')
+    // Deribit spot pairs (e.g., BTC_USDC) contain no '-'; exclude them so only derivatives (perpetuals, futures, spreads/combos) emit.
+    if (!deribitTicker.instrument_name.includes('-')) {
+      return
+    }
 
+    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(deribitTicker.instrument_name.toUpperCase(), 'deribit')
+
+    // Deribit perpetuals use continuous funding (no discrete fundingTimestamp or predictedFundingRate); current_funding is the instantaneous 8h-scaled rate.
     pendingTickerInfo.updateFundingRate(deribitTicker.current_funding)
     pendingTickerInfo.updateIndexPrice(deribitTicker.index_price)
     pendingTickerInfo.updateMarkPrice(deribitTicker.mark_price)
-    pendingTickerInfo.updateOpenInterest(deribitTicker.open_interest)
+    pendingTickerInfo.updateOpenInterest(asNonNegativeNumberOrUndefined(deribitTicker.open_interest))
     pendingTickerInfo.updateLastPrice(deribitTicker.last_price)
     pendingTickerInfo.updateTimestamp(new Date(deribitTicker.timestamp))
 
@@ -225,16 +220,16 @@ class DeribitOptionSummaryMapper implements Mapper<'deribit', OptionSummary> {
 
       bestBidPrice: bid?.price,
       bestBidAmount: bid?.amount,
-      bestBidIV: asPositiveNumberOrUndefined(optionInfo.bid_iv),
+      bestBidIV: bid !== undefined ? asPositiveNumberOrUndefined(optionInfo.bid_iv) : undefined,
 
       bestAskPrice: ask?.price,
       bestAskAmount: ask?.amount,
-      bestAskIV: asPositiveNumberOrUndefined(optionInfo.ask_iv),
+      bestAskIV: ask !== undefined ? asPositiveNumberOrUndefined(optionInfo.ask_iv) : undefined,
 
       lastPrice: asPositiveNumberOrUndefined(optionInfo.last_price),
-      openInterest: optionInfo.open_interest,
+      openInterest: asNonNegativeNumberOrUndefined(optionInfo.open_interest),
 
-      markPrice: optionInfo.mark_price,
+      markPrice: asNonNegativeNumberOrUndefined(optionInfo.mark_price),
       markIV: asPositiveNumberOrUndefined(optionInfo.mark_iv),
 
       delta: optionInfo.greeks.delta,

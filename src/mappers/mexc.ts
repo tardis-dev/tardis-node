@@ -1,5 +1,5 @@
 import { debug } from '../debug.ts'
-import { asNumberOrUndefined, CircularBuffer, upperCaseSymbols } from '../handy.ts'
+import { asQuoteSideOrUndefined, CircularBuffer, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookPriceLevel, BookTicker, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
@@ -214,14 +214,17 @@ export class MexcBookTickerMapper implements Mapper<'mexc', BookTicker> {
   }
 
   *map(message: MexcBookTickerMessage, localTimestamp: Date): IterableIterator<BookTicker> {
+    const ask = asQuoteSideOrUndefined(message.publicAggreBookTicker.askPrice, message.publicAggreBookTicker.askQuantity)
+    const bid = asQuoteSideOrUndefined(message.publicAggreBookTicker.bidPrice, message.publicAggreBookTicker.bidQuantity)
+
     yield {
       type: 'book_ticker',
       symbol: message.symbol,
       exchange: 'mexc',
-      askAmount: asNumberOrUndefined(message.publicAggreBookTicker.askQuantity),
-      askPrice: asNumberOrUndefined(message.publicAggreBookTicker.askPrice),
-      bidAmount: asNumberOrUndefined(message.publicAggreBookTicker.bidQuantity),
-      bidPrice: asNumberOrUndefined(message.publicAggreBookTicker.bidPrice),
+      askAmount: ask?.amount,
+      askPrice: ask?.price,
+      bidAmount: bid?.amount,
+      bidPrice: bid?.price,
       timestamp: new Date(Number(message.sendTime)),
       localTimestamp
     }

@@ -1088,10 +1088,10 @@ export function decimalPlaces(n: number) {
 
 /**
  * Parses optional numeric fields where:
- * * `0` and negative values **are valid and preserved**
- * * `undefined`, `null`, `''`, `NaN`, `Infinity`, and `-Infinity` map to `undefined`
+ * * `0` and negative values **are valid and preserved** (`-0` is normalized to `0`)
+ * * `undefined`, `null`, `''`, whitespace-only strings, `NaN`, `Infinity`, and `-Infinity` map to `undefined`
  *
- * Use for nullable/optional numeric fields such as open interest, option mark prices, funding rates, and greeks.
+ * Use for nullable/optional numeric fields such as funding rates, greeks, and spread/combo prices.
  */
 export function asNumberOrUndefined(val: string | number | undefined | null) {
   if (val === undefined || val === null || val === '') {
@@ -1099,11 +1099,33 @@ export function asNumberOrUndefined(val: string | number | undefined | null) {
   }
 
   if (typeof val === 'number') {
-    return Number.isFinite(val) ? val : undefined
+    if (!Number.isFinite(val)) {
+      return
+    }
+    return val === 0 ? 0 : val
   }
 
   const asNumber = Number(val)
-  return Number.isFinite(asNumber) ? asNumber : undefined
+  if (!Number.isFinite(asNumber)) {
+    return
+  }
+
+  if (asNumber === 0) {
+    return val.trim() === '' ? undefined : 0
+  }
+
+  return asNumber
+}
+
+/**
+ * Parses optional numeric fields where `0` and positive values (`>= 0`) are valid.
+ * Negative values, `undefined`, `null`, `''`, `NaN`, `Infinity`, and `-Infinity` map to `undefined`.
+ *
+ * Use for non-negative fields such as `openInterest` and option `markPrice`.
+ */
+export function asNonNegativeNumberOrUndefined(val: string | number | undefined | null) {
+  const asNumber = asNumberOrUndefined(val)
+  return asNumber !== undefined && asNumber >= 0 ? asNumber : undefined
 }
 
 /**
@@ -1181,6 +1203,24 @@ export const fromMicroSecondsToDate = (micros: number) => {
   timestamp.μs = micros % 1000
 
   return timestamp
+}
+
+const NEW_YORK_HOUR_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/New_York',
+  hour: '2-digit',
+  hourCycle: 'h23'
+})
+
+/**
+ * Returns the UTC Date corresponding to `nyHour:00` in `America/New_York` (handling EDT/EST)
+ * for a given calendar date (`monthIndex` is 0-based, matching `Date.UTC`).
+ */
+export function getNewYorkExpiryDate(year: number, monthIndex: number, day: number, nyHour: number) {
+  // Probe UTC at EDT offset (UTC-4) and adjust by the actual America/New_York hour difference (+1h in EST).
+  const probeUtcHour = nyHour + 4
+  const probeMs = Date.UTC(year, monthIndex, day, probeUtcHour)
+  const observedNyHour = Number(NEW_YORK_HOUR_FORMATTER.format(new Date(probeMs)))
+  return new Date(Date.UTC(year, monthIndex, day, probeUtcHour + (nyHour - observedNyHour)))
 }
 
 export function onlyUnique(value: string, index: number, array: string[]) {

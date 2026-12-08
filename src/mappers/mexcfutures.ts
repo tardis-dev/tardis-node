@@ -1,5 +1,11 @@
 import { debug } from '../debug.ts'
-import { CircularBuffer, upperCaseSymbols } from '../handy.ts'
+import {
+  asNonNegativeNumberOrUndefined,
+  asNumberOrUndefined,
+  asPositiveNumberOrUndefined,
+  CircularBuffer,
+  upperCaseSymbols
+} from '../handy.ts'
 import { BookChange, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, isRealTime, mapper } from './registry.ts'
@@ -246,17 +252,16 @@ export class MexcFuturesDerivativeTickerMapper implements Mapper<'mexc-futures',
     const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.symbol, 'mexc-futures')
 
     if (message.channel === 'push.funding.rate') {
-      pendingTickerInfo.updateFundingRate(message.data.rate)
-      pendingTickerInfo.updateFundingTimestamp(
-        message.data.nextSettleTime !== undefined ? new Date(message.data.nextSettleTime) : undefined
-      )
+      pendingTickerInfo.updateFundingRate(asNumberOrUndefined(message.data.rate))
+      const nextSettleTime = asPositiveNumberOrUndefined(message.data.nextSettleTime)
+      pendingTickerInfo.updateFundingTimestamp(nextSettleTime !== undefined ? new Date(nextSettleTime) : undefined)
       return
     }
 
-    pendingTickerInfo.updateLastPrice(message.data.lastPrice)
-    pendingTickerInfo.updateOpenInterest(message.data.holdVol)
-    pendingTickerInfo.updateIndexPrice(message.data.indexPrice)
-    pendingTickerInfo.updateMarkPrice(message.data.fairPrice)
+    pendingTickerInfo.updateLastPrice(asPositiveNumberOrUndefined(message.data.lastPrice))
+    pendingTickerInfo.updateOpenInterest(asNonNegativeNumberOrUndefined(message.data.holdVol))
+    pendingTickerInfo.updateIndexPrice(asPositiveNumberOrUndefined(message.data.indexPrice))
+    pendingTickerInfo.updateMarkPrice(asPositiveNumberOrUndefined(message.data.fairPrice))
     pendingTickerInfo.updateTimestamp(new Date(message.data.timestamp))
 
     if (pendingTickerInfo.hasChanged()) {

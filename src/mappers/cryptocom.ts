@@ -1,4 +1,4 @@
-import { upperCaseSymbols } from '../handy.ts'
+import { asNonNegativeNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, Exchange, BookTicker, Trade, DerivativeTicker } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -111,15 +111,18 @@ class CryptoComBookTickerMapper implements Mapper<'crypto-com', BookTicker> {
 
   *map(message: CryptoComTickerMessage, localTimestamp: Date) {
     for (const item of message.result.data) {
+      // Historical spot ticker recordings omitted bs/ks; pair price and size whenever the size field is present.
+      const ask = item.ks !== undefined ? asQuoteSideOrUndefined(item.k, item.ks) : undefined
+      const bid = item.bs !== undefined ? asQuoteSideOrUndefined(item.b, item.bs) : undefined
       const bookTicker: BookTicker = {
         type: 'book_ticker',
         symbol: message.result.instrument_name,
         exchange: this._exchange,
 
-        askAmount: item.ks !== undefined && item.ks !== null ? Number(item.ks) : undefined,
-        askPrice: item.k !== undefined && item.k !== null ? Number(item.k) : undefined,
-        bidPrice: item.b !== undefined && item.b !== null ? Number(item.b) : undefined,
-        bidAmount: item.bs !== undefined && item.bs !== null ? Number(item.bs) : undefined,
+        askAmount: ask?.amount,
+        askPrice: item.ks !== undefined ? ask?.price : asPositiveNumberOrUndefined(item.k),
+        bidPrice: item.bs !== undefined ? bid?.price : asPositiveNumberOrUndefined(item.b),
+        bidAmount: bid?.amount,
         timestamp: new Date(item.t),
         localTimestamp: localTimestamp
       }
@@ -153,6 +156,8 @@ class CryptoComDerivativeTickerMapper implements Mapper<'crypto-com', Derivative
       return false
     }
 
+    // https://exchange-docs.crypto.com/exchange/v1/rest-ws/index.html#estimatedfunding-instrument_name
+    // estimatedfunding forecasts the hourly rate for the next 4-hour block rather than the following hourly settlement, so it is omitted and predictedFundingRate stays undefined.
     return (
       message.result.channel === 'ticker' ||
       message.result.channel === 'index' ||
@@ -181,10 +186,6 @@ class CryptoComDerivativeTickerMapper implements Mapper<'crypto-com', Derivative
       {
         channel: 'funding',
         symbols
-      } as const,
-      {
-        channel: 'estimatedfunding',
-        symbols
       } as const
     ]
 
@@ -192,12 +193,7 @@ class CryptoComDerivativeTickerMapper implements Mapper<'crypto-com', Derivative
   }
 
   *map(
-    message:
-      | CryptoComDerivativesTickerMessage
-      | CryptoComIndexMessage
-      | CryptoComMarkPriceMessage
-      | CryptoComFundingMessage
-      | CryptoComEstFundingMessage,
+    message: CryptoComDerivativesTickerMessage | CryptoComIndexMessage | CryptoComMarkPriceMessage | CryptoComFundingMessage,
     localTimestamp: Date
   ): IterableIterator<DerivativeTicker> {
     if (message.result.channel === 'index') {
@@ -216,9 +212,7 @@ class CryptoComDerivativeTickerMapper implements Mapper<'crypto-com', Derivative
       if (message.result.data[0].a !== null && message.result.data[0].a !== undefined) {
         pendingTickerInfo.updateLastPrice(Number(message.result.data[0].a))
       }
-      if (message.result.data[0].oi !== null && message.result.data[0].oi !== undefined) {
-        pendingTickerInfo.updateOpenInterest(Number(message.result.data[0].oi))
-      }
+      pendingTickerInfo.updateOpenInterest(asNonNegativeNumberOrUndefined(message.result.data[0].oi))
     }
 
     if (message.result.channel === 'mark') {
@@ -234,11 +228,6 @@ class CryptoComDerivativeTickerMapper implements Mapper<'crypto-com', Derivative
         nextFundingTimestamp.setUTCHours(nextFundingTimestamp.getUTCHours() + 1)
         nextFundingTimestamp.setUTCMinutes(0, 0, 0)
         pendingTickerInfo.updateFundingTimestamp(nextFundingTimestamp)
-      }
-    }
-    if (message.result.channel === 'estimatedfunding') {
-      if (message.result.data[0] && message.result.data[0].v !== null && message.result.data[0].v !== undefined) {
-        pendingTickerInfo.updatePredictedFundingRate(Number(message.result.data[0].v))
       }
     }
 
@@ -485,17 +474,5 @@ type CryptoComFundingMessage = {
     subscription: 'funding.BTCUSD-PERP'
     channel: 'funding'
     data: [{ v: '0.00000700'; t: 1653992579000 }]
-  }
-}
-
-type CryptoComEstFundingMessage = {
-  id: 1
-  method: 'subscribe'
-  code: 0
-  result: {
-    instrument_name: 'AAVEUSD-PERP'
-    subscription: 'estimatedfunding.AAVEUSD-PERP'
-    channel: 'estimatedfunding'
-    data: [{ v: '0.000039493'; t: 1727308799000 }]
   }
 }
