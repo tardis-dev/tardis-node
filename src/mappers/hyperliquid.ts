@@ -1,8 +1,9 @@
-import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
+import { BookChange, BookPriceLevel, BookTicker, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 const HYPERLIQUID_FAST_BOOK_SWITCH_DATE = new Date('2026-06-17T00:00:00.000Z')
+const HYPERLIQUID_L2_SWITCH_DATE = new Date('2026-12-14T00:00:00.000Z')
 // recorded live trades arrive within seconds of their block time (at most 13 s in sampled days of 2024-2026)
 const HYPERLIQUID_MAX_LIVE_TRADE_DELAY_MS = 30 * 1000
 
@@ -11,7 +12,8 @@ export const hyperliquidMappers = exchangeMappers({
     trades: () => new HyperliquidTradesMapper(),
     bookChanges: mapper([
       { until: HYPERLIQUID_FAST_BOOK_SWITCH_DATE, use: () => new HyperliquidBookChangeMapper('l2Book') },
-      { use: () => new HyperliquidBookChangeMapper('fastBook') }
+      { until: HYPERLIQUID_L2_SWITCH_DATE, use: () => new HyperliquidBookChangeMapper('fastBook') },
+      { use: () => new HyperliquidL2BookChangeMapper() }
     ]),
     derivativeTickers: () => new HyperliquidDerivativeTickerMapper(),
     bookTickers: () => new HyperliquidBookTickerMapper()
@@ -123,6 +125,106 @@ class HyperliquidBookChangeMapper implements Mapper<'hyperliquid', BookChange> {
   }
 }
 
+class HyperliquidL2BookChangeMapper implements Mapper<'hyperliquid', BookChange> {
+  private readonly _books = new Map<string, HyperliquidL2Book>()
+
+  canHandle(message: HyperliquidL2Message) {
+    return message.channel === 'l2'
+  }
+
+  getFilters(symbols: string[] = []) {
+    return [{ channel: 'l2', symbols: getSymbols(symbols) }]
+  }
+
+  *map({ data }: HyperliquidL2Message, localTimestamp: Date): IterableIterator<BookChange> {
+    // Hyperliquid sends incremental updates in `u` and full snapshots in `s`.
+    if ('u' in data) {
+      const book = this._books.get(data.u.c)
+      // Diffs can arrive after a snapshot that already covers their exchange timestamp.
+      if (book === undefined || data.u.t <= book.snapshotTime) {
+        return
+      }
+
+      const bid = this.applyUpdates(data.u, book.bid, 'bid')
+      const ask = this.applyUpdates(data.u, book.ask, 'ask')
+      const bookChange: BookChange = {
+        type: 'book_change',
+        symbol: data.u.c.toUpperCase(),
+        exchange: 'hyperliquid',
+        isSnapshot: false,
+        bids: bid.changes,
+        asks: ask.changes,
+        timestamp: new Date(data.u.t),
+        localTimestamp
+      }
+      this._books.set(data.u.c, {
+        snapshotTime: book.snapshotTime,
+        bid: bid.prices,
+        ask: ask.prices
+      })
+      yield bookChange
+      return
+    }
+
+    const bookChange: BookChange = {
+      type: 'book_change',
+      symbol: data.s.coin.toUpperCase(),
+      exchange: 'hyperliquid',
+      isSnapshot: true,
+      bids: data.s.levels[0].map(mapHyperliquidLevel),
+      asks: data.s.levels[1].map(mapHyperliquidLevel),
+      timestamp: new Date(data.s.time),
+      localTimestamp
+    }
+    this._books.set(data.s.coin, {
+      snapshotTime: data.s.time,
+      bid: bookChange.bids.map(({ price }) => price).sort((a, b) => b - a),
+      ask: bookChange.asks.map(({ price }) => price).sort((a, b) => a - b)
+    })
+    yield bookChange
+  }
+
+  private applyUpdates(diff: HyperliquidL2Diff, previousPrices: number[], side: 'bid' | 'ask') {
+    const updates = diff.l[side === 'bid' ? 0 : 1]
+    const removals = diff.r[side === 'bid' ? 0 : 1]
+    const changes: BookPriceLevel[] = []
+
+    if (updates.length === 0 && removals.length === 0) {
+      return {
+        prices: previousPrices,
+        changes
+      }
+    }
+
+    const prices = new Set(previousPrices)
+    // Every removal index refers to the same previous book, even when several levels are removed.
+    for (const index of removals) {
+      if (previousPrices[index] === undefined) {
+        throw new Error(`Hyperliquid l2 removal index ${index} is outside the previous book (${previousPrices.length} levels)`)
+      }
+      prices.delete(previousPrices[index])
+      changes.push({
+        price: previousPrices[index],
+        amount: 0
+      })
+    }
+
+    for (const { p, s } of updates) {
+      const price = Number(p)
+      prices.add(price)
+      changes.push({
+        price,
+        amount: Number(s)
+      })
+    }
+
+    return {
+      prices: [...prices].sort(side === 'bid' ? (a, b) => b - a : (a, b) => a - b),
+      changes
+    }
+  }
+}
+
 class HyperliquidBookTickerMapper implements Mapper<'hyperliquid', BookTicker> {
   canHandle(message: HyperliquidBboMessage) {
     return message.channel === 'bbo'
@@ -206,6 +308,11 @@ class HyperliquidDerivativeTickerMapper implements Mapper<'hyperliquid', Derivat
   }
 }
 
+type HyperliquidMessage<TChannel extends string, TData> = {
+  channel: TChannel
+  data: TData
+}
+
 type HyperliquidTradeMessage = {
   channel: 'trades'
   data: [
@@ -221,23 +328,43 @@ type HyperliquidTradeMessage = {
   ]
 }
 
-type HyperliquidWsBookMessage = {
-  channel: HyperliquidBookChannel
-  data: {
-    coin: 'ATOM'
-    time: 1730160007687
-    levels: [HyperliquidWsLevel[], HyperliquidWsLevel[]]
-    fast?: boolean
-  }
+type HyperliquidWsBookMessage = HyperliquidMessage<HyperliquidBookChannel, HyperliquidWsBook & { fast?: boolean }>
+
+/** @see https://hyperliquid.gitbook.io/hyperliquid-docs/for-developers/api/websocket/subscriptions#data-type-definitions */
+type HyperliquidL2Message = HyperliquidL2SnapshotMessage | HyperliquidL2UpdateMessage
+
+type HyperliquidL2SnapshotMessage = HyperliquidMessage<'l2', { s: HyperliquidWsBook }>
+type HyperliquidL2UpdateMessage = HyperliquidMessage<'l2', { u: HyperliquidL2Diff }>
+
+type HyperliquidWsBook = {
+  coin: string
+  time: number
+  levels: [bids: HyperliquidWsLevel[], asks: HyperliquidWsLevel[]]
+}
+
+type HyperliquidL2Book = {
+  snapshotTime: number
+  bid: number[]
+  ask: number[]
+}
+
+type HyperliquidL2Diff = {
+  c: string
+  t: number
+  /** Added or changed levels. */
+  l: [bids: HyperliquidL2LevelUpdate[], asks: HyperliquidL2LevelUpdate[]]
+  /** Indexes of removed levels in the previous book. */
+  r: [bids: number[], asks: number[]]
+}
+
+type HyperliquidL2LevelUpdate = {
+  /** Price. */
+  p: string
+  /** Size. */
+  s: string
 }
 
 type HyperliquidBookChannel = 'l2Book' | 'fastBook'
-
-type HyperliquidWsLevel = {
-  px: string // price
-  sz: string // size
-  n: number // number of orders
-}
 
 type HyperliquidBboMessage = {
   channel: 'bbo'
@@ -246,6 +373,15 @@ type HyperliquidBboMessage = {
     time: number
     bbo: [HyperliquidWsLevel, HyperliquidWsLevel]
   }
+}
+
+type HyperliquidWsLevel = {
+  /** price */
+  px: string
+  /** size */
+  sz: string
+  /** number of orders */
+  n: number
 }
 
 type HyperliquidContextMessage = {

@@ -1,3 +1,4 @@
+import { inflateRawSync } from 'node:zlib'
 import { Filter } from '../types.ts'
 import { RealTimeFeedBase } from './realtimefeed.ts'
 
@@ -12,6 +13,10 @@ export class HyperliquidRealTimeFeed extends RealTimeFeedBase {
         }
 
         return filter.symbols.map((symbol) => {
+          if (filter.channel === 'l2') {
+            return { method: 'subscribe', subscription: { type: 'l2', c: symbol } }
+          }
+
           const isFastBook = filter.channel === 'fastBook'
 
           return {
@@ -25,6 +30,18 @@ export class HyperliquidRealTimeFeed extends RealTimeFeedBase {
         })
       })
       .flatMap((f) => f)
+  }
+
+  protected override parseMessage(message: Buffer<ArrayBufferLike>) {
+    const parsed = super.parseMessage(message)
+    if (parsed.channel === 'l2' && typeof parsed.data.c === 'string') {
+      return {
+        ...parsed,
+        data: { u: JSON.parse(inflateRawSync(Buffer.from(parsed.data.c, 'base64')).toString()) }
+      }
+    }
+
+    return parsed
   }
 
   protected messageIsError(message: any): boolean {

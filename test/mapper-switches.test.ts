@@ -100,13 +100,27 @@ describe('mapper switches', () => {
     const afterSwitch = normalizeBookChanges('hyperliquid', switchDate)
     const data = { coin: 'BTC', time: switchDate.valueOf(), levels: [[], []] }
 
-    assert.deepStrictEqual(normalizeBookChanges.getSwitchDates('hyperliquid'), [switchDate])
     assert.deepStrictEqual(beforeSwitch.getFilters(['BTC']), [{ channel: 'l2Book', symbols: ['BTC'] }])
     assert.deepStrictEqual(afterSwitch.getFilters(['BTC']), [{ channel: 'fastBook', symbols: ['BTC'] }])
     assert.strictEqual(beforeSwitch.canHandle({ channel: 'l2Book', data }), true)
     assert.strictEqual(afterSwitch.canHandle({ channel: 'l2Book', data }), false)
     assert.strictEqual(afterSwitch.canHandle({ channel: 'l2Book', data: { ...data, fast: true } }), true)
     assert.strictEqual(afterSwitch.canHandle({ channel: 'fastBook', data: { ...data, fast: true } }), true)
+  })
+
+  test('Hyperliquid replay switches from fastBook to l2 at the December cutover', () => {
+    const switchDate = date('2026-12-14T00:00:00.000Z')
+    const beforeSwitch = normalizeBookChanges('hyperliquid', date('2026-12-13T23:59:59.999Z'))
+    const afterSwitch = normalizeBookChanges('hyperliquid', switchDate)
+    const symbols = ['XYZ:NVDA', '@107', 'KPEPE']
+    const apiSymbols = ['xyz:NVDA', '@107', 'kPEPE']
+
+    assert.deepStrictEqual(normalizeBookChanges.getSwitchDates('hyperliquid'), [date('2026-06-17T00:00:00.000Z'), switchDate])
+    assert.deepStrictEqual(beforeSwitch.getFilters(symbols), [{ channel: 'fastBook', symbols: apiSymbols }])
+    assert.deepStrictEqual(afterSwitch.getFilters(symbols), [{ channel: 'l2', symbols: apiSymbols }])
+    assert.strictEqual(beforeSwitch.canHandle({ channel: 'l2' }), false)
+    assert.strictEqual(afterSwitch.canHandle({ channel: 'fastBook' }), false)
+    assert.strictEqual(afterSwitch.canHandle({ channel: 'l2' }), true)
   })
 
   test('OKX replay follows the historical public book-channel windows', () => {
