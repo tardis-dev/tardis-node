@@ -313,9 +313,9 @@ type HyperliquidMessage<TChannel extends string, TData> = {
   data: TData
 }
 
-type HyperliquidTradeMessage = HyperliquidMessage<
-  'trades',
-  [
+type HyperliquidTradeMessage = {
+  channel: 'trades'
+  data: [
     {
       coin: string
       side: string
@@ -326,7 +326,7 @@ type HyperliquidTradeMessage = HyperliquidMessage<
       tid: number // ID unique across all assets
     }
   ]
->
+}
 
 type HyperliquidWsBookMessage = HyperliquidMessage<HyperliquidBookChannel, HyperliquidWsBook & { fast?: boolean }>
 
@@ -366,14 +366,14 @@ type HyperliquidL2LevelUpdate = {
 
 type HyperliquidBookChannel = 'l2Book' | 'fastBook'
 
-type HyperliquidBboMessage = HyperliquidMessage<
-  'bbo',
-  {
+type HyperliquidBboMessage = {
+  channel: 'bbo'
+  data: {
     coin: string
     time: number
     bbo: [HyperliquidWsLevel, HyperliquidWsLevel]
   }
->
+}
 
 type HyperliquidWsLevel = {
   /** price */
@@ -384,9 +384,9 @@ type HyperliquidWsLevel = {
   n: number
 }
 
-type HyperliquidContextMessage = HyperliquidMessage<
-  'activeAssetCtx',
-  {
+type HyperliquidContextMessage = {
+  channel: 'activeAssetCtx'
+  data: {
     coin: 'RENDER'
     ctx: {
       funding: '0.0000125'
@@ -400,4 +400,4 @@ type HyperliquidContextMessage = HyperliquidMessage<
       impactPxs: ['4.9176', '4.9191']
     }
   }
->
+}
