@@ -14,7 +14,7 @@ Use [ticker setters](#cached-state) for derivative tickers. For other fields, ch
 
 `Number` turns null and blank strings into zero. Use the optional parsers for fields that can be absent or invalid.
 
-For quotes, pass price first and amount second. Set the boolean `allowNonPositivePrice` in the third argument only for instruments that can trade at zero or below.
+For quotes, pass price first and amount second. For instruments that can trade at zero or below, pass `{ allowNonPositivePrice: true }` as the third argument.
 
 ## Cached State
 
