@@ -7,7 +7,7 @@ For `derivative_ticker`, start with [Cached State](#cached-state). For other out
 | Normalized field                                 | Parser                                  | If missing, `null`, `""`, or non-finite |
 | ------------------------------------------------ | --------------------------------------- | --------------------------------------- |
 | `number` (trade price/amount, L2 levels, strike) | `Number(value)`                         | wrong result (`0` or `NaN`)             |
-| `number \| undefined`, `0` is real               | `asNumberOrUndefined(value)`            | `undefined`                             |
+| `number \| undefined`, any finite number         | `asNumberOrUndefined(value)`            | `undefined`                             |
 | `number \| undefined`, only `>= 0` is real       | `asNonNegativeNumberOrUndefined(value)` | `undefined` (also for `< 0`)            |
 | `number \| undefined`, only `> 0` is real        | `asPositiveNumberOrUndefined(value)`    | `undefined` (also for `0` and `< 0`)    |
 | Bid or ask pair (price and amount)               | `asQuoteSideOrUndefined(price, amount)` | `undefined` side                        |
