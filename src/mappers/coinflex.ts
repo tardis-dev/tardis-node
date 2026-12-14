@@ -110,18 +110,13 @@ class CoinflexDerivativeTickerMapper implements Mapper<'coinflex', DerivativeTic
         continue
       }
 
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(ticker.marketCode, 'coinflex')
+      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(ticker.marketCode, 'coinflex', {
+        allowNonPositivePrice: /-(REPO|SPR|Rate)-/.test(ticker.marketCode)
+      })
 
-      if (ticker.markPrice !== undefined) {
-        pendingTickerInfo.updateMarkPrice(Number(ticker.markPrice))
-      }
-
-      if (ticker.openInterest !== undefined) {
-        pendingTickerInfo.updateOpenInterest(Number(ticker.openInterest))
-      }
-      if (ticker.last !== undefined) {
-        pendingTickerInfo.updateLastPrice(Number(ticker.last))
-      }
+      pendingTickerInfo.updateMarkPrice(ticker.markPrice)
+      pendingTickerInfo.updateOpenInterest(ticker.openInterest)
+      pendingTickerInfo.updateLastPrice(ticker.last)
 
       pendingTickerInfo.updateTimestamp(new Date(Number(ticker.timestamp)))
 

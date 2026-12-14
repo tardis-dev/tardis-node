@@ -196,19 +196,19 @@ class BackpackDerivativeTickerMapper implements Mapper<'backpack', DerivativeTic
     // Ticker and open interest update cached state. markPrice owns output and its
     // microsecond event timestamp, avoiding regressions between independent channels.
     if (stream.startsWith('openInterest.')) {
-      ticker.updateOpenInterest(asNumberOrUndefined((data as BackpackOpenInterestMessage['data']).o))
+      ticker.updateOpenInterest((data as BackpackOpenInterestMessage['data']).o)
       return
     }
 
     if (stream.startsWith('ticker.')) {
-      ticker.updateLastPrice(asNumberOrUndefined((data as BackpackTickerMessage['data']).c))
+      ticker.updateLastPrice((data as BackpackTickerMessage['data']).c)
       return
     }
 
     const mark = data as BackpackMarkPriceMessage['data']
-    ticker.updateMarkPrice(asNumberOrUndefined(mark.p))
-    ticker.updateIndexPrice(asNumberOrUndefined(mark.i))
-    ticker.updateFundingRate(asNumberOrUndefined(mark.f))
+    ticker.updateMarkPrice(mark.p)
+    ticker.updateIndexPrice(mark.i)
+    ticker.updateFundingRate(mark.f)
     ticker.updateFundingTimestamp(new Date(mark.n))
     ticker.updateTimestamp(fromMicroSecondsToDate(mark.E))
 

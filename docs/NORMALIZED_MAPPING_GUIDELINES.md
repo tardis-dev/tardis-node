@@ -40,10 +40,13 @@ Optional numeric fields (`number | undefined` in `src/types.ts`) are `undefined`
 | Field                                                   | `0`      | `< 0`                  |
 | ------------------------------------------------------- | -------- | ---------------------- |
 | `fundingRate`, `predictedFundingRate`, greeks           | real     | real                   |
-| `openInterest`, option `markPrice`                      | real     | as sent (not expected) |
+| `derivative_ticker.openInterest`                        | real     | no value               |
+| option `openInterest` and `markPrice`                   | real     | as sent (not expected) |
 | `lastPrice`, `indexPrice`, perpetual/future `markPrice` | no value | no value               |
 | spread and combo prices (`lastPrice`, `markPrice`)      | real     | real                   |
 | IV fields, `underlyingPrice`                            | no value | no value               |
+
+For a cached `derivative_ticker`, “no value” means the field stays unchanged or remains `undefined` until the first valid update. Pass raw values to the [numeric setters](EXCHANGE_NUMERIC_FIELDS.md#cached-state).
 
 Bid and ask sides (`book_ticker` and `option_summary`):
 

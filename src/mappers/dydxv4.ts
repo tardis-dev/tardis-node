@@ -1,4 +1,4 @@
-import { upperCaseSymbols } from '../handy.ts'
+import { asPositiveNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, DerivativeTicker, Liquidation, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -136,7 +136,7 @@ class DydxV4DerivativeTickerMapper implements Mapper<'dydx-v4', DerivativeTicker
   *map(message: DydxMarketsSnapshot | DyDxMarketsUpdate | DyDxTrade, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     if (message.channel === 'v4_trades') {
       const pendingTickerInfo = this._getMarketTickerInfo(message.id)
-      pendingTickerInfo.updateLastPrice(Number(message.contents.trades[message.contents.trades.length - 1].price))
+      pendingTickerInfo.updateLastPrice(message.contents.trades[message.contents.trades.length - 1].price)
 
       return
     }
@@ -152,16 +152,9 @@ class DydxV4DerivativeTickerMapper implements Mapper<'dydx-v4', DerivativeTicker
 
         const pendingTickerInfo = this._getMarketTickerInfo(key)
 
-        if (marketInfo.oraclePrice !== undefined) {
-          pendingTickerInfo.updateMarkPrice(Number(marketInfo.oraclePrice))
-        }
-        if (marketInfo.openInterest !== undefined) {
-          pendingTickerInfo.updateOpenInterest(Number(marketInfo.openInterest))
-        }
-
-        if (marketInfo.nextFundingRate !== undefined) {
-          pendingTickerInfo.updateFundingRate(Number(marketInfo.nextFundingRate))
-        }
+        pendingTickerInfo.updateMarkPrice(marketInfo.oraclePrice)
+        pendingTickerInfo.updateOpenInterest(marketInfo.openInterest)
+        pendingTickerInfo.updateFundingRate(marketInfo.nextFundingRate)
 
         pendingTickerInfo.updateTimestamp(localTimestamp)
 
@@ -175,15 +168,14 @@ class DydxV4DerivativeTickerMapper implements Mapper<'dydx-v4', DerivativeTicker
       for (const key in message.contents.oraclePrices) {
         const oraclePriceInfo = (message.contents.oraclePrices as any)[key] as OraclePriceInfo
         if (this.pendingTickerInfoHelper.hasPendingTickerInfo(key) === false) {
-          if (oraclePriceInfo.oraclePrice !== undefined) {
-            this._unconfirmedOraclePrices.set(key, Number(oraclePriceInfo.oraclePrice))
+          const price = asPositiveNumberOrUndefined(oraclePriceInfo.oraclePrice)
+          if (price !== undefined) {
+            this._unconfirmedOraclePrices.set(key, price)
           }
           continue
         }
         const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(key, 'dydx-v4')
-        if (oraclePriceInfo.oraclePrice !== undefined) {
-          pendingTickerInfo.updateMarkPrice(Number(oraclePriceInfo.oraclePrice))
-        }
+        pendingTickerInfo.updateMarkPrice(oraclePriceInfo.oraclePrice)
         pendingTickerInfo.updateTimestamp(localTimestamp)
 
         if (pendingTickerInfo.hasChanged()) {

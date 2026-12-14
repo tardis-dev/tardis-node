@@ -217,14 +217,14 @@ class LighterDerivativeTickerMapper<T extends LighterExchange> implements Mapper
 
       const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(entry.market_id.toString(), this.exchange)
 
-      pendingTickerInfo.updateMarkPrice(asPositiveNumberOrUndefined(entry.mark_price))
-      pendingTickerInfo.updateIndexPrice(asPositiveNumberOrUndefined(entry.index_price))
+      pendingTickerInfo.updateMarkPrice(entry.mark_price)
+      pendingTickerInfo.updateIndexPrice(entry.index_price)
       // WS funding is an hourly percentage; normalized fundingRate is a decimal fraction.
       // https://docs.lighter.xyz/trading/funding#funding-rate-calculation
-      pendingTickerInfo.updateFundingRate(Number(entry.current_funding_rate) / 100)
+      pendingTickerInfo.updateFundingRate(entry.current_funding_rate, { scale: 100 })
       // Lighter sends last_trade_price 0 for markets without trades and sometimes for traded markets.
-      pendingTickerInfo.updateLastPrice(asPositiveNumberOrUndefined(entry.last_trade_price))
-      pendingTickerInfo.updateOpenInterest(Number(entry.open_interest))
+      pendingTickerInfo.updateLastPrice(entry.last_trade_price)
+      pendingTickerInfo.updateOpenInterest(entry.open_interest)
 
       if (pendingTickerInfo.hasChanged()) {
         pendingTickerInfo.updateTimestamp(new Date(message.timestamp))

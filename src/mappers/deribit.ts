@@ -156,7 +156,10 @@ class DeribitDerivativeTickerMapper implements Mapper<'deribit', DerivativeTicke
 
   *map(message: DeribitTickerMessage, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     const deribitTicker = message.params.data
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(deribitTicker.instrument_name, 'deribit')
+    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(deribitTicker.instrument_name, 'deribit', {
+      // Deribit can omit combo_state. Combo names include a strategy code, e.g. BTC-FS-27DEC26_PERP.
+      allowNonPositivePrice: /^[^-]+-[A-Za-z][A-Za-z0-9]*-/.test(deribitTicker.instrument_name)
+    })
 
     pendingTickerInfo.updateFundingRate(deribitTicker.current_funding)
     pendingTickerInfo.updateIndexPrice(deribitTicker.index_price)

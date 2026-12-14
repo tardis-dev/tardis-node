@@ -236,29 +236,16 @@ class BybitV5DerivativeTickerMapper implements Mapper<'bybit', DerivativeTicker>
 
     const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(instrumentInfo.symbol, 'bybit')
 
-    if (instrumentInfo.fundingRate !== undefined && instrumentInfo.fundingRate !== '') {
-      pendingTickerInfo.updateFundingRate(Number(instrumentInfo.fundingRate))
-    }
+    pendingTickerInfo.updateFundingRate(instrumentInfo.fundingRate)
 
     if (instrumentInfo.nextFundingTime !== undefined && instrumentInfo.nextFundingTime !== '') {
       pendingTickerInfo.updateFundingTimestamp(new Date(Number(instrumentInfo.nextFundingTime)))
     }
 
-    if (instrumentInfo.indexPrice !== undefined && instrumentInfo.indexPrice !== '') {
-      pendingTickerInfo.updateIndexPrice(Number(instrumentInfo.indexPrice))
-    }
-
-    if (instrumentInfo.markPrice !== undefined && instrumentInfo.markPrice !== '') {
-      pendingTickerInfo.updateMarkPrice(Number(instrumentInfo.markPrice))
-    }
-
-    if (instrumentInfo.openInterest !== undefined && instrumentInfo.openInterest !== '') {
-      pendingTickerInfo.updateOpenInterest(Number(instrumentInfo.openInterest))
-    }
-
-    if (instrumentInfo.lastPrice !== undefined && instrumentInfo.lastPrice !== '') {
-      pendingTickerInfo.updateLastPrice(Number(instrumentInfo.lastPrice))
-    }
+    pendingTickerInfo.updateIndexPrice(instrumentInfo.indexPrice)
+    pendingTickerInfo.updateMarkPrice(instrumentInfo.markPrice)
+    pendingTickerInfo.updateOpenInterest(instrumentInfo.openInterest)
+    pendingTickerInfo.updateLastPrice(instrumentInfo.lastPrice)
 
     pendingTickerInfo.updateTimestamp(new Date(message.ts))
 
@@ -570,54 +557,43 @@ class BybitDerivativeTickerMapper implements Mapper<'bybit', DerivativeTicker> {
     const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(instrumentInfo.symbol, 'bybit')
     const fundingRate = 'funding_rate_e6' in instrumentInfo ? instrumentInfo.funding_rate_e6 : instrumentInfo.fundingRateE6
 
-    pendingTickerInfo.updateFundingRate(fundingRate !== undefined ? Number(fundingRate) / 1000000 : undefined)
+    pendingTickerInfo.updateFundingRate(fundingRate, { scale: 1_000_000 })
 
     const predictedFundingRate =
       'predicted_funding_rate_e6' in instrumentInfo ? instrumentInfo.predicted_funding_rate_e6 : instrumentInfo.predictedFundingRateE6
 
-    pendingTickerInfo.updatePredictedFundingRate(predictedFundingRate !== undefined ? Number(predictedFundingRate) / 1000000 : undefined)
+    pendingTickerInfo.updatePredictedFundingRate(predictedFundingRate, { scale: 1_000_000 })
 
     const nextFundingTime = 'next_funding_time' in instrumentInfo ? instrumentInfo.next_funding_time : instrumentInfo.nextFundingTime
     pendingTickerInfo.updateFundingTimestamp(
       nextFundingTime !== undefined && new Date(nextFundingTime).valueOf() > 0 ? new Date(nextFundingTime) : undefined
     )
 
-    if (instrumentInfo.index_price !== undefined) {
-      pendingTickerInfo.updateIndexPrice(Number(instrumentInfo.index_price))
-    } else if (instrumentInfo.indexPrice !== undefined) {
-      pendingTickerInfo.updateIndexPrice(Number(instrumentInfo.indexPrice))
-    } else if (instrumentInfo.index_price_e4 !== undefined) {
-      pendingTickerInfo.updateIndexPrice(Number(instrumentInfo.index_price_e4) / 10000)
-    } else if (instrumentInfo.indexPriceE4 !== undefined) {
-      pendingTickerInfo.updateIndexPrice(Number(instrumentInfo.indexPriceE4) / 10000)
+    const indexPrice = instrumentInfo.index_price ?? instrumentInfo.indexPrice
+    if (indexPrice !== undefined) {
+      pendingTickerInfo.updateIndexPrice(indexPrice)
+    } else {
+      pendingTickerInfo.updateIndexPrice(instrumentInfo.index_price_e4 ?? instrumentInfo.indexPriceE4, { scale: 10_000 })
     }
 
-    if (instrumentInfo.mark_price !== undefined) {
-      pendingTickerInfo.updateMarkPrice(Number(instrumentInfo.mark_price))
-    } else if (instrumentInfo.markPrice !== undefined) {
-      pendingTickerInfo.updateMarkPrice(Number(instrumentInfo.markPrice))
-    } else if (instrumentInfo.mark_price_e4 !== undefined) {
-      pendingTickerInfo.updateMarkPrice(Number(instrumentInfo.mark_price_e4) / 10000)
-    } else if (instrumentInfo.markPriceE4 !== undefined) {
-      pendingTickerInfo.updateMarkPrice(Number(instrumentInfo.markPriceE4) / 10000)
+    const markPrice = instrumentInfo.mark_price ?? instrumentInfo.markPrice
+    if (markPrice !== undefined) {
+      pendingTickerInfo.updateMarkPrice(markPrice)
+    } else {
+      pendingTickerInfo.updateMarkPrice(instrumentInfo.mark_price_e4 ?? instrumentInfo.markPriceE4, { scale: 10_000 })
     }
 
     if (instrumentInfo.open_interest !== undefined) {
       pendingTickerInfo.updateOpenInterest(instrumentInfo.open_interest)
-    } else if (instrumentInfo.openInterestE8 !== undefined) {
-      pendingTickerInfo.updateOpenInterest(Number(instrumentInfo.openInterestE8) / 100000000)
-    } else if (instrumentInfo.open_interest_e8 !== undefined) {
-      pendingTickerInfo.updateOpenInterest(instrumentInfo.open_interest_e8 / 100000000)
+    } else {
+      pendingTickerInfo.updateOpenInterest(instrumentInfo.openInterestE8 ?? instrumentInfo.open_interest_e8, { scale: 100_000_000 })
     }
 
-    if (instrumentInfo.last_price !== undefined) {
-      pendingTickerInfo.updateLastPrice(Number(instrumentInfo.last_price))
-    } else if (instrumentInfo.lastPrice !== undefined) {
-      pendingTickerInfo.updateLastPrice(Number(instrumentInfo.lastPrice))
-    } else if (instrumentInfo.last_price_e4 !== undefined) {
-      pendingTickerInfo.updateLastPrice(Number(instrumentInfo.last_price_e4) / 10000)
-    } else if (instrumentInfo.lastPriceE4) {
-      pendingTickerInfo.updateLastPrice(Number(instrumentInfo.lastPriceE4) / 10000)
+    const lastPrice = instrumentInfo.last_price ?? instrumentInfo.lastPrice
+    if (lastPrice !== undefined) {
+      pendingTickerInfo.updateLastPrice(lastPrice)
+    } else {
+      pendingTickerInfo.updateLastPrice(instrumentInfo.last_price_e4 ?? instrumentInfo.lastPriceE4, { scale: 10_000 })
     }
 
     if (message.timestamp_e6 !== undefined) {

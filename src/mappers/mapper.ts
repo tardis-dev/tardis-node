@@ -1,3 +1,10 @@
+import {
+  asNonNegativeNumberOrUndefined,
+  asNumberOrUndefined,
+  asPositiveNumberOrUndefined,
+  type NumericInput,
+  type NumericOptions
+} from '../handy.ts'
 import { DerivativeTicker, Exchange, FilterForExchange, NormalizedData } from '../types.ts'
 
 export type Mapper<T extends Exchange, U extends NormalizedData> = {
@@ -22,15 +29,13 @@ export type MapperFactory<T extends Exchange, U extends NormalizedData> = ((exch
 
 type Writeable<T> = { -readonly [P in keyof T]: T[P] }
 
-const isNullOrUndefined = (input: number | Date | undefined | null): input is null | undefined => input === undefined || input === null
-
 export class PendingTickerInfoHelper {
   private readonly _pendingTickers: Map<string, PendingDerivativeTickerInfo> = new Map()
 
-  public getPendingTickerInfo(symbol: string, exchange: Exchange) {
+  public getPendingTickerInfo(symbol: string, exchange: Exchange, options?: { allowNonPositivePrice?: boolean }) {
     let pendingTickerInfo = this._pendingTickers.get(symbol)
     if (pendingTickerInfo === undefined) {
-      pendingTickerInfo = new PendingDerivativeTickerInfo(symbol, exchange)
+      pendingTickerInfo = new PendingDerivativeTickerInfo(symbol, exchange, options?.allowNonPositivePrice === true)
       this._pendingTickers.set(symbol, pendingTickerInfo)
     }
 
@@ -44,8 +49,10 @@ export class PendingTickerInfoHelper {
 class PendingDerivativeTickerInfo {
   private _pendingTicker: Writeable<DerivativeTicker>
   private _hasChanged: boolean
+  private readonly _asPrice: typeof asNumberOrUndefined
 
-  constructor(symbol: string, exchange: Exchange) {
+  constructor(symbol: string, exchange: Exchange, allowNonPositivePrice: boolean) {
+    this._asPrice = allowNonPositivePrice ? asNumberOrUndefined : asPositiveNumberOrUndefined
     this._pendingTicker = {
       type: 'derivative_ticker',
       symbol,
@@ -68,24 +75,32 @@ class PendingDerivativeTickerInfo {
     return this._pendingTicker.fundingTimestamp
   }
 
-  public updateOpenInterest(openInterest: number | undefined | null) {
-    this._updateNumber('openInterest', openInterest)
+  // Numeric setters report whether the input was valid, even if unchanged. Only changes trigger a snapshot.
+  public updateOpenInterest(value: NumericInput, options?: NumericOptions) {
+    return this._updateNumber('openInterest', asNonNegativeNumberOrUndefined(value, options))
   }
 
-  public updateMarkPrice(markPrice: number | undefined | null) {
-    this._updateNumber('markPrice', markPrice)
+  public updateMarkPrice(value: NumericInput, options?: NumericOptions) {
+    return this._updateNumber('markPrice', this._asPrice(value, options))
   }
 
-  public updateFundingRate(fundingRate: number | undefined | null) {
-    this._updateNumber('fundingRate', fundingRate)
+  public updateFundingRate(value: NumericInput, options?: NumericOptions) {
+    return this._updateNumber('fundingRate', asNumberOrUndefined(value, options))
   }
 
-  public updatePredictedFundingRate(predictedFundingRate: number | undefined | null) {
-    this._updateNumber('predictedFundingRate', predictedFundingRate)
+  public updatePredictedFundingRate(value: NumericInput, options?: NumericOptions) {
+    return this._updateNumber('predictedFundingRate', asNumberOrUndefined(value, options))
+  }
+
+  public clearPredictedFundingRate() {
+    if (this._pendingTicker.predictedFundingRate !== undefined) {
+      this._pendingTicker.predictedFundingRate = undefined
+      this._hasChanged = true
+    }
   }
 
   public updateFundingTimestamp(fundingTimestamp: Date | undefined | null) {
-    if (isNullOrUndefined(fundingTimestamp)) {
+    if (fundingTimestamp === undefined || fundingTimestamp === null) {
       return
     }
 
@@ -98,22 +113,26 @@ class PendingDerivativeTickerInfo {
     }
   }
 
-  public updateIndexPrice(indexPrice: number | undefined | null) {
-    this._updateNumber('indexPrice', indexPrice)
+  public updateIndexPrice(value: NumericInput, options?: NumericOptions) {
+    return this._updateNumber('indexPrice', asPositiveNumberOrUndefined(value, options))
   }
 
-  public updateLastPrice(lastPrice: number | undefined | null) {
-    this._updateNumber('lastPrice', lastPrice)
+  public updateLastPrice(value: NumericInput, options?: NumericOptions) {
+    return this._updateNumber('lastPrice', this._asPrice(value, options))
   }
 
   private _updateNumber(
     field: 'openInterest' | 'markPrice' | 'fundingRate' | 'predictedFundingRate' | 'indexPrice' | 'lastPrice',
-    value: number | undefined | null
+    value: number | undefined
   ) {
-    if (!isNullOrUndefined(value) && this._pendingTicker[field] !== value) {
+    if (value === undefined) {
+      return false
+    }
+    if (this._pendingTicker[field] !== value) {
       this._pendingTicker[field] = value
       this._hasChanged = true
     }
+    return true
   }
 
   public updateTimestamp(timestamp: Date) {

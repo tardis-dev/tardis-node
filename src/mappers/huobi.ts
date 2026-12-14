@@ -327,9 +327,9 @@ class HuobiDerivativeTickerMapper implements Mapper<'huobi-dm' | 'huobi-dm-swap'
       const fundingInfo = message.data[0]
       const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(fundingInfo.contract_code, this._exchange)
 
-      pendingTickerInfo.updateFundingRate(Number(fundingInfo.funding_rate))
+      pendingTickerInfo.updateFundingRate(fundingInfo.funding_rate)
       pendingTickerInfo.updateFundingTimestamp(new Date(Number(fundingInfo.settlement_time)))
-      pendingTickerInfo.updatePredictedFundingRate(asNumberOrUndefined(fundingInfo.estimated_rate))
+      pendingTickerInfo.updatePredictedFundingRate(fundingInfo.estimated_rate)
       pendingTickerInfo.updateTimestamp(new Date(message.ts))
 
       if (pendingTickerInfo.hasChanged()) {
@@ -341,12 +341,12 @@ class HuobiDerivativeTickerMapper implements Mapper<'huobi-dm' | 'huobi-dm-swap'
 
       // basis message
       if ('tick' in message) {
-        pendingTickerInfo.updateIndexPrice(Number(message.tick.index_price))
-        pendingTickerInfo.updateLastPrice(Number(message.tick.contract_price))
+        pendingTickerInfo.updateIndexPrice(message.tick.index_price)
+        pendingTickerInfo.updateLastPrice(message.tick.contract_price)
       } else {
         // open interest message
         const openInterest = message.data[0]
-        pendingTickerInfo.updateOpenInterest(Number(openInterest.volume))
+        pendingTickerInfo.updateOpenInterest(openInterest.volume)
         // Cache OI until the next basis or funding message; OI alone should not emit a ticker.
         return
       }

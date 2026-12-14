@@ -1,4 +1,4 @@
-import { asPositiveNumberOrUndefined, asNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
+import { asPositiveNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, DerivativeTicker, Exchange, Trade, BookTicker, Liquidation } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -206,20 +206,18 @@ class GateIOFuturesDerivativeTickerMapper implements Mapper<'gate-io-futures', D
 
       const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(futuresTicker.contract, 'gate-io-futures')
 
-      pendingTickerInfo.updateFundingRate(asNumberOrUndefined(futuresTicker.funding_rate))
-      pendingTickerInfo.updatePredictedFundingRate(asNumberOrUndefined(futuresTicker.funding_rate_indicative))
+      pendingTickerInfo.updateFundingRate(futuresTicker.funding_rate)
+      pendingTickerInfo.updatePredictedFundingRate(futuresTicker.funding_rate_indicative)
       const fundingNextApply = asPositiveNumberOrUndefined(futuresTicker.funding_next_apply)
       if (fundingNextApply !== undefined) {
         pendingTickerInfo.updateFundingTimestamp(new Date(fundingNextApply * 1000))
       }
-      pendingTickerInfo.updateIndexPrice(Number(futuresTicker.index_price))
-      pendingTickerInfo.updateMarkPrice(Number(futuresTicker.mark_price))
-      pendingTickerInfo.updateLastPrice(Number(futuresTicker.last))
+      pendingTickerInfo.updateIndexPrice(futuresTicker.index_price)
+      pendingTickerInfo.updateMarkPrice(futuresTicker.mark_price)
+      pendingTickerInfo.updateLastPrice(futuresTicker.last)
       pendingTickerInfo.updateTimestamp(timestamp)
 
-      if (futuresTicker.total_size !== undefined) {
-        pendingTickerInfo.updateOpenInterest(Number(futuresTicker.total_size))
-      }
+      pendingTickerInfo.updateOpenInterest(futuresTicker.total_size)
 
       if (pendingTickerInfo.hasChanged()) {
         yield pendingTickerInfo.getSnapshot(localTimestamp)

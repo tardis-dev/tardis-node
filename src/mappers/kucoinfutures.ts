@@ -1,5 +1,11 @@
 import { debug } from '../debug.ts'
-import { asNumberOrUndefined, asQuoteSideOrUndefined, CircularBuffer, upperCaseSymbols } from '../handy.ts'
+import {
+  asNonNegativeNumberOrUndefined,
+  asPositiveNumberOrUndefined,
+  asQuoteSideOrUndefined,
+  CircularBuffer,
+  upperCaseSymbols
+} from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
@@ -318,12 +324,15 @@ class KucoinFuturesDerivativeTickerMapper implements Mapper<'kucoin-futures', De
     const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'kucoin-futures')
 
     if (message.subject === 'match') {
-      this._lastPrices.set(symbol, Number(message.data.price))
+      const price = asPositiveNumberOrUndefined(message.data.price)
+      if (price !== undefined) {
+        this._lastPrices.set(symbol, price)
+      }
       return
     }
 
     if (message.subject === 'contractDetails') {
-      const openInterestValue = asNumberOrUndefined(message.data.openInterest)
+      const openInterestValue = asNonNegativeNumberOrUndefined(message.data.openInterest)
       if (openInterestValue === undefined) {
         return
       }
@@ -344,13 +353,8 @@ class KucoinFuturesDerivativeTickerMapper implements Mapper<'kucoin-futures', De
       pendingTickerInfo.updateFundingRate(message.data.fundingRate)
     }
 
-    if (lastPrice !== undefined) {
-      pendingTickerInfo.updateLastPrice(lastPrice)
-    }
-
-    if (openInterest !== undefined) {
-      pendingTickerInfo.updateOpenInterest(openInterest)
-    }
+    pendingTickerInfo.updateLastPrice(lastPrice)
+    pendingTickerInfo.updateOpenInterest(openInterest)
 
     if (pendingTickerInfo.hasChanged()) {
       yield pendingTickerInfo.getSnapshot(localTimestamp)

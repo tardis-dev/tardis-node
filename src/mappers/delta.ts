@@ -176,22 +176,27 @@ class DeltaDerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
   }
 
   *map(message: DeltaTrade | DeltaMarkPrice | DeltaFundingRate, localTimestamp: Date): IterableIterator<DerivativeTicker> {
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.symbol.replace('MARK:', ''), 'delta')
+    const symbol = message.symbol.replace('MARK:', '')
+    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'delta', {
+      // Option combinations and interest rate swaps can have signed prices.
+      allowNonPositivePrice: /^(CS|PS|IRS)-/.test(symbol)
+    })
 
     if (message.type === 'recent_trade' || message.type === 'all_trades') {
-      pendingTickerInfo.updateLastPrice(Number(message.price))
+      pendingTickerInfo.updateLastPrice(message.price)
     }
     if (message.type === 'mark_price') {
-      pendingTickerInfo.updateMarkPrice(Number(message.price))
+      pendingTickerInfo.updateMarkPrice(message.price)
     }
 
     if (message.type === 'funding_rate') {
-      if (message.funding_rate !== undefined) {
-        pendingTickerInfo.updateFundingRate(Number(message.funding_rate))
-      }
-
-      if (message.predicted_funding_rate !== undefined) {
-        pendingTickerInfo.updatePredictedFundingRate(Number(message.predicted_funding_rate))
+      // Delta publishes both rates in percentage points.
+      pendingTickerInfo.updateFundingRate(message.funding_rate, { scale: 100 })
+      // At settlement Delta sends null until it has an estimate for the new period.
+      if (message.predicted_funding_rate === null) {
+        pendingTickerInfo.clearPredictedFundingRate()
+      } else {
+        pendingTickerInfo.updatePredictedFundingRate(message.predicted_funding_rate, { scale: 100 })
       }
 
       if (message.next_funding_realization !== undefined) {
@@ -272,7 +277,7 @@ type DeltaMarkPrice = {
 type DeltaFundingRate = {
   funding_rate?: string | number
   next_funding_realization?: number
-  predicted_funding_rate?: number
+  predicted_funding_rate?: number | null
   symbol: string
   timestamp: number
   type: 'funding_rate'

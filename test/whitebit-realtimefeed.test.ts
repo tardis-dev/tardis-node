@@ -313,6 +313,7 @@ test('WhiteBIT initializes last price from REST and gives accepted WebSocket tra
   })
 
   assert.deepStrictEqual(map({ method: 'trades_update', params: ['BTC_PERP', []] }), [])
+  assert.deepStrictEqual(map(trade(19, '0')), [])
   assert.deepStrictEqual(map(rest('BTC_PERP', '99')), [])
   const [initial] = map(premium())
   assert.strictEqual(initial.lastPrice, 99)

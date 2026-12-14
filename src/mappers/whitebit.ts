@@ -1,4 +1,4 @@
-import { asPositiveNumberOrUndefined, asNumberOrUndefined, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
+import { asPositiveNumberOrUndefined, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -137,30 +137,27 @@ class WhiteBitDerivativeTickerMapper implements Mapper<'whitebit', DerivativeTic
           latestTrade = trade
         }
       }
-      if (latestTrade === undefined) {
-        return
+      if (latestTrade !== undefined && ticker.updateLastPrice(latestTrade.price)) {
+        this._symbolsWithTrades.add(symbol)
       }
-
-      this._symbolsWithTrades.add(symbol)
-      ticker.updateLastPrice(asNumberOrUndefined(latestTrade.price))
       return
     }
 
     if (method === 'futures_update') {
       // REST has no trade timestamp, so use its price only until a WebSocket trade has been accepted.
-      ticker.updateOpenInterest(asNumberOrUndefined(params[1].open_interest))
+      ticker.updateOpenInterest(params[1].open_interest)
       if (!this._symbolsWithTrades.has(symbol)) {
-        ticker.updateLastPrice(asPositiveNumberOrUndefined(params[1].last_price))
+        ticker.updateLastPrice(params[1].last_price)
       }
       return
     }
 
     const [, markPrice, indexPrice, fundingRate, fundingTime, serverTime] = params
-    ticker.updateMarkPrice(asNumberOrUndefined(markPrice))
-    ticker.updateIndexPrice(asPositiveNumberOrUndefined(indexPrice))
+    ticker.updateMarkPrice(markPrice)
+    ticker.updateIndexPrice(indexPrice)
     // Markets that have not started trading report zero index price and funding fields.
     if (fundingTime > 0) {
-      ticker.updateFundingRate(asNumberOrUndefined(fundingRate))
+      ticker.updateFundingRate(fundingRate)
       ticker.updateFundingTimestamp(new Date(fundingTime))
     }
     ticker.updateTimestamp(fromMicroSecondsToDate(Math.round(serverTime * 1e6)))

@@ -285,21 +285,11 @@ class HyperliquidDerivativeTickerMapper implements Mapper<'hyperliquid', Derivat
 
     const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'hyperliquid')
 
-    if (message.data.ctx.funding !== undefined) {
-      pendingTickerInfo.updateFundingRate(Number(message.data.ctx.funding))
-    }
+    pendingTickerInfo.updateFundingRate(message.data.ctx.funding)
+    pendingTickerInfo.updateMarkPrice(message.data.ctx.markPx)
 
-    if (message.data.ctx.markPx !== undefined) {
-      pendingTickerInfo.updateMarkPrice(Number(message.data.ctx.markPx))
-    }
-
-    if (message.data.ctx.openInterest !== undefined) {
-      pendingTickerInfo.updateOpenInterest(Number(message.data.ctx.openInterest))
-    }
-
-    if (message.data.ctx.oraclePx !== undefined) {
-      pendingTickerInfo.updateIndexPrice(Number(message.data.ctx.oraclePx))
-    }
+    pendingTickerInfo.updateOpenInterest(message.data.ctx.openInterest)
+    pendingTickerInfo.updateIndexPrice(message.data.ctx.oraclePx)
 
     if (pendingTickerInfo.hasChanged()) {
       pendingTickerInfo.updateTimestamp(localTimestamp)

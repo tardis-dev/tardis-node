@@ -1,4 +1,3 @@
-import { asPositiveNumberOrUndefined } from '../handy.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { Trade, BookChange, DerivativeTicker } from '../types.ts'
 import { exchangeMappers } from './registry.ts'
@@ -478,12 +477,12 @@ class PhemexDerivativeTickerMapper implements Mapper<'phemex', DerivativeTicker>
       }
 
       const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(phemexTicker.symbol, 'phemex')
-      pendingTickerInfo.updateFundingRate(phemexTicker.fundingRate / 100000000)
-      pendingTickerInfo.updatePredictedFundingRate(phemexTicker.predFundingRate / 100000000)
-      pendingTickerInfo.updateIndexPrice(asPositiveNumberOrUndefined(phemexTicker.indexPrice / 10000))
-      pendingTickerInfo.updateMarkPrice(asPositiveNumberOrUndefined(phemexTicker.markPrice / 10000))
+      pendingTickerInfo.updateFundingRate(phemexTicker.fundingRate, { scale: 100_000_000 })
+      pendingTickerInfo.updatePredictedFundingRate(phemexTicker.predFundingRate, { scale: 100_000_000 })
+      pendingTickerInfo.updateIndexPrice(phemexTicker.indexPrice, { scale: 10_000 })
+      pendingTickerInfo.updateMarkPrice(phemexTicker.markPrice, { scale: 10_000 })
       pendingTickerInfo.updateOpenInterest(phemexTicker.openInterest)
-      pendingTickerInfo.updateLastPrice(asPositiveNumberOrUndefined(phemexTicker.close / 10000))
+      pendingTickerInfo.updateLastPrice(phemexTicker.close, { scale: 10_000 })
       pendingTickerInfo.updateTimestamp(fromNanoSecondsToDate(message.timestamp))
 
       if (pendingTickerInfo.hasChanged()) {
@@ -511,13 +510,13 @@ class PhemexDerivativeTickerMapper implements Mapper<'phemex', DerivativeTicker>
 
         const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'phemex')
 
-        pendingTickerInfo.updateFundingRate(Number(fundingRateRr))
-        pendingTickerInfo.updatePredictedFundingRate(Number(predFundingRateRr))
-        pendingTickerInfo.updateIndexPrice(asPositiveNumberOrUndefined(indexRp))
-        pendingTickerInfo.updateMarkPrice(asPositiveNumberOrUndefined(markRp))
-        pendingTickerInfo.updateOpenInterest(Number(openInterestRv))
+        pendingTickerInfo.updateFundingRate(fundingRateRr)
+        pendingTickerInfo.updatePredictedFundingRate(predFundingRateRr)
+        pendingTickerInfo.updateIndexPrice(indexRp)
+        pendingTickerInfo.updateMarkPrice(markRp)
+        pendingTickerInfo.updateOpenInterest(openInterestRv)
         // Contracts without trades in the last 24 hours report lastRp as 0.
-        pendingTickerInfo.updateLastPrice(asPositiveNumberOrUndefined(lastRp))
+        pendingTickerInfo.updateLastPrice(lastRp)
         pendingTickerInfo.updateTimestamp(fromNanoSecondsToDate(message.timestamp))
 
         if (pendingTickerInfo.hasChanged()) {

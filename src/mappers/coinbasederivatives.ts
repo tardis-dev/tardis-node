@@ -142,7 +142,7 @@ class CoinbaseDerivativesTickerMapper implements Mapper<'coinbase-derivatives', 
       for (const event of message.events)
         for (const ticker of event.tickers) {
           const info = this.pending.getPendingTickerInfo(ticker.product_id, 'coinbase-derivatives')
-          info.updateLastPrice(asNumberOrUndefined(ticker.price))
+          info.updateLastPrice(ticker.price)
           info.updateTimestamp(parseISODateWithMicroseconds(message.timestamp))
           if (info.hasChanged()) {
             yield info.getSnapshot(localTimestamp)
@@ -155,9 +155,9 @@ class CoinbaseDerivativesTickerMapper implements Mapper<'coinbase-derivatives', 
       const info = this.pending.getPendingTickerInfo(product.product_id, 'coinbase-derivatives')
 
       const details = product.future_product_details
-      info.updateOpenInterest(asNumberOrUndefined(details.open_interest))
-      info.updateFundingRate(asNumberOrUndefined(details.funding_rate))
-      info.updateIndexPrice(asNumberOrUndefined(details.index_price))
+      info.updateOpenInterest(details.open_interest)
+      info.updateFundingRate(details.funding_rate)
+      info.updateIndexPrice(details.index_price)
       // funding_time identifies the published rate, not the next funding event. No mark price is supplied.
       info.updateTimestamp(localTimestamp)
 

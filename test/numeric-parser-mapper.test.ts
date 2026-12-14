@@ -56,6 +56,71 @@ describe('numeric values', () => {
     assert.strictEqual(mapOne(kucoin, markIndex(1795996802000)).openInterest, 0)
   })
 
+  test('Bybit partial updates keep valid prices and accept zero open interest and funding', () => {
+    const bybit = normalizeDerivativeTickers('bybit', localTimestamp)
+    const update = (fields: object) =>
+      mapOne(bybit, { topic: 'tickers.BTCUSDT', ts: +localTimestamp, data: { symbol: 'BTCUSDT', ...fields } })
+
+    update({ lastPrice: '99', indexPrice: '98', markPrice: '97', openInterest: '42', fundingRate: '-0.0001' })
+    assert.strictEqual(update({ lastPrice: '0', indexPrice: '-1', markPrice: null, openInterest: '-1', fundingRate: ' ' }), undefined)
+    assert.strictEqual(
+      update({ lastPrice: 'NaN', indexPrice: 'Infinity', markPrice: '0', openInterest: '', fundingRate: false }),
+      undefined
+    )
+    const ticker = update({ openInterest: '0', fundingRate: 0 })
+    assert.deepStrictEqual(pick(ticker, ['lastPrice', 'indexPrice', 'markPrice', 'openInterest', 'fundingRate']), {
+      lastPrice: 99,
+      indexPrice: 98,
+      markPrice: 97,
+      openInterest: 0,
+      fundingRate: 0
+    })
+  })
+
+  test('Deribit spreads keep signed prices while their underlying index stays positive', () => {
+    const deribit = normalizeDerivativeTickers('deribit', localTimestamp)
+    const ticker = mapOne(deribit, {
+      params: {
+        channel: 'ticker.BTC-FS-25DEC26_3DEC26.raw',
+        data: { instrument_name: 'BTC-FS-25DEC26_3DEC26', mark_price: 0, last_price: -1, index_price: 0, timestamp: +localTimestamp }
+      }
+    })
+    assert.deepStrictEqual(pick(ticker, ['lastPrice', 'markPrice', 'indexPrice']), { lastPrice: -1, markPrice: 0, indexPrice: undefined })
+  })
+
+  test('OKX accepts zero open interest and uses the update time even when the value repeats', () => {
+    const okx = normalizeDerivativeTickers('okex-futures', localTimestamp)
+    const instId = 'BTC-USD-261225'
+    const update = (oi: string, ts: string) =>
+      mapOne(okx, { arg: { channel: 'open-interest', instId }, data: [{ instId, instType: 'FUTURES', oi, ts }] })
+
+    update('42', '1795996800000')
+    assert.strictEqual(update('0', '1795996801000').openInterest, 0)
+    mapOne(okx, { arg: { channel: 'index-tickers', instId: 'BTC-USD' }, data: [{ instId: 'BTC-USD', idxPx: '90000' }] })
+    const ticker = update('0', '1795996802000')
+    assert.strictEqual(ticker.indexPrice, 90000)
+    assert.strictEqual(ticker.timestamp.valueOf(), 1795996802000)
+  })
+
+  test('Delta converts both rates from percentage points and skips missing inputs before scaling', () => {
+    const delta = normalizeDerivativeTickers('delta', new Date('2024-06-01T07:59:00Z'))
+    const message = { type: 'funding_rate', symbol: 'BTCUSDT', timestamp: 1717228744602878 }
+    assert.strictEqual(mapOne(delta, { ...message, funding_rate: '', predicted_funding_rate: null }), undefined)
+    const ticker = mapOne(delta, { ...message, funding_rate: 0.01275606, predicted_funding_rate: 0.012414157217573236 })
+    assert.strictEqual(ticker.fundingRate, 0.0001275606)
+    assert.strictEqual(ticker.predictedFundingRate, 0.00012414157217573236)
+    const partial = mapOne(delta, { ...message, funding_rate: '0' })
+    assert.strictEqual(partial.fundingRate, 0)
+    assert.strictEqual(partial.predictedFundingRate, ticker.predictedFundingRate)
+
+    // At settlement an explicit null withdraws the estimate. The same rate can then be published again.
+    const settlement = { ...message, timestamp: 1717228804744427, predicted_funding_rate: null }
+    assert.strictEqual(mapOne(delta, settlement).predictedFundingRate, undefined)
+    assert.strictEqual(mapOne(delta, settlement), undefined)
+    const next = mapOne(delta, { ...message, timestamp: 1717228864814561, predicted_funding_rate: 0.012414157217573236 })
+    assert.strictEqual(next.predictedFundingRate, ticker.predictedFundingRate)
+  })
+
   const bookTickerCases = [
     {
       name: 'Polymarket best_ask "1" with no asks in the book',
