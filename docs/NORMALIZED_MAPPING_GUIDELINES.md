@@ -8,11 +8,11 @@ Use these rules to map exchange messages to [normalized types](../src/types.ts).
 - Use exchange event time for `timestamp`. Fall back to `localTimestamp` when needed and always preserve the original receipt time.
 - Select the feed version by date. Keep incompatible formats in separate mappers. Add fallbacks or conversions only for verified feed variants.
 - When combining channels, define which messages update state, which can emit rows and which supply the timestamp. Check for stale values and time regressions at startup and after reconnects.
-- Check existing output before changing units or instrument coverage. Explain exchange-specific exceptions in the mapper.
+- For existing integrations, verify units, missing values and instrument coverage in the mapper and in recordings. CSV availability can differ from Node output. Document exceptions in the mapper.
 
 ## Filters
 
-- `getFilters` passes the requested symbols to every required channel, including side channels. An empty array means all symbols. Use it for global channels too.
+- `getFilters` passes the requested symbols to every required channel, including side channels. An empty array means all symbols. For global channels without a symbol selector, always return `symbols: []`.
 - Translate symbols only when a channel uses a different identifier. Preserve empty arrays and leave instrument selection to the mapper.
 - Route by channel in `canHandle`. In `map`, emit only for the intended instruments, especially when a channel mixes instrument types.
 
@@ -38,9 +38,9 @@ Leave missing, null, blank or non-finite optional values `undefined`. Check the 
 | spread and combo prices (`lastPrice`, `markPrice`)      | real     | real                   |
 | IV fields, `underlyingPrice`                            | no value | no value               |
 
-Validate fields independently. In a cached ticker, an invalid or missing value preserves the last valid observation, initially `undefined`.
+Validate fields independently. Exclude a field for an instrument type only when exchange documentation or recordings confirm the restriction. In a cached ticker, an invalid or missing value preserves the last valid observation, initially `undefined`.
 
-For each bid or ask, require a valid price and a positive amount. If either is invalid, set both to `undefined`. On price-only feeds, validate just the price and leave the amount unset.
+Each bid or ask needs a positive amount and a positive price. Spreads and combinations can also have zero or negative prices. If either field is invalid, set both to `undefined`. On price-only feeds, validate just the price and leave the amount unset.
 
 ## Book Snapshot Alignment
 
