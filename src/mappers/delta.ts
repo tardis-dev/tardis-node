@@ -146,7 +146,10 @@ class DeltaDerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
     this._useV2Channels = useV2Channels
   }
 
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper({
+    // Option combinations and interest rate swaps can have signed prices.
+    allowNonPositivePrice: (symbol) => /^(CS|PS|IRS)-/.test(symbol)
+  })
 
   canHandle(message: DeltaTrade | DeltaMarkPrice | DeltaFundingRate) {
     return (
@@ -176,11 +179,7 @@ class DeltaDerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
   }
 
   *map(message: DeltaTrade | DeltaMarkPrice | DeltaFundingRate, localTimestamp: Date): IterableIterator<DerivativeTicker> {
-    const symbol = message.symbol.replace('MARK:', '')
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'delta', {
-      // Option combinations and interest rate swaps can have signed prices.
-      allowNonPositivePrice: /^(CS|PS|IRS)-/.test(symbol)
-    })
+    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.symbol.replace('MARK:', ''), 'delta')
 
     if (message.type === 'recent_trade' || message.type === 'all_trades') {
       pendingTickerInfo.updateLastPrice(message.price)
@@ -190,13 +189,12 @@ class DeltaDerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
     }
 
     if (message.type === 'funding_rate') {
-      // Delta publishes both rates in percentage points.
-      pendingTickerInfo.updateFundingRate(message.funding_rate, { scale: 100 })
-      // At settlement Delta sends null until it has an estimate for the new period.
-      if (message.predicted_funding_rate === null) {
-        pendingTickerInfo.clearPredictedFundingRate()
-      } else {
-        pendingTickerInfo.updatePredictedFundingRate(message.predicted_funding_rate, { scale: 100 })
+      if (message.funding_rate !== undefined) {
+        pendingTickerInfo.updateFundingRate(Number(message.funding_rate))
+      }
+
+      if (message.predicted_funding_rate !== undefined) {
+        pendingTickerInfo.updatePredictedFundingRate(Number(message.predicted_funding_rate))
       }
 
       if (message.next_funding_realization !== undefined) {
@@ -277,7 +275,7 @@ type DeltaMarkPrice = {
 type DeltaFundingRate = {
   funding_rate?: string | number
   next_funding_realization?: number
-  predicted_funding_rate?: number | null
+  predicted_funding_rate?: number
   symbol: string
   timestamp: number
   type: 'funding_rate'

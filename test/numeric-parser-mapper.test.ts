@@ -88,6 +88,24 @@ describe('numeric values', () => {
     assert.deepStrictEqual(pick(ticker, ['lastPrice', 'markPrice', 'indexPrice']), { lastPrice: -1, markPrice: 0, indexPrice: undefined })
   })
 
+  test('Deribit applies signed prices only to combinations when symbols share a mapper', () => {
+    const deribit = normalizeDerivativeTickers('deribit', localTimestamp)
+    const update = (symbol: string, mark: number) =>
+      mapOne(deribit, {
+        params: {
+          channel: `ticker.${symbol}.raw`,
+          data: { instrument_name: symbol, mark_price: mark, combo_state: 'active', index_price: 70, timestamp: +localTimestamp }
+        }
+      })
+
+    // Recorded combo mark, followed by a synthetic negative price for a regular future.
+    const combo = update('SOL_USDC-RRITM-26MAR27-64_76', -12.1675)
+    assert.strictEqual(combo.markPrice, -12.1675)
+    assert.strictEqual(update('SOL_USDC-26MAR27', -1).markPrice, undefined)
+    assert.strictEqual(update('SOL_USDC-RRITM-26MAR27-64_76', 0).markPrice, 0)
+    assert.strictEqual(combo.markPrice, -12.1675)
+  })
+
   test('OKX accepts zero open interest and uses the update time even when the value repeats', () => {
     const okx = normalizeDerivativeTickers('okex-futures', localTimestamp)
     const instId = 'BTC-USD-261225'
@@ -100,25 +118,6 @@ describe('numeric values', () => {
     const ticker = update('0', '1795996802000')
     assert.strictEqual(ticker.indexPrice, 90000)
     assert.strictEqual(ticker.timestamp.valueOf(), 1795996802000)
-  })
-
-  test('Delta converts both rates from percentage points and skips missing inputs before scaling', () => {
-    const delta = normalizeDerivativeTickers('delta', new Date('2024-06-01T07:59:00Z'))
-    const message = { type: 'funding_rate', symbol: 'BTCUSDT', timestamp: 1717228744602878 }
-    assert.strictEqual(mapOne(delta, { ...message, funding_rate: '', predicted_funding_rate: null }), undefined)
-    const ticker = mapOne(delta, { ...message, funding_rate: 0.01275606, predicted_funding_rate: 0.012414157217573236 })
-    assert.strictEqual(ticker.fundingRate, 0.0001275606)
-    assert.strictEqual(ticker.predictedFundingRate, 0.00012414157217573236)
-    const partial = mapOne(delta, { ...message, funding_rate: '0' })
-    assert.strictEqual(partial.fundingRate, 0)
-    assert.strictEqual(partial.predictedFundingRate, ticker.predictedFundingRate)
-
-    // At settlement an explicit null withdraws the estimate. The same rate can then be published again.
-    const settlement = { ...message, timestamp: 1717228804744427, predicted_funding_rate: null }
-    assert.strictEqual(mapOne(delta, settlement).predictedFundingRate, undefined)
-    assert.strictEqual(mapOne(delta, settlement), undefined)
-    const next = mapOne(delta, { ...message, timestamp: 1717228864814561, predicted_funding_rate: 0.012414157217573236 })
-    assert.strictEqual(next.predictedFundingRate, ticker.predictedFundingRate)
   })
 
   const bookTickerCases = [

@@ -10,7 +10,7 @@ Use this when implementing or reviewing `src/mappers/{exchange}.ts`. [ADD_NEW_EX
 - Never drop a valid L2 `book_change` because its event time is missing or invalid; use `localTimestamp` (or the last valid timestamp) so `OrderBook` never misses a reset or level change. Skip an L2 message only when it is older than the snapshot, or when recorded data shows it is not a real book update; explain such a skip in a comment in the mapper.
 - Do not add fallback fields, default values, sequence branches, or type coercion unless official docs, captured messages, or recorder output show that variant.
 - If an exchange changes raw API format over time, keep mapper implementations date-based and separate even when Tardis channel names stay the same. Do not mix old and new payload fields in one parser branch unless the same upstream API version documents both variants.
-- When normalized output is built from multiple partial messages, use existing state helper patterns and pick one payload type to provide the output timestamp. Other channels should update cached state only unless they are intentionally chosen as output sources and their timestamp and field semantics are validated.
+- When combining channels, decide which messages update cached fields, which can emit a row and which timestamp each emitted row uses. Check recordings for stale fields and timestamps that move backwards, including at startup and after reconnects.
 
 ## Filters
 
@@ -20,18 +20,28 @@ Use this when implementing or reviewing `src/mappers/{exchange}.ts`. [ADD_NEW_EX
 - Transform symbols only when a channel publishes the same instrument under a different identifier, such as an underlying index or a `MARK:` prefix. Use `symbols.map(...)` so `[]` stays `[]`.
 - For a global channel that takes no symbols, such as Bitfinex liquidations, return `symbols: []`; the real-time feed subscribes globally.
 - `canHandle` routes messages by channel, not by symbol pattern.
-- `map` decides output. Let one channel that exists only for the relevant instruments emit the normalized message, and let other channels only update cached state.
+- `map` decides which messages produce a row. For new mappers, prefer a channel that only covers the intended instruments. If a channel mixes instrument types, check the instrument before emitting a row.
 
-Backpack derivative tickers are the reference implementation: `markPrice` emits; `ticker` and `openInterest` only update cached state.
+[Backpack](../src/mappers/backpack.ts) caches the last trade price from `ticker` and open interest from `openInterest`. Only `markPrice` can emit a derivative ticker. On [Delta](../src/mappers/delta.ts), trades, mark prices and funding updates can all trigger a row.
 
 ## Type Semantics
 
 - **Trades**: `side` is liquidity taker side. `buy` means the aggressor bought; `sell` means the aggressor sold. Invert maker-side flags when needed. If a trade channel sends a recent-trades snapshot followed by updates, map only updates unless the exchange has no incremental trade variant.
 - **Book changes**: `book_change` is L2 market-by-price data (and the source for `quotes` and `book_snapshot_*` datasets via `OrderBook`). `isSnapshot=true` means consumers discard prior book state. `isSnapshot=false` means consumers apply absolute price-level amounts. `amount=0` removes the level. Never emit a negative amount; if the exchange sends signed amounts, check its docs for what the sign means and explain the mapping in a comment in the mapper.
 - **Book tickers**: `book_ticker` comes from native top-of-book (best bid and offer, BBO) feeds, separate from L2-derived `quotes`. Do not expose `book_ticker` from a generic ticker just because it contains bid and ask fields unless API metadata and captured payloads show that this is the intended top-of-book product.
-- **Derivative tickers**: keep `lastPrice`, `openInterest`, `indexPrice`, `markPrice`, funding fields, and predicted funding fields aligned with exchange meaning. `fundingRate` and `predictedFundingRate` are normalized to decimals (divide percentage feeds by `100`). `fundingTimestamp` is the next funding event timestamp. If funding, mark, index, or open interest arrive on different cadences, inspect live or recorded data for stale values and timestamp regressions before deciding which messages should emit.
+- **Derivative tickers** combine the latest observations for one contract. Keep quantities in exchange units. Express funding as a decimal per funding period. `fundingTimestamp` is the next funding event, `fundingRate` applies to that event and `predictedFundingRate` estimates the following one. Pass raw numeric fields and decoded dates to the [ticker setters](EXCHANGE_NUMERIC_FIELDS.md#cached-state).
 - **Liquidations**: `side` is liquidation side. `buy` means a short position was liquidated; `sell` means a long position was liquidated. Do not copy an exchange order side unless it has that meaning.
 - **Option summaries**: prefer explicit instrument metadata such as `indexAsset` or underlying asset fields over symbol parsing when the exchange provides it. Implied volatility (IV) fields (`markIV`, `bestBidIV`, `bestAskIV`) keep the exchange's native unit (percent or decimal, as sent).
+
+[Delta Global](../src/mappers/delta.ts) is a legacy exception. It passes both funding rates through in percentage points and converts a `null` prediction to zero. [Delta India](../src/mappers/delta_india.ts) reports the normalized rate as a decimal.
+
+### Options and combinations
+
+A single option has one strike, expiry and call or put direction. Use `option_summary` when the feed supports it. A combination has its own symbol and price and may span several strikes or expiries. Use `derivative_ticker` for that price. On Deribit, `BTC-25DEC26-60000-P` is a put, `BTC-PS-25DEC26-60000_55000` is a put spread and `BTC-FS-25DEC26_PERP` is a futures spread. Allow zero and negative prices for combinations.
+
+Check existing output before changing coverage. The Node client also emits `derivative_ticker` for single options on [Delta Global](../src/mappers/delta.ts) and for spot pairs on [Deribit](../src/mappers/deribit.ts). The CSV API excludes both cases.
+
+For CSV availability, check `datasets.symbols[].dataTypes` for the individual symbol in `GET /v1/exchanges/{exchange}`. Exchanges that support these datasets offer `derivative_ticker` for futures, perpetuals and combinations and `options_chain` for single options.
 
 ## Missing, Zero and Negative Values
 
@@ -46,7 +56,7 @@ Optional numeric fields (`number | undefined` in `src/types.ts`) are `undefined`
 | spread and combo prices (`lastPrice`, `markPrice`)      | real     | real                   |
 | IV fields, `underlyingPrice`                            | no value | no value               |
 
-For a cached `derivative_ticker`, “no value” means the field stays unchanged or remains `undefined` until the first valid update. Pass raw values to the [numeric setters](EXCHANGE_NUMERIC_FIELDS.md#cached-state).
+For a cached `derivative_ticker`, “no value” keeps the previous observation. A field stays `undefined` until the first valid update.
 
 Bid and ask sides (`book_ticker` and `option_summary`):
 
