@@ -69,47 +69,19 @@ class PendingDerivativeTickerInfo {
   }
 
   public updateOpenInterest(openInterest: number | undefined | null) {
-    if (isNullOrUndefined(openInterest)) {
-      return
-    }
-
-    if (this._pendingTicker.openInterest !== openInterest) {
-      this._pendingTicker.openInterest = openInterest
-      this._hasChanged = true
-    }
+    this._updateNumber('openInterest', openInterest)
   }
 
   public updateMarkPrice(markPrice: number | undefined | null) {
-    if (isNullOrUndefined(markPrice)) {
-      return
-    }
-
-    if (this._pendingTicker.markPrice !== markPrice) {
-      this._pendingTicker.markPrice = markPrice
-      this._hasChanged = true
-    }
+    this._updateNumber('markPrice', markPrice)
   }
 
   public updateFundingRate(fundingRate: number | undefined | null) {
-    if (isNullOrUndefined(fundingRate)) {
-      return
-    }
-
-    if (this._pendingTicker.fundingRate !== fundingRate) {
-      this._pendingTicker.fundingRate = fundingRate
-      this._hasChanged = true
-    }
+    this._updateNumber('fundingRate', fundingRate)
   }
 
   public updatePredictedFundingRate(predictedFundingRate: number | undefined | null) {
-    if (isNullOrUndefined(predictedFundingRate)) {
-      return
-    }
-
-    if (this._pendingTicker.predictedFundingRate !== predictedFundingRate) {
-      this._pendingTicker.predictedFundingRate = predictedFundingRate
-      this._hasChanged = true
-    }
+    this._updateNumber('predictedFundingRate', predictedFundingRate)
   }
 
   public updateFundingTimestamp(fundingTimestamp: Date | undefined | null) {
@@ -127,23 +99,19 @@ class PendingDerivativeTickerInfo {
   }
 
   public updateIndexPrice(indexPrice: number | undefined | null) {
-    if (isNullOrUndefined(indexPrice)) {
-      return
-    }
-
-    if (this._pendingTicker.indexPrice !== indexPrice) {
-      this._pendingTicker.indexPrice = indexPrice
-      this._hasChanged = true
-    }
+    this._updateNumber('indexPrice', indexPrice)
   }
 
   public updateLastPrice(lastPrice: number | undefined | null) {
-    if (isNullOrUndefined(lastPrice)) {
-      return
-    }
+    this._updateNumber('lastPrice', lastPrice)
+  }
 
-    if (this._pendingTicker.lastPrice !== lastPrice) {
-      this._pendingTicker.lastPrice = lastPrice
+  private _updateNumber(
+    field: 'openInterest' | 'markPrice' | 'fundingRate' | 'predictedFundingRate' | 'indexPrice' | 'lastPrice',
+    value: number | undefined | null
+  ) {
+    if (!isNullOrUndefined(value) && this._pendingTicker[field] !== value) {
+      this._pendingTicker[field] = value
       this._hasChanged = true
     }
   }
