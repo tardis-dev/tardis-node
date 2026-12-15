@@ -1,4 +1,4 @@
-import { asNumberOrUndefined, parseISODateWithMicroseconds, upperCaseSymbols } from '../handy.ts'
+import { asNumberOrUndefined, parseISODateWithMicroseconds, parseμs, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -15,6 +15,8 @@ export const coinbaseDerivativesMappers = exchangeMappers({
 class CoinbaseDerivativesTradesMapper implements Mapper<'coinbase-derivatives', Trade> {
   // Besides the subscribe snapshot, Coinbase resends recent-trade snapshots mid-connection, each followed by an update with the preceding older trades.
   private readonly _snapshotTradeIds = new Map<string, number>()
+  // A snapshot can also hold trades that never arrive as updates. They are emitted only when the snapshot repeats the newest emitted trade verbatim.
+  private readonly _lastEmittedTrades = new Map<string, CoinbaseDerivativesTradeData>()
 
   canHandle(message: CoinbaseDerivativesTrade) {
     return message.channel === 'market_trades'
@@ -27,10 +29,7 @@ class CoinbaseDerivativesTradesMapper implements Mapper<'coinbase-derivatives', 
   *map(message: CoinbaseDerivativesTrade, localTimestamp: Date): IterableIterator<Trade> {
     for (const event of message.events) {
       if (event.type === 'snapshot') {
-        for (const trade of event.trades) {
-          const tradeId = Number(trade.trade_id)
-          this._snapshotTradeIds.set(trade.product_id, Math.max(tradeId, this._snapshotTradeIds.get(trade.product_id) ?? tradeId))
-        }
+        yield* this._mapSnapshot(event.trades, localTimestamp)
         continue
       }
 
@@ -39,20 +38,71 @@ class CoinbaseDerivativesTradesMapper implements Mapper<'coinbase-derivatives', 
           continue
         }
 
-        yield {
-          type: 'trade',
-          exchange: 'coinbase-derivatives',
-          symbol: trade.product_id,
-          id: trade.trade_id,
-          price: Number(trade.price),
-          amount: Number(trade.size),
-          side: trade.side === 'BUY' ? 'sell' : 'buy',
-          timestamp: parseISODateWithMicroseconds(trade.time),
-          localTimestamp
-        }
+        yield this._mapTrade(trade, localTimestamp)
       }
     }
   }
+
+  private *_mapSnapshot(trades: CoinbaseDerivativesTradeData[], localTimestamp: Date) {
+    for (const [productId, batch] of Map.groupBy(trades, (trade) => trade.product_id)) {
+      const maxId = Math.max(...batch.map((trade) => Number(trade.trade_id)))
+      this._snapshotTradeIds.set(productId, Math.max(this._snapshotTradeIds.get(productId) ?? 0, maxId))
+
+      // The first snapshot may be days out of date. History alone must never establish the starting point for recovery.
+      const last = this._lastEmittedTrades.get(productId)
+      if (!last || maxId <= Number(last.trade_id)) {
+        continue
+      }
+      const index = batch.findIndex((trade) => isSameTrade(trade, last))
+      if (index <= 0 || !batch.every(isNewestFirst)) {
+        continue
+      }
+
+      // Snapshot batches span multiple updates. Recover in exchange time, retaining Coinbase's order for simultaneous fills.
+      const newer = batch.slice(0, index).sort((a, b) => tradeTimeμs(a) - tradeTimeμs(b))
+      for (const trade of newer) {
+        yield this._mapTrade(trade, localTimestamp)
+      }
+    }
+  }
+
+  private _mapTrade(trade: CoinbaseDerivativesTradeData, localTimestamp: Date): Trade {
+    const lastEmitted = this._lastEmittedTrades.get(trade.product_id)
+    if (lastEmitted === undefined || Number(trade.trade_id) > Number(lastEmitted.trade_id)) {
+      this._lastEmittedTrades.set(trade.product_id, trade)
+    }
+
+    return {
+      type: 'trade',
+      exchange: 'coinbase-derivatives',
+      symbol: trade.product_id,
+      id: trade.trade_id,
+      price: Number(trade.price),
+      amount: Number(trade.size),
+      side: trade.side === 'BUY' ? 'sell' : 'buy',
+      timestamp: parseISODateWithMicroseconds(trade.time),
+      localTimestamp
+    }
+  }
+}
+
+function isSameTrade(trade: CoinbaseDerivativesTradeData, other: CoinbaseDerivativesTradeData) {
+  return (
+    trade.trade_id === other.trade_id &&
+    trade.time === other.time &&
+    trade.price === other.price &&
+    trade.size === other.size &&
+    trade.side === other.side
+  )
+}
+
+function isNewestFirst(trade: CoinbaseDerivativesTradeData, index: number, trades: CoinbaseDerivativesTradeData[]) {
+  const previous = trades[index - 1]
+  return index === 0 || (Number(previous.trade_id) > Number(trade.trade_id) && tradeTimeμs(previous) >= tradeTimeμs(trade))
+}
+
+function tradeTimeμs(trade: CoinbaseDerivativesTradeData) {
+  return Date.parse(trade.time) * 1000 + parseμs(trade.time)
 }
 
 class CoinbaseDerivativesBookChangeMapper implements Mapper<'coinbase-derivatives', BookChange> {
@@ -177,16 +227,17 @@ type CoinbaseDerivativesTrade = CoinbaseDerivativesMessage<
   'market_trades',
   {
     type: CoinbaseDerivativesMessageType
-    trades: {
-      product_id: string
-      trade_id: string
-      price: string
-      size: string
-      side: 'BUY' | 'SELL'
-      time: string
-    }[]
+    trades: CoinbaseDerivativesTradeData[]
   }
 >
+type CoinbaseDerivativesTradeData = {
+  product_id: string
+  trade_id: string
+  price: string
+  size: string
+  side: 'BUY' | 'SELL'
+  time: string
+}
 type CoinbaseDerivativesBook = CoinbaseDerivativesMessage<
   'l2_data',
   {

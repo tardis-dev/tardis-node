@@ -1125,6 +1125,106 @@ describe('mappers', () => {
     assert.equal(book.timestamp.μs, 456)
   })
 
+  test('Coinbase derivatives emits snapshot trades only after the newest emitted trade', () => {
+    // Recorded 2026-12-15, trimmed to the trades that matter. The update with 151620808881 never arrived on this connection.
+    const bip = (trade_id: string, price: string, size: string, time: string, side = 'BUY') => ({
+      product_id: 'BIP-20DEC30-CDE',
+      trade_id,
+      price,
+      size,
+      time,
+      side
+    })
+    const anchorUpdate = [
+      bip('151620714901', '44880', '75', '2026-12-15T17:38:59.292318Z'),
+      bip('151620714898', '44880', '11', '2026-12-15T17:38:59.292318Z')
+    ]
+    const snapshot = [bip('151620808881', '44890', '3', '2026-12-15T17:39:14.192359Z'), ...anchorUpdate]
+    const olderUpdate = [bip('151618839371', '44820', '7', '2026-12-15T17:33:45.900476Z', 'SELL')]
+    const nextUpdate = [bip('151620854024', '44895', '8', '2026-12-15T17:39:21.163583Z', 'SELL')]
+    const frames = [
+      ['2026-12-15T17:38:59.430923Z', 'update', anchorUpdate],
+      ['2026-12-15T17:39:15.425723Z', 'snapshot', snapshot],
+      ['2026-12-15T17:39:15.432619Z', 'update', olderUpdate],
+      // A later copy of a recovered trade must not be emitted again.
+      ['2026-12-15T17:39:16.000000Z', 'update', [snapshot[0]]],
+      ['2026-12-15T17:39:21.239751Z', 'update', nextUpdate]
+    ] as const
+    const replay = (mapper: ReturnType<typeof createMapper>, from: number) =>
+      frames
+        .slice(from)
+        .flatMap(([localTimestamp, type, trades]) =>
+          mapper
+            .map({ channel: 'market_trades', events: [{ type, trades }] }, new Date(localTimestamp))
+            .map((trade: any) => `${trade.id} ${trade.localTimestamp.toISOString()}`)
+        )
+
+    assert.deepEqual(replay(createMapper('coinbase-derivatives'), 0), [
+      '151620714901 2026-12-15T17:38:59.430Z',
+      '151620714898 2026-12-15T17:38:59.430Z',
+      '151620808881 2026-12-15T17:39:15.425Z',
+      '151620854024 2026-12-15T17:39:21.239Z'
+    ])
+    assert.deepEqual(replay(createMapper('coinbase-derivatives'), 1), ['151620854024 2026-12-15T17:39:21.239Z'])
+
+    // A subscribe snapshot can be stale: this one stopped at 2026-12-03 while a later mid-connection snapshot added trades up to 2026-12-15.
+    const bnf = (trade_id: string, price: string, size: string, time: string, side: string) => ({
+      product_id: 'BNF-29JAN27-CDE',
+      trade_id,
+      price,
+      size,
+      time,
+      side
+    })
+    const staleNewest = bnf('146453861309', '523.3', '3', '2026-12-03T15:21:24.144128Z', 'BUY')
+    const mapper = createMapper('coinbase-derivatives')
+    const subscribeSnapshot = { channel: 'market_trades', events: [{ type: 'snapshot', trades: [staleNewest] }] }
+    assert.deepEqual(mapper.map(subscribeSnapshot, new Date('2026-12-15T15:09:40.271846Z')), [])
+    const laterSnapshot = {
+      channel: 'market_trades',
+      events: [{ type: 'snapshot', trades: [bnf('151341797677', '420.55', '5', '2026-12-15T06:41:00.839997Z', 'SELL'), staleNewest] }]
+    }
+    assert.deepEqual(mapper.map(laterSnapshot, new Date('2026-12-15T16:10:24.177284Z')), [])
+  })
+
+  test('Coinbase derivatives checks overlap per product and preserves the order of simultaneous fills', () => {
+    const mapper = createMapper('coinbase-derivatives')
+    const trade = {
+      product_id: 'BIP-20DEC30-CDE',
+      trade_id: '100',
+      price: '44880',
+      size: '1',
+      time: '2026-12-15T17:39:14.192359Z',
+      side: 'BUY'
+    }
+    const next = { ...trade, trade_id: '101', time: '2026-12-15T17:39:14.192370Z' }
+    const t = new Date('2026-12-15T17:39:15Z')
+    mapper.map({ channel: 'market_trades', events: [{ type: 'update', trades: [trade] }] }, t)
+    for (const trades of [
+      [next, { ...trade, price: '44879' }],
+      [next, { ...trade, product_id: 'BNF-29JAN27-CDE' }],
+      [next, { ...trade, price: '44879' }, trade],
+      [next, trade, { ...trade, price: '44879' }],
+      [next, next, trade],
+      [{ ...next, trade_id: '102', time: '2026-12-15T17:39:14.192369Z' }, next, trade]
+    ]) {
+      assert.deepEqual(mapper.map({ channel: 'market_trades', events: [{ type: 'snapshot', trades }] }, t), [])
+    }
+
+    const mixed = [
+      { ...next, trade_id: '103', time: '2026-12-15T17:39:14.192371Z' },
+      { ...next, product_id: 'BNF-29JAN27-CDE' },
+      { ...next, trade_id: '102' },
+      next,
+      trade
+    ]
+    const recovered = mapper.map({ channel: 'market_trades', events: [{ type: 'snapshot', trades: mixed }] }, t)
+    assert.deepEqual(
+      recovered.map((trade: any) => trade.id),
+      ['102', '101', '103']
+    )
+  })
+
   test('Coinbase derivatives emits price changes without waiting for products and retains merged fields', () => {
     const mapper = createMapper('coinbase-derivatives')
     const localTimestamp = new Date('2026-10-06T09:46:40.000Z')

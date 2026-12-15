@@ -18,7 +18,7 @@ Use these rules to map exchange messages to [normalized types](../src/types.ts).
 
 ## Type Semantics
 
-- **Trades** report the taker’s side. Invert maker-side flags. Skip initial trade history when incremental updates are available.
+- **Trades** report the taker’s side. Invert maker-side flags. Skip initial trade history when incremental updates are available. On Coinbase Derivatives, recover newer fills from a later snapshot only if it includes the newest trade already emitted for that product with the same ID, time, price, size, and side. Preserve exchange timestamps and use the snapshot receipt time as `localTimestamp`.
 - **Book changes** describe absolute amounts per price level. Zero removes a level. Verify what the sign means before converting signed amounts into nonnegative sizes. See [snapshot alignment](#book-snapshot-alignment).
 - **Book tickers** come from a verified native best bid and ask feed. Derive `quotes` from L2.
 - **Derivative tickers** track futures, perpetuals and combinations. Use the exchange’s price for the whole strategy. Keep quantities in exchange units. Express funding as a decimal per period. `fundingRate` applies at the next `fundingTimestamp`, and `predictedFundingRate` estimates the following period. See [cached state](EXCHANGE_NUMERIC_FIELDS.md#cached-state).
