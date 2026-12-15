@@ -158,9 +158,7 @@ class BingxDerivativeTickerMapper {
       const { data } = message as BingxFuturesPremiumIndexMessage
       ticker.updateIndexPrice(data.indexPrice)
       ticker.updateFundingRate(data.lastFundingRate)
-      if (data.nextFundingTime > 0) {
-        ticker.updateFundingTimestamp(new Date(data.nextFundingTime))
-      }
+      ticker.updateFundingTimestamp(new Date(data.nextFundingTime))
       return
     }
 

@@ -61,6 +61,16 @@ export function addMinutes(date: Date, minutes: number) {
   return new Date(date.getTime() + minutes * 60000)
 }
 
+export function nextUTCHour(timestamp: Date) {
+  // Advancing an absent time encoded as zero would turn it into 01:00 UTC in 1970.
+  if (timestamp.valueOf() > 0) {
+    const next = new Date(timestamp)
+    next.setUTCMinutes(60, 0, 0)
+    return next
+  }
+  return undefined
+}
+
 export function addDays(date: Date, days: number) {
   return new Date(date.getTime() + days * 60000 * 1440)
 }

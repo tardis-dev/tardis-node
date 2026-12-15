@@ -401,10 +401,7 @@ class WooxDerivativeTickerMapper implements Mapper<'woo-x', DerivativeTicker> {
 
       if (message.topic.endsWith('@estfundingrate')) {
         pendingTickerInfo.updateFundingRate(message.data.fundingRate)
-        const fundingTs = asPositiveNumberOrUndefined(message.data.fundingTs)
-        if (fundingTs !== undefined) {
-          pendingTickerInfo.updateFundingTimestamp(new Date(fundingTs))
-        }
+        pendingTickerInfo.updateFundingTimestamp(new Date(message.data.fundingTs))
         pendingTickerInfo.updateTimestamp(new Date(message.ts))
       }
 
@@ -495,10 +492,7 @@ class WooxV3DerivativeTickerMapper implements Mapper<'woo-x', DerivativeTicker> 
       if (message.topic.startsWith('estfundingrate@')) {
         const data = message.data as WooxV3EstFundingRate['data']
         pendingTickerInfo.updateFundingRate(data.r)
-        const fundingTs = asPositiveNumberOrUndefined(data.ft)
-        if (fundingTs !== undefined) {
-          pendingTickerInfo.updateFundingTimestamp(new Date(fundingTs))
-        }
+        pendingTickerInfo.updateFundingTimestamp(new Date(Number(data.ft)))
         pendingTickerInfo.updateTimestamp(new Date(message.data.ts))
       }
 

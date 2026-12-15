@@ -159,9 +159,8 @@ class WhiteBitDerivativeTickerMapper implements Mapper<'whitebit', DerivativeTic
     ticker.updateMarkPrice(markPrice)
     ticker.updateIndexPrice(indexPrice)
     // Markets that have not started trading report zero index price and funding fields.
-    if (fundingTime > 0) {
+    if (ticker.updateFundingTimestamp(new Date(fundingTime))) {
       ticker.updateFundingRate(fundingRate)
-      ticker.updateFundingTimestamp(new Date(fundingTime))
     }
     ticker.updateTimestamp(fromMicroSecondsToDate(Math.round(serverTime * 1e6)))
     if (ticker.hasChanged()) {

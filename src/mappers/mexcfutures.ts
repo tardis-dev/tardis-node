@@ -1,5 +1,5 @@
 import { debug } from '../debug.ts'
-import { asPositiveNumberOrUndefined, CircularBuffer, upperCaseSymbols } from '../handy.ts'
+import { CircularBuffer, upperCaseSymbols } from '../handy.ts'
 import { BookChange, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, isRealTime, mapper } from './registry.ts'
@@ -247,8 +247,7 @@ export class MexcFuturesDerivativeTickerMapper implements Mapper<'mexc-futures',
 
     if (message.channel === 'push.funding.rate') {
       pendingTickerInfo.updateFundingRate(message.data.rate)
-      const nextSettleTime = asPositiveNumberOrUndefined(message.data.nextSettleTime)
-      pendingTickerInfo.updateFundingTimestamp(nextSettleTime !== undefined ? new Date(nextSettleTime) : undefined)
+      pendingTickerInfo.updateFundingTimestamp(new Date(Number(message.data.nextSettleTime)))
       return
     }
 

@@ -1,4 +1,4 @@
-import { asPositiveNumberOrUndefined, asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
+import { asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, Liquidation, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -184,9 +184,8 @@ class BitgetDerivativeTickerMapper implements Mapper<'bitget-futures', Derivativ
 
       pendingTickerInfo.updateTimestamp(new Date(Number(tickerMessage.ts)))
 
-      const nextFundingTime = asPositiveNumberOrUndefined(tickerMessage.nextFundingTime)
-      if (nextFundingTime !== undefined) {
-        pendingTickerInfo.updateFundingTimestamp(new Date(nextFundingTime))
+      const nextFundingTime = new Date(Number(tickerMessage.nextFundingTime))
+      if (pendingTickerInfo.updateFundingTimestamp(nextFundingTime)) {
         pendingTickerInfo.updateFundingRate(tickerMessage.fundingRate)
       }
 
@@ -332,9 +331,8 @@ class BitgetV3DerivativeTickerMapper implements Mapper<'bitget-futures', Derivat
       pendingTickerInfo.updateLastPrice(tickerMessage.lastPrice)
       pendingTickerInfo.updateTimestamp(new Date(Number(message.ts)))
 
-      const nextFundingTime = asPositiveNumberOrUndefined(tickerMessage.nextFundingTime)
-      if (nextFundingTime !== undefined) {
-        pendingTickerInfo.updateFundingTimestamp(new Date(nextFundingTime))
+      const nextFundingTime = new Date(Number(tickerMessage.nextFundingTime))
+      if (pendingTickerInfo.updateFundingTimestamp(nextFundingTime)) {
         pendingTickerInfo.updateFundingRate(tickerMessage.fundingRate)
       }
 

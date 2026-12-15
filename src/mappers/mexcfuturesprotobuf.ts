@@ -1,4 +1,4 @@
-import { asPositiveNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
+import { upperCaseSymbols } from '../handy.ts'
 import type { BookChange, DerivativeTicker, Trade } from '../types.ts'
 import { type Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { MexcFuturesBookChangeMapper, type MexcFuturesDepthLevel, type MexcFuturesDepthSnapshotMessage } from './mexcfutures.ts'
@@ -120,8 +120,7 @@ export class MexcFuturesProtobufDerivativeTickerMapper implements Mapper<'mexc-f
     if (message.channel === 'push.funding.rate') {
       const fundingRate = message.fundingRate!
       pendingTickerInfo.updateFundingRate(fundingRate.rate)
-      const nextSettleTime = asPositiveNumberOrUndefined(fundingRate.nextSettleTime)
-      pendingTickerInfo.updateFundingTimestamp(nextSettleTime !== undefined ? new Date(nextSettleTime) : undefined)
+      pendingTickerInfo.updateFundingTimestamp(new Date(Number(fundingRate.nextSettleTime)))
       return
     }
 
@@ -130,10 +129,7 @@ export class MexcFuturesProtobufDerivativeTickerMapper implements Mapper<'mexc-f
     pendingTickerInfo.updateOpenInterest(ticker.holdVol)
     pendingTickerInfo.updateIndexPrice(ticker.indexPrice)
     pendingTickerInfo.updateMarkPrice(ticker.fairPrice)
-    const timestamp = asPositiveNumberOrUndefined(ticker.timestamp)
-    if (timestamp !== undefined) {
-      pendingTickerInfo.updateTimestamp(new Date(timestamp))
-    }
+    pendingTickerInfo.updateTimestamp(new Date(Number(ticker.timestamp)))
     if (pendingTickerInfo.hasChanged()) {
       yield pendingTickerInfo.getSnapshot(localTimestamp)
     }

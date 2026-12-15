@@ -1,4 +1,4 @@
-import { asPositiveNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
+import { upperCaseSymbols } from '../handy.ts'
 import { BookChange, DerivativeTicker, Exchange, Trade, BookTicker, Liquidation } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -208,9 +208,8 @@ class GateIOFuturesDerivativeTickerMapper implements Mapper<'gate-io-futures', D
 
       pendingTickerInfo.updateFundingRate(futuresTicker.funding_rate)
       pendingTickerInfo.updatePredictedFundingRate(futuresTicker.funding_rate_indicative)
-      const fundingNextApply = asPositiveNumberOrUndefined(futuresTicker.funding_next_apply)
-      if (fundingNextApply !== undefined) {
-        pendingTickerInfo.updateFundingTimestamp(new Date(fundingNextApply * 1000))
+      if (futuresTicker.funding_next_apply !== undefined) {
+        pendingTickerInfo.updateFundingTimestamp(new Date(futuresTicker.funding_next_apply * 1000))
       }
       pendingTickerInfo.updateIndexPrice(futuresTicker.index_price)
       pendingTickerInfo.updateMarkPrice(futuresTicker.mark_price)
