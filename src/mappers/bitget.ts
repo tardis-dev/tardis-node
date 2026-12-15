@@ -1,4 +1,4 @@
-import { asPositiveNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
+import { asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, Liquidation, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -136,16 +136,18 @@ class BitgetBookTickerMapper implements Mapper<'bitget' | 'bitget-futures', Book
 
   *map(message: BitgetBBoMessage, localTimestamp: Date): IterableIterator<BookTicker> {
     for (const bboMessage of message.data) {
+      const ask = asQuoteSideOrUndefined(bboMessage.asks[0]?.[0], bboMessage.asks[0]?.[1])
+      const bid = asQuoteSideOrUndefined(bboMessage.bids[0]?.[0], bboMessage.bids[0]?.[1])
       const ticker: BookTicker = {
         type: 'book_ticker',
         symbol: message.arg.instId,
         exchange: this._exchange,
 
-        askAmount: bboMessage.asks[0] ? Number(bboMessage.asks[0][1]) : undefined,
-        askPrice: bboMessage.asks[0] ? Number(bboMessage.asks[0][0]) : undefined,
+        askAmount: ask?.amount,
+        askPrice: ask?.price,
 
-        bidPrice: bboMessage.bids[0] ? Number(bboMessage.bids[0][0]) : undefined,
-        bidAmount: bboMessage.bids[0] ? Number(bboMessage.bids[0][1]) : undefined,
+        bidPrice: bid?.price,
+        bidAmount: bid?.amount,
         timestamp: new Date(Number(bboMessage.ts)),
         localTimestamp: localTimestamp
       }
@@ -283,14 +285,17 @@ class BitgetV3BookTickerMapper implements Mapper<'bitget' | 'bitget-futures', Bo
 
   *map(message: BitgetV3BBoMessage, localTimestamp: Date): IterableIterator<BookTicker> {
     for (const bboMessage of message.data) {
+      const ask = asQuoteSideOrUndefined(bboMessage.a[0]?.[0], bboMessage.a[0]?.[1])
+      const bid = asQuoteSideOrUndefined(bboMessage.b[0]?.[0], bboMessage.b[0]?.[1])
+
       yield {
         type: 'book_ticker',
         symbol: message.arg.symbol,
         exchange: this._exchange,
-        askPrice: asPositiveNumberOrUndefined(bboMessage.a[0]?.[0]),
-        askAmount: asPositiveNumberOrUndefined(bboMessage.a[0]?.[1]),
-        bidPrice: asPositiveNumberOrUndefined(bboMessage.b[0]?.[0]),
-        bidAmount: asPositiveNumberOrUndefined(bboMessage.b[0]?.[1]),
+        askPrice: ask?.price,
+        askAmount: ask?.amount,
+        bidPrice: bid?.price,
+        bidAmount: bid?.amount,
         timestamp: new Date(Number(bboMessage.ts)),
         localTimestamp
       }

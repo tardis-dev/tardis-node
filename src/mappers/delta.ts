@@ -1,4 +1,4 @@
-import { fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
+import { asQuoteSideOrUndefined, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -109,8 +109,7 @@ class DeltaDerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
   constructor(private readonly options: { tradeChannel: DeltaTrade['type'] }) {}
 
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper({
-    // Option combinations and interest rate swaps can have signed prices.
-    allowNonPositivePrice: (symbol) => /^(CS|PS|IRS)-/.test(symbol)
+    allowNonPositivePrice: allowsNonPositivePrice
   })
 
   canHandle(message: DeltaTrade | DeltaMarkPrice | DeltaFundingRate) {
@@ -158,6 +157,11 @@ class DeltaDerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
   }
 }
 
+// Option combinations and interest rate swaps can have signed prices.
+function allowsNonPositivePrice(symbol: string) {
+  return /^(CS|PS|IRS)-/.test(symbol)
+}
+
 class DeltaBookTickerMapper implements Mapper<'delta', BookTicker> {
   canHandle(message: DeltaL1Message) {
     return message.type === 'l1_orderbook'
@@ -168,14 +172,18 @@ class DeltaBookTickerMapper implements Mapper<'delta', BookTicker> {
   }
 
   *map(message: DeltaL1Message, localTimestamp: Date) {
+    const options = { allowNonPositivePrice: allowsNonPositivePrice(message.symbol) }
+    const ask = asQuoteSideOrUndefined(message.best_ask, message.ask_qty, options)
+    const bid = asQuoteSideOrUndefined(message.best_bid, message.bid_qty, options)
+
     const ticker: BookTicker = {
       type: 'book_ticker',
       symbol: message.symbol,
       exchange: 'delta',
-      askAmount: message.ask_qty !== undefined ? Number(message.ask_qty) : undefined,
-      askPrice: message.best_ask !== undefined ? Number(message.best_ask) : undefined,
-      bidPrice: message.best_bid !== undefined ? Number(message.best_bid) : undefined,
-      bidAmount: message.bid_qty !== undefined ? Number(message.bid_qty) : undefined,
+      askAmount: ask?.amount,
+      askPrice: ask?.price,
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
       timestamp: message.timestamp !== undefined ? fromMicroSecondsToDate(message.timestamp) : localTimestamp,
       localTimestamp: localTimestamp
     }

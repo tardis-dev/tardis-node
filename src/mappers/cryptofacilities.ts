@@ -1,4 +1,4 @@
-import { asNumberOrUndefined, asPositiveNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
+import { asNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -238,14 +238,17 @@ class CryptofacilitiesBookTickerMapper implements Mapper<'cryptofacilities', Boo
   readonly getFilters = tickerFilters;
 
   *map(cryptofacilitiesTicker: CryptofacilitiesFuturesTicker, localTimestamp: Date): IterableIterator<BookTicker> {
+    const ask = asQuoteSideOrUndefined(cryptofacilitiesTicker.ask, cryptofacilitiesTicker.ask_size)
+    const bid = asQuoteSideOrUndefined(cryptofacilitiesTicker.bid, cryptofacilitiesTicker.bid_size)
+
     yield {
       type: 'book_ticker',
       symbol: cryptofacilitiesTicker.product_id,
       exchange: 'cryptofacilities',
-      askAmount: asPositiveNumberOrUndefined(cryptofacilitiesTicker.ask_size),
-      askPrice: asPositiveNumberOrUndefined(cryptofacilitiesTicker.ask),
-      bidPrice: asPositiveNumberOrUndefined(cryptofacilitiesTicker.bid),
-      bidAmount: asPositiveNumberOrUndefined(cryptofacilitiesTicker.bid_size),
+      askAmount: ask?.amount,
+      askPrice: ask?.price,
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
       timestamp: new Date(cryptofacilitiesTicker.time),
       localTimestamp: localTimestamp
     }

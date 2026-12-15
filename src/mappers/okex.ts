@@ -353,16 +353,18 @@ class OkexV5BookTickerMapper implements Mapper<OKEX_EXCHANGES, BookTicker> {
 
   private *_mapFromTicker(message: OkexV5TickerMessage, localTimestamp: Date): IterableIterator<BookTicker> {
     for (const okexTicker of message.data) {
+      const ask = asQuoteSideOrUndefined(okexTicker.askPx, okexTicker.askSz)
+      const bid = asQuoteSideOrUndefined(okexTicker.bidPx, okexTicker.bidSz)
       const ticker: BookTicker = {
         type: 'book_ticker',
         symbol: okexTicker.instId,
         exchange: this._exchange,
 
-        askAmount: asPositiveNumberOrUndefined(okexTicker.askSz),
-        askPrice: asPositiveNumberOrUndefined(okexTicker.askPx),
+        askAmount: ask?.amount,
+        askPrice: ask?.price,
 
-        bidPrice: asPositiveNumberOrUndefined(okexTicker.bidPx),
-        bidAmount: asPositiveNumberOrUndefined(okexTicker.bidSz),
+        bidPrice: bid?.price,
+        bidAmount: bid?.amount,
         timestamp: new Date(Number(okexTicker.ts)),
         localTimestamp: localTimestamp
       }

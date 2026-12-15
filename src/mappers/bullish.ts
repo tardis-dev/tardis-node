@@ -1,4 +1,4 @@
-import { asPositiveNumberOrUndefined, asNumberOrUndefined } from '../handy.ts'
+import { asPositiveNumberOrUndefined, asNumberOrUndefined, asQuoteSideOrUndefined } from '../handy.ts'
 import { BookChange, BookPriceLevel, BookTicker, DerivativeTicker, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -114,14 +114,17 @@ class BullishBookTickerMapper implements Mapper<'bullish', BookTicker> {
   }
 
   *map(message: BullishLevel1Message, localTimestamp: Date): IterableIterator<BookTicker> {
+    const bid = asQuoteSideOrUndefined(message.data.bid[0], message.data.bid[1])
+    const ask = asQuoteSideOrUndefined(message.data.ask[0], message.data.ask[1])
+
     yield {
       type: 'book_ticker',
       symbol: message.data.symbol,
       exchange: 'bullish',
-      bidPrice: asPositiveNumberOrUndefined(message.data.bid[0]),
-      bidAmount: asPositiveNumberOrUndefined(message.data.bid[1]),
-      askPrice: asPositiveNumberOrUndefined(message.data.ask[0]),
-      askAmount: asPositiveNumberOrUndefined(message.data.ask[1]),
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
+      askPrice: ask?.price,
+      askAmount: ask?.amount,
       timestamp: getBullishOrderBookTimestamp(message.data.timestamp, localTimestamp),
       localTimestamp
     }

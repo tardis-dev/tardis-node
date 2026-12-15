@@ -1,4 +1,4 @@
-import { asPositiveNumberOrUndefined, asNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
+import { asPositiveNumberOrUndefined, asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -527,16 +527,18 @@ class WooxBookTickerMapper implements Mapper<'woo-x', BookTicker> {
 
   *map(wooxBBOMessage: WooxBBOMessage, localTimestamp: Date) {
     const wooxBookTicker = wooxBBOMessage.data
+    const ask = asQuoteSideOrUndefined(wooxBookTicker.ask, wooxBookTicker.askSize)
+    const bid = asQuoteSideOrUndefined(wooxBookTicker.bid, wooxBookTicker.bidSize)
 
     const ticker: BookTicker = {
       type: 'book_ticker',
       symbol: wooxBookTicker.symbol,
       exchange: 'woo-x',
-      askAmount: wooxBookTicker.askSize !== undefined ? wooxBookTicker.askSize : undefined,
-      askPrice: wooxBookTicker.ask !== undefined ? wooxBookTicker.ask : undefined,
+      askAmount: ask?.amount,
+      askPrice: ask?.price,
 
-      bidPrice: wooxBookTicker.bid !== undefined ? wooxBookTicker.bid : undefined,
-      bidAmount: wooxBookTicker.bidSize !== undefined ? wooxBookTicker.bidSize : undefined,
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
       timestamp: new Date(wooxBBOMessage.ts),
       localTimestamp: localTimestamp
     }
@@ -563,16 +565,18 @@ class WooxV3BookTickerMapper implements Mapper<'woo-x', BookTicker> {
 
   *map(wooxBBOMessage: WooxV3BBOMessage, localTimestamp: Date) {
     const wooxBookTicker = wooxBBOMessage.data
+    const ask = asQuoteSideOrUndefined(wooxBookTicker.ap, wooxBookTicker.aq)
+    const bid = asQuoteSideOrUndefined(wooxBookTicker.bp, wooxBookTicker.bq)
 
     const ticker: BookTicker = {
       type: 'book_ticker',
       symbol: wooxBookTicker.s,
       exchange: 'woo-x',
-      askAmount: asNumberOrUndefined(wooxBookTicker.aq),
-      askPrice: asNumberOrUndefined(wooxBookTicker.ap),
+      askAmount: ask?.amount,
+      askPrice: ask?.price,
 
-      bidPrice: asNumberOrUndefined(wooxBookTicker.bp),
-      bidAmount: asNumberOrUndefined(wooxBookTicker.bq),
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
       timestamp: new Date(wooxBookTicker.ts),
       localTimestamp: localTimestamp
     }

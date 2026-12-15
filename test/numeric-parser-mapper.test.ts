@@ -143,6 +143,18 @@ describe('numeric values', () => {
 
   const bookTickerCases = [
     {
+      name: 'Delta perpetual clears the size of a zero-price bid and keeps the ask',
+      exchange: 'delta',
+      message: { type: 'l1_orderbook', symbol: 'BTCUSDT', best_bid: '0', bid_qty: '2', best_ask: '45825', ask_qty: '3' },
+      expected: { bidPrice: undefined, bidAmount: undefined, askPrice: 45825, askAmount: 3 }
+    },
+    {
+      name: 'Delta spread keeps a negative bid and clears a zero-size ask',
+      exchange: 'delta',
+      message: { type: 'l1_orderbook', symbol: 'CS-BTC-90000-92000-251226', best_bid: '-1', bid_qty: '2', best_ask: '1', ask_qty: '0' },
+      expected: { bidPrice: -1, bidAmount: 2, askPrice: undefined, askAmount: undefined }
+    },
+    {
       name: 'Polymarket best_ask "1" with no asks in the book',
       exchange: 'polymarket',
       message: { event_type: 'best_bid_ask', asset_id: '123', best_bid: '0', best_ask: '1', timestamp: '1795996800000' },
@@ -220,7 +232,7 @@ describe('numeric values', () => {
   ] as const
 
   for (const { name, exchange, message, expected } of bookTickerCases) {
-    test(`book_ticker side with zero or empty size is absent: ${name}`, () => {
+    test(`book_ticker: ${name}`, () => {
       const bookTicker = mapOne(normalizeBookTickers(exchange, localTimestamp), message)
       assert.deepStrictEqual(pick(bookTicker, Object.keys(expected)), expected)
     })

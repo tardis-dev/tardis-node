@@ -1,4 +1,10 @@
-import { asPositiveNumberOrUndefined, asNumberOrUndefined, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
+import {
+  asPositiveNumberOrUndefined,
+  asNumberOrUndefined,
+  asQuoteSideOrUndefined,
+  fromMicroSecondsToDate,
+  upperCaseSymbols
+} from '../handy.ts'
 import type { BookChange, BookTicker, DerivativeTicker, OptionSummary, Trade } from '../types.ts'
 import { type Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -84,14 +90,17 @@ class DeltaIndiaBookTickerMapper implements Mapper<'delta-india', BookTicker> {
   }
 
   *map(message: DeltaIndiaBBO, localTimestamp: Date): IterableIterator<BookTicker> {
+    const ask = asQuoteSideOrUndefined(message.ap, message.as)
+    const bid = asQuoteSideOrUndefined(message.bp, message.bs)
+
     yield {
       type: 'book_ticker',
       exchange: 'delta-india',
       symbol: message.sy,
-      askPrice: asPositiveNumberOrUndefined(message.ap),
-      askAmount: asPositiveNumberOrUndefined(message.as),
-      bidPrice: asPositiveNumberOrUndefined(message.bp),
-      bidAmount: asPositiveNumberOrUndefined(message.bs),
+      askPrice: ask?.price,
+      askAmount: ask?.amount,
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
       timestamp: fromMicroSecondsToDate(message.lts),
       localTimestamp
     }

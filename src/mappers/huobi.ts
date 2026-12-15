@@ -1,4 +1,4 @@
-import { asNumberOrUndefined, asPositiveNumberOrUndefined, CircularBuffer, upperCaseSymbols } from '../handy.ts'
+import { asNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined, CircularBuffer, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, FilterForExchange, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -584,30 +584,34 @@ class HuobiBookTickerMapper implements Mapper<'huobi' | 'huobi-dm' | 'huobi-dm-s
       if (message.tick.quoteTime === 0) {
         return
       }
+      const ask = asQuoteSideOrUndefined(message.tick.ask, message.tick.askSize)
+      const bid = asQuoteSideOrUndefined(message.tick.bid, message.tick.bidSize)
       yield {
         type: 'book_ticker',
         symbol,
         exchange: this._exchange,
 
-        askAmount: asPositiveNumberOrUndefined(message.tick.askSize),
-        askPrice: asPositiveNumberOrUndefined(message.tick.ask),
+        askAmount: ask?.amount,
+        askPrice: ask?.price,
 
-        bidPrice: asPositiveNumberOrUndefined(message.tick.bid),
-        bidAmount: asPositiveNumberOrUndefined(message.tick.bidSize),
+        bidPrice: bid?.price,
+        bidAmount: bid?.amount,
         timestamp: new Date(message.tick.quoteTime),
         localTimestamp: localTimestamp
       }
     } else {
+      const ask = asQuoteSideOrUndefined(message.tick.ask?.[0], message.tick.ask?.[1])
+      const bid = asQuoteSideOrUndefined(message.tick.bid?.[0], message.tick.bid?.[1])
       yield {
         type: 'book_ticker',
         symbol,
         exchange: this._exchange,
 
-        askAmount: asPositiveNumberOrUndefined(message.tick.ask?.[1]),
-        askPrice: asPositiveNumberOrUndefined(message.tick.ask?.[0]),
+        askAmount: ask?.amount,
+        askPrice: ask?.price,
 
-        bidPrice: asPositiveNumberOrUndefined(message.tick.bid?.[0]),
-        bidAmount: asPositiveNumberOrUndefined(message.tick.bid?.[1]),
+        bidPrice: bid?.price,
+        bidAmount: bid?.amount,
         timestamp: new Date(message.tick.ts),
         localTimestamp: localTimestamp
       }
