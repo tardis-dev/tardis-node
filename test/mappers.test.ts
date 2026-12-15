@@ -634,6 +634,7 @@ describe('mappers', () => {
     for (const [time, trade, book] of [
       ['2020-10-13T23:59:59.999Z', 'recent_trade', 'l2_orderbook'],
       ['2020-10-14T00:00:00.000Z', 'all_trades', 'l2_orderbook'],
+      ['2023-03-31T23:59:59.999Z', 'all_trades', 'l2_orderbook'],
       ['2023-04-01T00:00:00.000Z', 'all_trades', 'l2_updates']
     ]) {
       const date = new Date(time)
@@ -658,7 +659,30 @@ describe('mappers', () => {
       [normalizeDerivativeTickers, 'ticker'],
       [normalizeOptionsSummary, 'ticker']
     ] as const) {
-      assert.deepStrictEqual(normalize.getLatest('deribit').getFilters(symbols), [{ channel, symbols: ['MATIC_USDC-9MAR24-1d02-C'] }])
+      const mapper = normalize.getLatest('deribit')
+      assert.deepStrictEqual(mapper.getFilters(symbols), [{ channel, symbols: ['MATIC_USDC-9MAR24-1d02-C'] }])
+      assert.strictEqual(mapper.canHandle({ jsonrpc: '2.0', id: 1, result: [] }), false)
+      assert.strictEqual(mapper.canHandle({ method: 'heartbeat', params: { type: 'test_request' } }), false)
+    }
+  })
+
+  test('Binance Options switches book depth and symbol casing together', () => {
+    const before = normalizeBookChanges('binance-european-options', new Date('2025-12-16T23:59:59.999Z'))
+    const after = normalizeBookChanges('binance-european-options', new Date('2025-12-17T00:00:00.000Z'))
+    assert.deepStrictEqual(before.getFilters(['btc-251219-89000-c']), [{ channel: 'depth100', symbols: ['BTC-251219-89000-C'] }])
+    assert.deepStrictEqual(after.getFilters(['BTC-251219-89000-C']), [{ channel: 'depth20', symbols: ['btc-251219-89000-c'] }])
+    assert.strictEqual(before.canHandle({ stream: 'btc-251219-89000-c@depth20@100ms' }), false)
+    assert.strictEqual(after.canHandle({ stream: 'BTC-251219-89000-C@depth100@100ms' }), false)
+  })
+
+  test('Kraken Futures routes option and futures tickers separately on the same feed', () => {
+    const option = { feed: 'ticker', product_id: 'OF_XBTUSD_270326_50000_P' }
+    const future = { feed: 'ticker', product_id: 'PF_XBTUSD' }
+    for (const normalize of [normalizeBookTickers, normalizeDerivativeTickers, normalizeOptionsSummary]) {
+      const mapper = normalize.getLatest('cryptofacilities')
+      assert.strictEqual(mapper.canHandle(option), normalize === normalizeOptionsSummary)
+      assert.strictEqual(mapper.canHandle(future), normalize !== normalizeOptionsSummary)
+      assert.strictEqual(mapper.canHandle({ feed: 'ticker', event: 'subscribed' }), false)
     }
   })
 

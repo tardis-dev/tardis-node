@@ -274,8 +274,8 @@ const deribitBookTickerMapper: Mapper<'deribit', BookTicker> = {
 }
 
 type DeribitMessage = {
-  params: {
-    channel: string
+  params?: {
+    channel?: string
   }
 }
 

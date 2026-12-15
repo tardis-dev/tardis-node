@@ -120,7 +120,7 @@ class DeltaDerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
   getFilters(symbols: string[] = []) {
     symbols = upperCaseSymbols(symbols)
     return [
-      { channel: this.tradeChannel, symbols } as const,
+      { channel: this.tradeChannel, symbols },
       { channel: 'funding_rate', symbols } as const,
       { channel: 'mark_price', symbols } as const
     ]
