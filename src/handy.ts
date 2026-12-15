@@ -1194,6 +1194,14 @@ export const fromMicroSecondsToDate = (micros: number) => {
   return timestamp
 }
 
+const newYorkHour = new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hourCycle: 'h23' })
+
+// At 20:00 UTC it is either 15:00 or 16:00 in New York, depending on daylight saving time.
+export function setNewYorkExpiry(date: Date, hour: 16 | 17) {
+  date.setUTCHours(20)
+  date.setUTCHours(20 + hour - Number(newYorkHour.format(date)))
+}
+
 export function onlyUnique(value: string, index: number, array: string[]) {
   return array.indexOf(value) === index
 }

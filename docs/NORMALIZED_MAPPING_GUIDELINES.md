@@ -23,7 +23,7 @@ Use these rules to map exchange messages to [normalized types](../src/types.ts).
 - **Book tickers** come from a verified native best bid and ask feed. Derive `quotes` from L2.
 - **Derivative tickers** track futures, perpetuals and combinations. Use the exchange’s price for the whole strategy. Keep quantities in exchange units. Express funding as a decimal per period. `fundingRate` applies at the next `fundingTimestamp`, and `predictedFundingRate` estimates the following period. See [cached state](EXCHANGE_NUMERIC_FIELDS.md#cached-state).
 - **Liquidations** report the side that closes the position. A buy closes a short and a sell closes a long.
-- **Option summaries** describe a single call or put with one strike and expiry. Prefer instrument metadata over symbol parsing. Preserve the exchange’s implied volatility units.
+- **Option summaries** describe a single call or put with one strike and expiry. Prefer instrument metadata over symbol parsing. If the symbol gives only the date, apply the product’s expiry time in its local time zone. Preserve the exchange’s implied volatility units.
 
 ## Missing, Zero and Negative Values
 

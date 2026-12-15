@@ -335,6 +335,29 @@ describe('numeric values', () => {
     assert.deepStrictEqual(update('-1', '2'), [0, 2])
   })
 
+  test('metals and equity options follow New York hours while crypto options keep 08:00 UTC', () => {
+    const binance = normalizeOptionsSummary('binance-european-options', localTimestamp)
+    const bybit = normalizeOptionsSummary('bybit-options', localTimestamp)
+    const binanceExpiry = (s: string) =>
+      mapOne(binance, {
+        stream: s.split('-')[0].toLowerCase() + 'usdt@optionMarkPrice',
+        data: [{ s, E: +localTimestamp }]
+      }).expirationDate.toISOString()
+    const bybitExpiry = (symbol: string) =>
+      mapOne(bybit, { topic: 'tickers.' + symbol, ts: +localTimestamp, data: { symbol } }).expirationDate.toISOString()
+
+    assert.strictEqual(binanceExpiry('XAU-260805-4200-C'), '2026-08-05T21:00:00.000Z')
+    assert.strictEqual(binanceExpiry('XAG-261218-39-C'), '2026-12-18T22:00:00.000Z')
+    assert.strictEqual(binanceExpiry('XAU-260907-4390-P'), '2026-09-07T18:30:00.000Z')
+    assert.strictEqual(binanceExpiry('XAU-261126-3550-C'), '2026-11-26T19:30:00.000Z')
+    assert.strictEqual(binanceExpiry('XAG-261126-45-C'), '2026-11-26T19:30:00.000Z')
+    assert.strictEqual(binanceExpiry('XAG-261126-46-C'), '2026-11-26T22:00:00.000Z')
+    assert.strictEqual(binanceExpiry('BTC-261225-85000-C'), '2026-12-25T08:00:00.000Z')
+    assert.strictEqual(bybitExpiry('SPCX-22OCT26-147-P-USDT'), '2026-10-22T20:00:00.000Z')
+    assert.strictEqual(bybitExpiry('ANT-29JAN27-235-P-USDT'), '2027-01-29T21:00:00.000Z')
+    assert.strictEqual(bybitExpiry('XAUT-29JAN27-4800-P-USDT'), '2027-01-29T08:00:00.000Z')
+  })
+
   test('Binance options omit bid IV when the bid price has no size', () => {
     // Synthetic edge case. The ask and mark IV remain independent of the missing bid.
     const row = mapOne(normalizeOptionsSummary('binance-european-options', localTimestamp), {

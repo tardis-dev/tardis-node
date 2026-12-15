@@ -3,6 +3,7 @@ import {
   asNumberOrUndefined,
   asPositiveNumberOrUndefined,
   asQuoteSideOrUndefined,
+  setNewYorkExpiry,
   upperCaseSymbols
 } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, Liquidation, OptionSummary, Trade } from '../types.ts'
@@ -12,6 +13,9 @@ import { exchangeMappers, mapper } from './registry.ts'
 
 const BYBIT_V5_API_SWITCH_DATE = new Date('2023-04-05T00:00:00.000Z')
 const BYBIT_V5_API_ALL_LIQUIDATION_SUPPORT_DATE = new Date('2025-02-26T00:00:00.000Z')
+
+// The ticker omits deliveryTime. Check /v5/market/instruments-info when Bybit lists new equity options.
+const NEW_YORK_EXPIRY_UNDERLYINGS = new Set(['ANT', 'MU', 'NVDA', 'QQQ', 'SKHY', 'SNDK', 'SOXL', 'SPCX', 'TSLA'])
 
 export const bybitMappers = exchangeMappers({
   bybit: {
@@ -370,7 +374,11 @@ class BybitV5OptionSummaryMapper implements Mapper<'bybit-options', OptionSummar
     const strikePrice = Number(symbolParts[2])
 
     const expirationDate = new Date(symbolParts[1] + 'Z')
-    expirationDate.setUTCHours(8)
+    if (NEW_YORK_EXPIRY_UNDERLYINGS.has(symbolParts[0])) {
+      setNewYorkExpiry(expirationDate, 16)
+    } else {
+      expirationDate.setUTCHours(8)
+    }
 
     const bid = asQuoteSideOrUndefined(message.data.bidPrice, message.data.bidSize)
     const ask = asQuoteSideOrUndefined(message.data.askPrice, message.data.askSize)

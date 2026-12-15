@@ -4,6 +4,7 @@ import {
   asPositiveNumberOrUndefined,
   asQuoteSideOrUndefined,
   lowerCaseSymbols,
+  setNewYorkExpiry,
   upperCaseSymbols
 } from '../handy.ts'
 import { BookChange, BookTicker, OptionSummary, Trade } from '../types.ts'
@@ -352,7 +353,18 @@ class BinanceEuropeanOptionSummaryMapperV2 implements Mapper<'binance-european-o
       const [base, expiryPart, strikePrice, optionType] = markData.s.split('-')
 
       const expirationDate = new Date(`20${expiryPart.slice(0, 2)}-${expiryPart.slice(2, 4)}-${expiryPart.slice(4, 6)}Z`)
-      expirationDate.setUTCHours(8)
+      if (base === 'XAU' || base === 'XAG') {
+        // /eapi/v1/exerciseHistory lists two early closes. The XAG call and put at 46 on Nov 26 kept regular hours.
+        if (expiryPart === '260907') {
+          expirationDate.setUTCHours(18, 30)
+        } else if (expiryPart === '261126' && !(base === 'XAG' && strikePrice === '46')) {
+          expirationDate.setUTCHours(19, 30)
+        } else {
+          setNewYorkExpiry(expirationDate, 17)
+        }
+      } else {
+        expirationDate.setUTCHours(8)
+      }
 
       const isPut = optionType === 'P'
       const underlyingIndex = `${base}USDT`
