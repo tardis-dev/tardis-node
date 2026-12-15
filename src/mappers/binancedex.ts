@@ -1,4 +1,4 @@
-import { upperCaseSymbols } from '../handy.ts'
+import { asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -118,23 +118,23 @@ const binanceDexBookTickerMapper: Mapper<'binance-dex', BookTicker> = {
     ]
   },
 
-  *map(binanceDexTradeResponse: BinanceDexResponse<BinanceDexTickerData>, localTimestamp: Date): IterableIterator<BookTicker> {
-    const binanceDexTicker = binanceDexTradeResponse.data
+  *map(message: BinanceDexResponse<BinanceDexTickerData>, localTimestamp: Date): IterableIterator<BookTicker> {
+    const { data } = message
+    const ask = asQuoteSideOrUndefined(data.a, data.A)
+    const bid = asQuoteSideOrUndefined(data.b, data.B)
 
-    const ticker: BookTicker = {
+    yield {
       type: 'book_ticker',
-      symbol: binanceDexTicker.s,
+      symbol: data.s,
       exchange: 'binance-dex',
 
-      askAmount: binanceDexTicker.A !== undefined ? Number(binanceDexTicker.A) : undefined,
-      askPrice: binanceDexTicker.a !== undefined ? Number(binanceDexTicker.a) : undefined,
-      bidPrice: binanceDexTicker.b !== undefined ? Number(binanceDexTicker.b) : undefined,
-      bidAmount: binanceDexTicker.B !== undefined ? Number(binanceDexTicker.B) : undefined,
-      timestamp: binanceDexTicker.E !== undefined ? new Date(binanceDexTicker.E * 1000) : localTimestamp,
+      askAmount: ask?.amount,
+      askPrice: ask?.price,
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
+      timestamp: data.E !== undefined ? new Date(data.E * 1000) : localTimestamp,
       localTimestamp: localTimestamp
     }
-
-    yield ticker
   }
 }
 

@@ -1,4 +1,4 @@
-import { upperCaseSymbols } from '../handy.ts'
+import { asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -148,18 +148,18 @@ class AscendexBookTickerMapper implements Mapper<'ascendex', BookTicker> {
   }
 
   *map(message: AscendexTicker, localTimestamp: Date): IterableIterator<BookTicker> {
-    const ask = message.data.ask
-    const bid = message.data.bid
+    const ask = asQuoteSideOrUndefined(message.data.ask?.[0], message.data.ask?.[1])
+    const bid = asQuoteSideOrUndefined(message.data.bid?.[0], message.data.bid?.[1])
 
     yield {
       type: 'book_ticker',
       symbol: message.symbol,
       exchange: 'ascendex',
 
-      askAmount: ask !== undefined && ask[1] !== undefined ? Number(ask[1]) : undefined,
-      askPrice: ask !== undefined && ask[0] !== undefined ? Number(ask[0]) : undefined,
-      bidPrice: bid !== undefined && bid[0] !== undefined ? Number(bid[0]) : undefined,
-      bidAmount: bid !== undefined && bid[1] !== undefined ? Number(bid[1]) : undefined,
+      askAmount: ask?.amount,
+      askPrice: ask?.price,
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
       timestamp: new Date(message.data.ts),
       localTimestamp: localTimestamp
     }
