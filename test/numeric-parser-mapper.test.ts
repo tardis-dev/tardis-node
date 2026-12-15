@@ -208,6 +208,21 @@ describe('numeric values', () => {
 
   const bookTickerCases = [
     {
+      name: 'AscendEX keeps the bid when the ask is 999999999 with zero size',
+      exchange: 'ascendex',
+      message: { m: 'bbo', symbol: 'LOOKS/USDT', data: { ts: 1781524860992, bid: ['0.00016', '58234.76'], ask: ['999999999', '0'] } },
+      expected: { bidPrice: 0.00016, bidAmount: 58234.76, askPrice: undefined, askAmount: undefined }
+    },
+    {
+      name: 'Binance DEX keeps the ticker when both sides are empty',
+      exchange: 'binance-dex',
+      message: {
+        stream: 'ticker',
+        data: { s: 'ONT-33D_BUSD-BD1', E: 1663243320, b: '0.00000000', B: '0.00000000', a: '0.00000000', A: '0.00000000' }
+      },
+      expected: { bidPrice: undefined, bidAmount: undefined, askPrice: undefined, askAmount: undefined }
+    },
+    {
       name: 'Delta perpetual clears the size of a zero-price bid and keeps the ask',
       exchange: 'delta',
       message: { type: 'l1_orderbook', symbol: 'BTCUSDT', best_bid: '0', bid_qty: '2', best_ask: '45825', ask_qty: '3' },
