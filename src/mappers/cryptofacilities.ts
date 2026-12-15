@@ -7,23 +7,15 @@ import {
 } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
-import { exchangeMappers, mapper } from './registry.ts'
+import { exchangeMappers } from './registry.ts'
 
 // https://www.cryptofacilities.com/resources/hc/en-us/categories/115000132213-API
-
-const CRYPTOFACILITIES_RELATIVE_FUNDING_SWITCH_DATE = new Date('2022-09-29T00:00:00.000Z')
 
 export const cryptofacilitiesMappers = exchangeMappers({
   cryptofacilities: {
     trades: () => cryptofacilitiesTradesMapper,
     bookChanges: () => cryptofacilitiesBookChangeMapper,
-    derivativeTickers: mapper([
-      {
-        until: CRYPTOFACILITIES_RELATIVE_FUNDING_SWITCH_DATE,
-        use: () => new CryptofacilitiesDerivativeTickerMapper({ useRelativeFundingRate: false })
-      },
-      { use: () => new CryptofacilitiesDerivativeTickerMapper({ useRelativeFundingRate: true }) }
-    ]),
+    derivativeTickers: () => new CryptofacilitiesDerivativeTickerMapper(),
     optionsSummary: () => new CryptofacilitiesOptionsSummaryMapper(),
     liquidations: () => cryptofacilitiesLiquidationsMapper,
     bookTickers: () => new CryptofacilitiesBookTickerMapper()
@@ -129,12 +121,6 @@ function isFuturesTicker(message: CryptofacilitiesMessage): message is Cryptofac
 }
 
 class CryptofacilitiesDerivativeTickerMapper implements Mapper<'cryptofacilities', DerivativeTicker> {
-  private readonly _useRelativeFundingRate: boolean
-
-  constructor({ useRelativeFundingRate }: { useRelativeFundingRate: boolean }) {
-    this._useRelativeFundingRate = useRelativeFundingRate
-  }
-
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
   readonly canHandle = isFuturesTicker
   readonly getFilters = tickerFilters;
@@ -142,20 +128,12 @@ class CryptofacilitiesDerivativeTickerMapper implements Mapper<'cryptofacilities
   *map(ticker: CryptofacilitiesFuturesTicker, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(ticker.product_id, 'cryptofacilities')
 
-    if (ticker.next_funding_rate_time === 0) {
-      return
-    }
-
-    if (this._useRelativeFundingRate) {
+    // Post-only perpetuals can publish prices before funding starts. The relative fields are rates even in older recordings.
+    if (ticker.next_funding_rate_time !== undefined && pendingTickerInfo.updateFundingTimestamp(new Date(ticker.next_funding_rate_time))) {
       pendingTickerInfo.updateFundingRate(ticker.relative_funding_rate)
       pendingTickerInfo.updatePredictedFundingRate(ticker.relative_funding_rate_prediction)
-    } else {
-      pendingTickerInfo.updateFundingRate(ticker.funding_rate)
-      pendingTickerInfo.updatePredictedFundingRate(ticker.funding_rate_prediction)
     }
-    pendingTickerInfo.updateFundingTimestamp(
-      ticker.next_funding_rate_time !== undefined ? new Date(ticker.next_funding_rate_time) : undefined
-    )
+
     pendingTickerInfo.updateIndexPrice(ticker.index)
     pendingTickerInfo.updateMarkPrice(ticker.markPrice)
     pendingTickerInfo.updateOpenInterest(ticker.openInterest)
@@ -287,8 +265,6 @@ type CryptofacilitiesFuturesTicker = {
   last: number
   openInterest: number
   markPrice: number
-  funding_rate: number | undefined
-  funding_rate_prediction: number | undefined
   next_funding_rate_time: number | undefined
   time: number
   bid: number | undefined
