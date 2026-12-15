@@ -120,6 +120,27 @@ describe('numeric values', () => {
     assert.strictEqual(ticker.timestamp.valueOf(), 1795996802000)
   })
 
+  test('invalid event and funding dates do not overwrite ticker state or trigger a row', () => {
+    const okx = normalizeDerivativeTickers('okex-swap', localTimestamp)
+    const instId = 'BTC-USDT-SWAP'
+    const update = (ts: string, fundingTime: string, fundingRate: string) =>
+      mapOne(okx, { arg: { channel: 'funding-rate', instId }, data: [{ instId, ts, fundingTime, fundingRate }] })
+
+    const first = update('invalid', 'invalid', '0.0001')
+    assert.strictEqual(first.timestamp.valueOf(), localTimestamp.valueOf())
+    assert.strictEqual(first.fundingTimestamp, undefined)
+
+    const valid = update('1795996801000', '1796025600000', '0.0001')
+    assert.strictEqual(valid.timestamp.valueOf(), 1795996801000)
+    assert.strictEqual(valid.fundingTimestamp.valueOf(), 1796025600000)
+    assert.strictEqual(update('invalid', 'invalid', '0.0001'), undefined)
+
+    const next = update('invalid', 'invalid', '0')
+    assert.strictEqual(next.fundingRate, 0)
+    assert.strictEqual(next.timestamp.valueOf(), 1795996801000)
+    assert.strictEqual(next.fundingTimestamp.valueOf(), 1796025600000)
+  })
+
   const bookTickerCases = [
     {
       name: 'Polymarket best_ask "1" with no asks in the book',

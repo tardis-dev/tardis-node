@@ -103,7 +103,8 @@ class PendingDerivativeTickerInfo {
       return
     }
 
-    if (this._fundingTimestamp?.valueOf() !== fundingTimestamp.valueOf()) {
+    const time = fundingTimestamp.valueOf()
+    if (Number.isFinite(time) && this._fundingTimestamp?.valueOf() !== time) {
       this._fundingTimestamp = fundingTimestamp
       this._hasChanged = true
     }
@@ -130,7 +131,8 @@ class PendingDerivativeTickerInfo {
   }
 
   public updateTimestamp(timestamp: Date) {
-    if (this._timestamp === undefined || this._timestamp.valueOf() <= timestamp.valueOf()) {
+    const time = timestamp.valueOf()
+    if (Number.isFinite(time) && (this._timestamp === undefined || this._timestamp.valueOf() <= time)) {
       this._timestamp = timestamp
     }
   }
