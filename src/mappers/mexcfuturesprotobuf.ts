@@ -119,17 +119,17 @@ export class MexcFuturesProtobufDerivativeTickerMapper implements Mapper<'mexc-f
     const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.symbol, 'mexc-futures')
     if (message.channel === 'push.funding.rate') {
       const fundingRate = message.fundingRate!
-      pendingTickerInfo.updateFundingRate(asNumberOrUndefined(fundingRate.rate))
+      pendingTickerInfo.updateFundingRate(fundingRate.rate)
       const nextSettleTime = asNumberOrUndefined(fundingRate.nextSettleTime)
       pendingTickerInfo.updateFundingTimestamp(nextSettleTime !== undefined ? new Date(nextSettleTime) : undefined)
       return
     }
 
     const ticker = message.tickerDetail!
-    pendingTickerInfo.updateLastPrice(asNumberOrUndefined(ticker.lastPrice))
-    pendingTickerInfo.updateOpenInterest(asNumberOrUndefined(ticker.holdVol))
-    pendingTickerInfo.updateIndexPrice(asNumberOrUndefined(ticker.indexPrice))
-    pendingTickerInfo.updateMarkPrice(asNumberOrUndefined(ticker.fairPrice))
+    pendingTickerInfo.updateLastPrice(ticker.lastPrice)
+    pendingTickerInfo.updateOpenInterest(ticker.holdVol)
+    pendingTickerInfo.updateIndexPrice(ticker.indexPrice)
+    pendingTickerInfo.updateMarkPrice(ticker.fairPrice)
     pendingTickerInfo.updateTimestamp(new Date(Number(ticker.timestamp ?? '0')))
     if (pendingTickerInfo.hasChanged()) {
       yield pendingTickerInfo.getSnapshot(localTimestamp)

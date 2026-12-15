@@ -1,4 +1,4 @@
-import { asNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
+import { asPositiveNumberOrUndefined, asNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -378,15 +378,16 @@ class WooxDerivativeTickerMapper implements Mapper<'woo-x', DerivativeTicker> {
 
   *map(message: any, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     if (message.topic.endsWith('@indexprice')) {
-      this._indexPrices.set(message.data.symbol.replace('SPOT_', 'PERP_'), message.data.price)
+      const price = asPositiveNumberOrUndefined(message.data.price)
+      if (price !== undefined) {
+        this._indexPrices.set(message.data.symbol.replace('SPOT_', 'PERP_'), price)
+      }
     } else {
       const symbol = message.data.symbol
       const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'woo-x')
 
       const lastIndexPrice = this._indexPrices.get(symbol)
-      if (lastIndexPrice !== undefined) {
-        pendingTickerInfo.updateIndexPrice(lastIndexPrice)
-      }
+      pendingTickerInfo.updateIndexPrice(lastIndexPrice)
 
       if (message.topic.endsWith('@markprice')) {
         pendingTickerInfo.updateMarkPrice(message.data.price)
@@ -465,38 +466,39 @@ class WooxV3DerivativeTickerMapper implements Mapper<'woo-x', DerivativeTicker> 
   *map(message: WooxV3TradeMessage | WooxV3EstFundingRate | WooxV3MarkPrice | WooxV3IndexPrice | WooxV3OpenInterest, localTimestamp: Date) {
     if (message.topic.startsWith('indexprice@')) {
       const data = message.data as WooxV3IndexPrice['data']
-      this._indexPrices.set(data.s.replace('SPOT_', 'PERP_'), Number(data.px))
+      const price = asPositiveNumberOrUndefined(data.px)
+      if (price !== undefined) {
+        this._indexPrices.set(data.s.replace('SPOT_', 'PERP_'), price)
+      }
     } else {
       const symbol = message.data.s
       const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'woo-x')
 
       const lastIndexPrice = this._indexPrices.get(symbol)
-      if (lastIndexPrice !== undefined) {
-        pendingTickerInfo.updateIndexPrice(lastIndexPrice)
-      }
+      pendingTickerInfo.updateIndexPrice(lastIndexPrice)
 
       if (message.topic.startsWith('markprice@')) {
         const data = message.data as WooxV3MarkPrice['data']
-        pendingTickerInfo.updateMarkPrice(Number(data.px))
+        pendingTickerInfo.updateMarkPrice(data.px)
         pendingTickerInfo.updateTimestamp(new Date(message.data.ts))
       }
 
       if (message.topic.startsWith('trade@')) {
         const data = message.data as WooxV3TradeMessage['data']
-        pendingTickerInfo.updateLastPrice(Number(data.px))
+        pendingTickerInfo.updateLastPrice(data.px)
         pendingTickerInfo.updateTimestamp(new Date(message.data.ts))
       }
 
       if (message.topic.startsWith('estfundingrate@')) {
         const data = message.data as WooxV3EstFundingRate['data']
-        pendingTickerInfo.updateFundingRate(Number(data.r))
+        pendingTickerInfo.updateFundingRate(data.r)
         pendingTickerInfo.updateFundingTimestamp(new Date(Number(data.ft)))
         pendingTickerInfo.updateTimestamp(new Date(message.data.ts))
       }
 
       if (message.topic.startsWith('openinterest@')) {
         const data = message.data as WooxV3OpenInterest['data']
-        pendingTickerInfo.updateOpenInterest(Number(data.oi))
+        pendingTickerInfo.updateOpenInterest(data.oi)
         pendingTickerInfo.updateTimestamp(new Date(message.data.ts))
       }
 

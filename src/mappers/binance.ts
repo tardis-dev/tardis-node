@@ -1,5 +1,5 @@
 import { debug } from '../debug.ts'
-import { asQuoteSideOrUndefined, CircularBuffer, fromMicroSecondsToDate, lowerCaseSymbols } from '../handy.ts'
+import { asPositiveNumberOrUndefined, asQuoteSideOrUndefined, CircularBuffer, fromMicroSecondsToDate, lowerCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, FilterForExchange, Liquidation, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
@@ -370,38 +370,36 @@ class BinanceFuturesDerivativeTickerMapper implements Mapper<'binance-futures' |
     localTimestamp: Date
   ): IterableIterator<DerivativeTicker> {
     if (message.data.e === 'indexPriceUpdate') {
-      this._indexPrices.set(message.data.i, Number(message.data.p))
+      const price = asPositiveNumberOrUndefined(message.data.p)
+      if (price !== undefined) {
+        this._indexPrices.set(message.data.i, price)
+      }
     } else {
       const symbol = 's' in message.data ? message.data.s : message.data.symbol
       const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, this.exchange)
 
       const lastIndexPrice = this._indexPrices.get(symbol.split('_')[0])
-      if (lastIndexPrice !== undefined) {
-        pendingTickerInfo.updateIndexPrice(lastIndexPrice)
-      }
+      pendingTickerInfo.updateIndexPrice(lastIndexPrice)
 
       if (message.data.e === 'markPriceUpdate') {
         if ('r' in message.data && message.data.r !== '' && message.data.T !== 0) {
           // only perpetual futures have funding rate info in mark price
           // delivery futures sometimes send empty ('') r value
-          pendingTickerInfo.updateFundingRate(Number(message.data.r))
+          pendingTickerInfo.updateFundingRate(message.data.r)
           pendingTickerInfo.updateFundingTimestamp(new Date(message.data.T!))
         }
-        if (message.data.i !== undefined) {
-          pendingTickerInfo.updateIndexPrice(Number(message.data.i))
-        }
-
-        pendingTickerInfo.updateMarkPrice(Number(message.data.p))
+        pendingTickerInfo.updateIndexPrice(message.data.i)
+        pendingTickerInfo.updateMarkPrice(message.data.p)
         pendingTickerInfo.updateTimestamp(fromMicroSecondsToDate(message.data.E))
       }
 
       if (message.data.e === '24hrTicker') {
-        pendingTickerInfo.updateLastPrice(Number(message.data.c))
+        pendingTickerInfo.updateLastPrice(message.data.c)
         pendingTickerInfo.updateTimestamp(fromMicroSecondsToDate(message.data.E))
       }
 
       if ('openInterest' in message.data) {
-        pendingTickerInfo.updateOpenInterest(Number(message.data.openInterest))
+        pendingTickerInfo.updateOpenInterest(message.data.openInterest)
       }
 
       if (pendingTickerInfo.hasChanged()) {

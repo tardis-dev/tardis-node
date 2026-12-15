@@ -16,9 +16,19 @@ export const deribitMappers = exchangeMappers({
   }
 })
 
+function isSingleOption(symbol: string) {
+  return symbol.endsWith('-C') || symbol.endsWith('-P')
+}
+
+// Spot has no dash and futures have one. Only combos and single options have more.
+// Deribit can omit combo_state even when a combo publishes a new price.
+function isCombo(symbol: string) {
+  return symbol.split('-').length > 2 && !isSingleOption(symbol)
+}
+
 function deribitCasing(symbols: string[]) {
   return symbols.map((symbol) => {
-    if (symbol.endsWith('-C') || symbol.endsWith('-P')) {
+    if (isSingleOption(symbol)) {
       const parts = symbol.split('-')
       if (parts[2] !== undefined && parts[2].toUpperCase().includes('D')) {
         parts[2] = parts[2].replace('D', 'd')
@@ -132,7 +142,9 @@ class DeribitBookChangeMapper implements Mapper<'deribit', BookChange> {
 }
 
 class DeribitDerivativeTickerMapper implements Mapper<'deribit', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper({
+    allowNonPositivePrice: isCombo
+  })
 
   canHandle(message: any) {
     const channel = message.params && (message.params.channel as string | undefined)
@@ -189,10 +201,7 @@ class DeribitOptionSummaryMapper implements Mapper<'deribit', OptionSummary> {
       return false
     }
 
-    return (
-      channel.startsWith('ticker') &&
-      (message.params.data.instrument_name.endsWith('-P') || message.params.data.instrument_name.endsWith('-C'))
-    )
+    return channel.startsWith('ticker') && isSingleOption(message.params.data.instrument_name)
   }
 
   *map(message: DeribitOptionTickerMessage, localTimestamp: Date) {

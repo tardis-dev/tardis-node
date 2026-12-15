@@ -86,7 +86,9 @@ const coinflexBookChangeMapper: Mapper<'coinflex', BookChange> = {
 }
 
 class CoinflexDerivativeTickerMapper implements Mapper<'coinflex', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper({
+    allowNonPositivePrice: (symbol) => /-(REPO|SPR|Rate)-/.test(symbol)
+  })
 
   canHandle(message: CoinflexTickerMessage) {
     return message.table === 'ticker'
@@ -112,16 +114,9 @@ class CoinflexDerivativeTickerMapper implements Mapper<'coinflex', DerivativeTic
 
       const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(ticker.marketCode, 'coinflex')
 
-      if (ticker.markPrice !== undefined) {
-        pendingTickerInfo.updateMarkPrice(Number(ticker.markPrice))
-      }
-
-      if (ticker.openInterest !== undefined) {
-        pendingTickerInfo.updateOpenInterest(Number(ticker.openInterest))
-      }
-      if (ticker.last !== undefined) {
-        pendingTickerInfo.updateLastPrice(Number(ticker.last))
-      }
+      pendingTickerInfo.updateMarkPrice(ticker.markPrice)
+      pendingTickerInfo.updateOpenInterest(ticker.openInterest)
+      pendingTickerInfo.updateLastPrice(ticker.last)
 
       pendingTickerInfo.updateTimestamp(new Date(Number(ticker.timestamp)))
 

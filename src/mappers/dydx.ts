@@ -182,7 +182,7 @@ class DydxDerivativeTickerMapper implements Mapper<'dydx', DerivativeTicker> {
   *map(message: DydxMarketsSnapshot | DyDxMarketsUpdate | DyDxTrade, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     if (message.channel === 'v3_trades') {
       const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.id, 'dydx')
-      pendingTickerInfo.updateLastPrice(Number(message.contents.trades[message.contents.trades.length - 1].price))
+      pendingTickerInfo.updateLastPrice(message.contents.trades[message.contents.trades.length - 1].price)
 
       return
     }
@@ -194,19 +194,10 @@ class DydxDerivativeTickerMapper implements Mapper<'dydx', DerivativeTicker> {
 
       const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(key, 'dydx')
 
-      if (marketInfo.indexPrice !== undefined) {
-        pendingTickerInfo.updateIndexPrice(Number(marketInfo.indexPrice))
-      }
-      if (marketInfo.oraclePrice !== undefined) {
-        pendingTickerInfo.updateMarkPrice(Number(marketInfo.oraclePrice))
-      }
-      if (marketInfo.openInterest !== undefined) {
-        pendingTickerInfo.updateOpenInterest(Number(marketInfo.openInterest))
-      }
-
-      if (marketInfo.nextFundingRate !== undefined) {
-        pendingTickerInfo.updateFundingRate(Number(marketInfo.nextFundingRate))
-      }
+      pendingTickerInfo.updateIndexPrice(marketInfo.indexPrice)
+      pendingTickerInfo.updateMarkPrice(marketInfo.oraclePrice)
+      pendingTickerInfo.updateOpenInterest(marketInfo.openInterest)
+      pendingTickerInfo.updateFundingRate(marketInfo.nextFundingRate)
 
       if (marketInfo.nextFundingAt !== undefined) {
         pendingTickerInfo.updateFundingTimestamp(new Date(marketInfo.nextFundingAt))

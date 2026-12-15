@@ -212,22 +212,16 @@ class CoinbaseInternationalDerivativeTickerMapper implements Mapper<'coinbase-in
 
     if (message.channel === 'MATCH') {
       const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.product_id, 'coinbase-international')
-      pendingTickerInfo.updateLastPrice(Number(message.trade_price))
+      pendingTickerInfo.updateLastPrice(message.trade_price)
 
       return
     }
     const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.product_id, 'coinbase-international')
 
     if (message.channel === 'RISK') {
-      if (message.index_price !== undefined) {
-        pendingTickerInfo.updateIndexPrice(Number(message.index_price))
-      }
-      if (message.mark_price !== undefined) {
-        pendingTickerInfo.updateMarkPrice(Number(message.mark_price))
-      }
-      if (message.open_interest !== undefined) {
-        pendingTickerInfo.updateOpenInterest(Number(message.open_interest))
-      }
+      pendingTickerInfo.updateIndexPrice(message.index_price)
+      pendingTickerInfo.updateMarkPrice(message.mark_price)
+      pendingTickerInfo.updateOpenInterest(message.open_interest)
     }
 
     if (message.channel === 'FUNDING') {
@@ -241,7 +235,7 @@ class CoinbaseInternationalDerivativeTickerMapper implements Mapper<'coinbase-in
         pendingTickerInfo.updateFundingTimestamp(nextFundingTime)
       }
 
-      pendingTickerInfo.updateFundingRate(Number(message.funding_rate))
+      pendingTickerInfo.updateFundingRate(message.funding_rate)
     }
 
     pendingTickerInfo.updateTimestamp(new Date(message.time))

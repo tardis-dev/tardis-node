@@ -175,16 +175,16 @@ class BitgetDerivativeTickerMapper implements Mapper<'bitget-futures', Derivativ
     for (const tickerMessage of message.data) {
       const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(tickerMessage.symbol, 'bitget-futures')
 
-      pendingTickerInfo.updateIndexPrice(Number(tickerMessage.indexPrice))
-      pendingTickerInfo.updateMarkPrice(Number(tickerMessage.markPrice))
-      pendingTickerInfo.updateOpenInterest(Number(tickerMessage.holdingAmount))
-      pendingTickerInfo.updateLastPrice(Number(tickerMessage.lastPr))
+      pendingTickerInfo.updateIndexPrice(tickerMessage.indexPrice)
+      pendingTickerInfo.updateMarkPrice(tickerMessage.markPrice)
+      pendingTickerInfo.updateOpenInterest(tickerMessage.holdingAmount)
+      pendingTickerInfo.updateLastPrice(tickerMessage.lastPr)
 
       pendingTickerInfo.updateTimestamp(new Date(Number(tickerMessage.ts)))
 
       if (tickerMessage.nextFundingTime !== '0') {
         pendingTickerInfo.updateFundingTimestamp(new Date(Number(tickerMessage.nextFundingTime)))
-        pendingTickerInfo.updateFundingRate(Number(tickerMessage.fundingRate))
+        pendingTickerInfo.updateFundingRate(tickerMessage.fundingRate)
       }
 
       if (pendingTickerInfo.hasChanged()) {
@@ -320,15 +320,15 @@ class BitgetV3DerivativeTickerMapper implements Mapper<'bitget-futures', Derivat
     for (const tickerMessage of message.data) {
       const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.arg.symbol, 'bitget-futures')
 
-      pendingTickerInfo.updateIndexPrice(Number(tickerMessage.indexPrice))
-      pendingTickerInfo.updateMarkPrice(Number(tickerMessage.markPrice))
-      pendingTickerInfo.updateOpenInterest(Number(tickerMessage.openInterest))
-      pendingTickerInfo.updateLastPrice(Number(tickerMessage.lastPrice))
+      pendingTickerInfo.updateIndexPrice(tickerMessage.indexPrice)
+      pendingTickerInfo.updateMarkPrice(tickerMessage.markPrice)
+      pendingTickerInfo.updateOpenInterest(tickerMessage.openInterest)
+      pendingTickerInfo.updateLastPrice(tickerMessage.lastPrice)
       pendingTickerInfo.updateTimestamp(new Date(Number(message.ts)))
 
       if (tickerMessage.nextFundingTime !== '' && tickerMessage.nextFundingTime !== '0') {
         pendingTickerInfo.updateFundingTimestamp(new Date(Number(tickerMessage.nextFundingTime)))
-        pendingTickerInfo.updateFundingRate(Number(tickerMessage.fundingRate))
+        pendingTickerInfo.updateFundingRate(tickerMessage.fundingRate)
       }
 
       if (pendingTickerInfo.hasChanged()) {

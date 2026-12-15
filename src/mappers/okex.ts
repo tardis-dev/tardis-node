@@ -424,8 +424,8 @@ class OkexV5DerivativeTickerMapper implements Mapper<'okex-futures' | 'okex-swap
       for (const dataMessage of message.data) {
         const indexTickerMessage = dataMessage as OkexV5IndexTickerMessage['data'][0]
 
-        const lastIndexPrice = Number(indexTickerMessage.idxPx)
-        if (lastIndexPrice > 0) {
+        const lastIndexPrice = asPositiveNumberOrUndefined(indexTickerMessage.idxPx)
+        if (lastIndexPrice !== undefined) {
           this._indexPrices.set(indexTickerMessage.instId, lastIndexPrice)
         }
       }
@@ -438,16 +438,12 @@ class OkexV5DerivativeTickerMapper implements Mapper<'okex-futures' | 'okex-swap
       const indexSymbol = this._getIndexSymbol(dataMessage.instId)
       const indexPrice = this._indexPrices.get(indexSymbol)
 
-      if (indexPrice !== undefined) {
-        pendingTickerInfo.updateIndexPrice(indexPrice)
-      }
+      pendingTickerInfo.updateIndexPrice(indexPrice)
 
       if (message.arg.channel === 'mark-price') {
         const markPriceMessage = dataMessage as OkexV5MarkPriceMessage['data'][0]
 
-        const markPrice = Number(markPriceMessage.markPx)
-        if (markPrice > 0) {
-          pendingTickerInfo.updateMarkPrice(markPrice)
+        if (pendingTickerInfo.updateMarkPrice(markPriceMessage.markPx)) {
           pendingTickerInfo.updateTimestamp(new Date(Number(markPriceMessage.ts)))
         }
       }
@@ -455,9 +451,7 @@ class OkexV5DerivativeTickerMapper implements Mapper<'okex-futures' | 'okex-swap
       if (message.arg.channel === 'open-interest') {
         const openInterestMessage = dataMessage as OkexV5OpenInterestMessage['data'][0]
 
-        const openInterest = Number(openInterestMessage.oi)
-        if (openInterest > 0) {
-          pendingTickerInfo.updateOpenInterest(openInterest)
+        if (pendingTickerInfo.updateOpenInterest(openInterestMessage.oi)) {
           pendingTickerInfo.updateTimestamp(new Date(Number(openInterestMessage.ts)))
         }
       }
@@ -465,16 +459,12 @@ class OkexV5DerivativeTickerMapper implements Mapper<'okex-futures' | 'okex-swap
       if (message.arg.channel === 'funding-rate') {
         const fundingRateMessage = dataMessage as OkexV5FundingRateMessage['data'][0]
 
-        if (fundingRateMessage.fundingRate !== undefined) {
-          pendingTickerInfo.updateFundingRate(Number(fundingRateMessage.fundingRate))
-        }
+        pendingTickerInfo.updateFundingRate(fundingRateMessage.fundingRate)
         if (fundingRateMessage.fundingTime !== undefined) {
           pendingTickerInfo.updateFundingTimestamp(new Date(Number(fundingRateMessage.fundingTime)))
         }
 
-        if (fundingRateMessage.nextFundingRate !== undefined && fundingRateMessage.nextFundingRate !== '') {
-          pendingTickerInfo.updatePredictedFundingRate(Number(fundingRateMessage.nextFundingRate))
-        }
+        pendingTickerInfo.updatePredictedFundingRate(fundingRateMessage.nextFundingRate)
 
         if (fundingRateMessage.ts !== undefined) {
           pendingTickerInfo.updateTimestamp(new Date(Number(fundingRateMessage.ts)))
@@ -484,10 +474,7 @@ class OkexV5DerivativeTickerMapper implements Mapper<'okex-futures' | 'okex-swap
       if (message.arg.channel === 'tickers') {
         const tickerMessage = dataMessage as OkexV5TickerMessage['data'][0]
 
-        const lastPrice = Number(tickerMessage.last)
-
-        if (lastPrice > 0) {
-          pendingTickerInfo.updateLastPrice(lastPrice)
+        if (pendingTickerInfo.updateLastPrice(tickerMessage.last)) {
           pendingTickerInfo.updateTimestamp(new Date(Number(tickerMessage.ts)))
         }
       }
@@ -1035,24 +1022,19 @@ class OkexDerivativeTickerMapper implements Mapper<'okex-futures' | 'okex-swap',
     for (const okexMessage of message.data) {
       const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(okexMessage.instrument_id, this._exchange)
       if ('funding_rate' in okexMessage) {
-        pendingTickerInfo.updateFundingRate(Number(okexMessage.funding_rate))
+        pendingTickerInfo.updateFundingRate(okexMessage.funding_rate)
         pendingTickerInfo.updateFundingTimestamp(new Date(okexMessage.funding_time))
-        if (okexMessage.estimated_rate !== undefined) {
-          pendingTickerInfo.updatePredictedFundingRate(Number(okexMessage.estimated_rate))
-        }
+        pendingTickerInfo.updatePredictedFundingRate(okexMessage.estimated_rate)
       }
 
       if ('mark_price' in okexMessage) {
-        pendingTickerInfo.updateMarkPrice(Number(okexMessage.mark_price))
+        pendingTickerInfo.updateMarkPrice(okexMessage.mark_price)
       }
       if ('open_interest' in okexMessage) {
-        const openInterest = Number(okexMessage.open_interest)
-        if (openInterest > 0) {
-          pendingTickerInfo.updateOpenInterest(Number(okexMessage.open_interest))
-        }
+        pendingTickerInfo.updateOpenInterest(okexMessage.open_interest)
       }
       if ('last' in okexMessage) {
-        pendingTickerInfo.updateLastPrice(Number(okexMessage.last))
+        pendingTickerInfo.updateLastPrice(okexMessage.last)
       }
 
       if (okexMessage.timestamp !== undefined) {

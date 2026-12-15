@@ -1,4 +1,4 @@
-import { upperCaseSymbols } from '../handy.ts'
+import { asPositiveNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, Exchange, BookTicker, Trade, DerivativeTicker } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -201,35 +201,29 @@ class CryptoComDerivativeTickerMapper implements Mapper<'crypto-com', Derivative
     localTimestamp: Date
   ): IterableIterator<DerivativeTicker> {
     if (message.result.channel === 'index') {
-      this._indexPrices.set(message.result.instrument_name.split('-')[0], Number(message.result.data[0].v))
+      const price = asPositiveNumberOrUndefined(message.result.data[0].v)
+      if (price !== undefined) {
+        this._indexPrices.set(message.result.instrument_name.split('-')[0], price)
+      }
       return
     }
 
     const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.result.instrument_name, this.exchange)
 
     const lastIndexPrice = this._indexPrices.get(message.result.instrument_name.split('-')[0])
-    if (lastIndexPrice !== undefined) {
-      pendingTickerInfo.updateIndexPrice(lastIndexPrice)
-    }
+    pendingTickerInfo.updateIndexPrice(lastIndexPrice)
 
     if (message.result.channel === 'ticker') {
-      if (message.result.data[0].a !== null && message.result.data[0].a !== undefined) {
-        pendingTickerInfo.updateLastPrice(Number(message.result.data[0].a))
-      }
-      if (message.result.data[0].oi !== null && message.result.data[0].oi !== undefined) {
-        pendingTickerInfo.updateOpenInterest(Number(message.result.data[0].oi))
-      }
+      pendingTickerInfo.updateLastPrice(message.result.data[0].a)
+      pendingTickerInfo.updateOpenInterest(message.result.data[0].oi)
     }
 
     if (message.result.channel === 'mark') {
-      if (message.result.data[0].v !== null && message.result.data[0].v !== undefined) {
-        pendingTickerInfo.updateMarkPrice(Number(message.result.data[0].v))
-      }
+      pendingTickerInfo.updateMarkPrice(message.result.data[0].v)
     }
 
     if (message.result.channel === 'funding') {
-      if (message.result.data[0].v !== null && message.result.data[0].v !== undefined) {
-        pendingTickerInfo.updateFundingRate(Number(message.result.data[0].v))
+      if (pendingTickerInfo.updateFundingRate(message.result.data[0].v)) {
         const nextFundingTimestamp = new Date(message.result.data[0].t)
         nextFundingTimestamp.setUTCHours(nextFundingTimestamp.getUTCHours() + 1)
         nextFundingTimestamp.setUTCMinutes(0, 0, 0)
@@ -237,9 +231,7 @@ class CryptoComDerivativeTickerMapper implements Mapper<'crypto-com', Derivative
       }
     }
     if (message.result.channel === 'estimatedfunding') {
-      if (message.result.data[0] && message.result.data[0].v !== null && message.result.data[0].v !== undefined) {
-        pendingTickerInfo.updatePredictedFundingRate(Number(message.result.data[0].v))
-      }
+      pendingTickerInfo.updatePredictedFundingRate(message.result.data[0]?.v)
     }
 
     pendingTickerInfo.updateTimestamp(new Date(message.result.data[0].t))

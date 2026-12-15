@@ -146,7 +146,10 @@ class DeltaDerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
     this._useV2Channels = useV2Channels
   }
 
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper({
+    // Option combinations and interest rate swaps can have signed prices.
+    allowNonPositivePrice: (symbol) => /^(CS|PS|IRS)-/.test(symbol)
+  })
 
   canHandle(message: DeltaTrade | DeltaMarkPrice | DeltaFundingRate) {
     return (
@@ -179,10 +182,10 @@ class DeltaDerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
     const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.symbol.replace('MARK:', ''), 'delta')
 
     if (message.type === 'recent_trade' || message.type === 'all_trades') {
-      pendingTickerInfo.updateLastPrice(Number(message.price))
+      pendingTickerInfo.updateLastPrice(message.price)
     }
     if (message.type === 'mark_price') {
-      pendingTickerInfo.updateMarkPrice(Number(message.price))
+      pendingTickerInfo.updateMarkPrice(message.price)
     }
 
     if (message.type === 'funding_rate') {

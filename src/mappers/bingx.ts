@@ -150,14 +150,14 @@ class BingxDerivativeTickerMapper {
 
     if (message.dataType.endsWith('@ticker')) {
       const { data } = message as BingxFuturesTickerMessage
-      ticker.updateLastPrice(Number(data.c))
+      ticker.updateLastPrice(data.c)
       return
     }
 
     if (message.dataType.endsWith('@premiumIndex')) {
       const { data } = message as BingxFuturesPremiumIndexMessage
-      ticker.updateIndexPrice(Number(data.indexPrice))
-      ticker.updateFundingRate(Number(data.lastFundingRate))
+      ticker.updateIndexPrice(data.indexPrice)
+      ticker.updateFundingRate(data.lastFundingRate)
       if (data.nextFundingTime > 0) {
         ticker.updateFundingTimestamp(new Date(data.nextFundingTime))
       }
@@ -167,13 +167,13 @@ class BingxDerivativeTickerMapper {
     if (message.dataType.endsWith('@openInterest')) {
       const { data } = message as BingxFuturesOpenInterestMessage
       // Preserve the exchange's units.
-      ticker.updateOpenInterest(Number(data.openInterest))
+      ticker.updateOpenInterest(data.openInterest)
       return
     }
 
     const { data } = message as BingxFuturesMarkPriceMessage
     // WebSocket mark price owns the output timestamp. premiumIndex.updateTime is a funding settlement time.
-    ticker.updateMarkPrice(Number(data.p))
+    ticker.updateMarkPrice(data.p)
     ticker.updateTimestamp(new Date(data.E))
 
     if (ticker.hasChanged()) {

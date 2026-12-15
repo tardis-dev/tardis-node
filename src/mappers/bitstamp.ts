@@ -84,19 +84,19 @@ class BitstampDerivativeTickerMapper implements Mapper<'bitstamp', DerivativeTic
     const ticker = this._pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'bitstamp')
     if (message.event === 'trade') {
       // Funding messages own emission and timestamps; trades only update lastPrice.
-      ticker.updateLastPrice(Number(message.data.price))
+      ticker.updateLastPrice(message.data.price)
       return
     }
     if (message.event === 'ticker') {
       // Recorder-generated REST ticker, polled every 6 seconds; it only adds open interest to the funding-driven ticker.
-      ticker.updateOpenInterest(Number(message.data.open_interest))
+      ticker.updateOpenInterest(message.data.open_interest)
       return
     }
 
-    ticker.updateFundingRate(Number(message.data.funding_rate))
+    ticker.updateFundingRate(message.data.funding_rate)
     ticker.updateFundingTimestamp(new Date(Number(message.data.next_funding_time) * 1000))
-    ticker.updateMarkPrice(Number(message.data.mark_price))
-    ticker.updateIndexPrice(Number(message.data.index_price))
+    ticker.updateMarkPrice(message.data.mark_price)
+    ticker.updateIndexPrice(message.data.index_price)
     ticker.updateTimestamp(new Date(Number(message.data.timestamp) * 1000))
     if (ticker.hasChanged()) {
       yield ticker.getSnapshot(localTimestamp)

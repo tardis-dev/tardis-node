@@ -177,10 +177,10 @@ class BullishDerivativeTickerMapper implements Mapper<'bullish', DerivativeTicke
     const indexAsset = message.data.symbol.split('-')[0]
     const indexPrice = this.indexPrices.get(indexAsset)
 
-    pendingTickerInfo.updateLastPrice(asPositiveNumberOrUndefined(message.data.last))
-    pendingTickerInfo.updateMarkPrice(asPositiveNumberOrUndefined(message.data.markPrice))
-    pendingTickerInfo.updateFundingRate(asNumberOrUndefined(message.data.fundingRate))
-    pendingTickerInfo.updateOpenInterest(asNumberOrUndefined(message.data.openInterest))
+    pendingTickerInfo.updateLastPrice(message.data.last)
+    pendingTickerInfo.updateMarkPrice(message.data.markPrice)
+    pendingTickerInfo.updateFundingRate(message.data.fundingRate)
+    pendingTickerInfo.updateOpenInterest(message.data.openInterest)
     pendingTickerInfo.updateIndexPrice(indexPrice?.price)
 
     if (pendingTickerInfo.hasChanged()) {

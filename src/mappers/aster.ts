@@ -287,26 +287,24 @@ class AsterFuturesDerivativeTickerMapper implements Mapper<'aster-futures', Deri
 
     if ('e' in data) {
       if (data.e === 'markPriceUpdate') {
-        pendingTickerInfo.updateMarkPrice(Number(data.p))
-        if (data.i !== undefined) {
-          pendingTickerInfo.updateIndexPrice(Number(data.i))
-        }
+        pendingTickerInfo.updateMarkPrice(data.p)
+        pendingTickerInfo.updateIndexPrice(data.i)
         if (data.r !== '' && data.T !== 0) {
-          pendingTickerInfo.updateFundingRate(Number(data.r))
+          pendingTickerInfo.updateFundingRate(data.r)
           pendingTickerInfo.updateFundingTimestamp(new Date(data.T))
         }
         pendingTickerInfo.updateTimestamp(new Date(data.E))
       }
 
       if (data.e === '24hrTicker') {
-        pendingTickerInfo.updateLastPrice(Number(data.c))
+        pendingTickerInfo.updateLastPrice(data.c)
         pendingTickerInfo.updateTimestamp(new Date(data.E))
       }
     } else if ('openInterest' in data) {
       if (data.time === 0) {
         return
       }
-      pendingTickerInfo.updateOpenInterest(Number(data.openInterest))
+      pendingTickerInfo.updateOpenInterest(data.openInterest)
       pendingTickerInfo.updateTimestamp(new Date(data.time))
     }
 

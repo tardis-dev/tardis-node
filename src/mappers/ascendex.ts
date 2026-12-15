@@ -111,19 +111,19 @@ class AscendexDerivativeTickerMapper implements Mapper<'ascendex', DerivativeTic
   *map(message: AscendexFuturesData | AscendexTrade, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     if (message.m === 'trades') {
       const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.symbol, 'ascendex')
-      pendingTickerInfo.updateLastPrice(Number(message.data[message.data.length - 1].p))
+      pendingTickerInfo.updateLastPrice(message.data[message.data.length - 1].p)
       return
     }
 
     for (const futuresData of message.con) {
       const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(futuresData.s, 'ascendex')
 
-      pendingTickerInfo.updateIndexPrice(Number(futuresData.ip))
-      pendingTickerInfo.updateMarkPrice(Number(futuresData.mp))
-      pendingTickerInfo.updateOpenInterest(Number(futuresData.oi))
+      pendingTickerInfo.updateIndexPrice(futuresData.ip)
+      pendingTickerInfo.updateMarkPrice(futuresData.mp)
+      pendingTickerInfo.updateOpenInterest(futuresData.oi)
       pendingTickerInfo.updateTimestamp(new Date(futuresData.t))
       pendingTickerInfo.updateFundingTimestamp(new Date(futuresData.f))
-      pendingTickerInfo.updateFundingRate(Number(futuresData.r))
+      pendingTickerInfo.updateFundingRate(futuresData.r)
 
       if (pendingTickerInfo.hasChanged()) {
         yield pendingTickerInfo.getSnapshot(localTimestamp)

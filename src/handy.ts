@@ -1086,35 +1086,33 @@ export function decimalPlaces(n: number) {
   return count
 }
 
-/**
- * Parses optional numeric fields where:
- * * `0` and negative values **are valid and preserved**
- * * `undefined`, `null`, `''`, `NaN`, `Infinity`, and `-Infinity` map to `undefined`
- *
- * Use for nullable/optional numeric fields such as open interest, option mark prices, funding rates, and greeks.
- */
-export function asNumberOrUndefined(val: string | number | undefined | null) {
-  if (val === undefined || val === null || val === '') {
+export type NumericInput = string | number | undefined | null
+export type NumericOptions = { scale: number }
+
+// Scale is the wire divisor, e.g. 100 for percentage points. Parse before division so blanks never become zero.
+export function asNumberOrUndefined(val: NumericInput, options?: NumericOptions) {
+  if (typeof val !== 'number' && (typeof val !== 'string' || val.trim() === '')) {
     return
   }
 
-  if (typeof val === 'number') {
-    return Number.isFinite(val) ? val : undefined
+  let value = Number(val)
+  if (options !== undefined) {
+    if (!Number.isFinite(options.scale) || options.scale <= 0) {
+      return
+    }
+    value /= options.scale
   }
-
-  const asNumber = Number(val)
-  return Number.isFinite(asNumber) ? asNumber : undefined
+  return Number.isFinite(value) ? value : undefined
 }
 
-/**
- * Parses optional numeric fields where only strictly positive numbers (`> 0`) are valid.
- * `0`, negative values, `undefined`, `null`, `''`, `NaN`, `Infinity`, and `-Infinity` map to `undefined`.
- *
- * See `docs/NORMALIZED_MAPPING_GUIDELINES.md` for which fields allow `0` vs strictly `> 0`.
- */
-export function asPositiveNumberOrUndefined(val: string | number | undefined | null) {
-  const asNumber = asNumberOrUndefined(val)
-  return asNumber !== undefined && asNumber > 0 ? asNumber : undefined
+export function asNonNegativeNumberOrUndefined(val: NumericInput, options?: NumericOptions) {
+  const value = asNumberOrUndefined(val, options)
+  return value !== undefined && value >= 0 ? value : undefined
+}
+
+export function asPositiveNumberOrUndefined(val: NumericInput, options?: NumericOptions) {
+  const value = asNumberOrUndefined(val, options)
+  return value !== undefined && value > 0 ? value : undefined
 }
 
 /**

@@ -124,9 +124,9 @@ class DeltaIndiaDerivativeTickerMapper implements Mapper<'delta-india', Derivati
         }
 
         const pending = this.pending.getPendingTickerInfo(ticker.s, 'delta-india')
-        pending.updateLastPrice(asNumberOrUndefined(ticker.ohlc[3]))
-        pending.updateOpenInterest(asNumberOrUndefined(ticker.oi[0]))
-        pending.updateIndexPrice(asNumberOrUndefined(message.sp))
+        pending.updateLastPrice(ticker.ohlc[3])
+        pending.updateOpenInterest(ticker.oi[0])
+        pending.updateIndexPrice(message.sp)
         pending.updateTimestamp(timestamp)
 
         if (pending.hasChanged()) {
@@ -143,11 +143,11 @@ class DeltaIndiaDerivativeTickerMapper implements Mapper<'delta-india', Derivati
 
     const pending = this.pending.getPendingTickerInfo(symbol, 'delta-india')
     if (message.type === 'mark_price') {
-      pending.updateMarkPrice(asNumberOrUndefined(message.p))
+      pending.updateMarkPrice(message.p)
     }
     if (message.type === 'funding_rate') {
       // Delta publishes funding rates in percentage points; normalized rates are fractions.
-      pending.updateFundingRate(Number(message.fr) / 100)
+      pending.updateFundingRate(message.fr, { scale: 100 })
       pending.updateFundingTimestamp(fromMicroSecondsToDate(message.nfr))
     }
     pending.updateTimestamp(timestamp)

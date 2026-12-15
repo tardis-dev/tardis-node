@@ -157,7 +157,7 @@ class CryptofacilitiesDerivativeTickerMapper implements Mapper<'cryptofacilities
     pendingTickerInfo.updateIndexPrice(ticker.index)
     pendingTickerInfo.updateMarkPrice(ticker.markPrice)
     pendingTickerInfo.updateOpenInterest(ticker.openInterest)
-    pendingTickerInfo.updateLastPrice(asPositiveNumberOrUndefined(ticker.last))
+    pendingTickerInfo.updateLastPrice(ticker.last)
     pendingTickerInfo.updateTimestamp(new Date(ticker.time))
 
     if (pendingTickerInfo.hasChanged()) {
