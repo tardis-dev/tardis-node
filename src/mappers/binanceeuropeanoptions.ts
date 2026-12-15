@@ -1,4 +1,11 @@
-import { asNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined, lowerCaseSymbols, upperCaseSymbols } from '../handy.ts'
+import {
+  asNonNegativeNumberOrUndefined,
+  asNumberOrUndefined,
+  asPositiveNumberOrUndefined,
+  asQuoteSideOrUndefined,
+  lowerCaseSymbols,
+  upperCaseSymbols
+} from '../handy.ts'
 import { BookChange, BookTicker, OptionSummary, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -214,8 +221,8 @@ class BinanceEuropeanOptionSummaryMapper implements Mapper<'binance-european-opt
 
     if (message.stream.includes('@openInterest')) {
       for (let data of message.data as BinanceOptionsOpenInterestData[]) {
-        const openInterest = Number(data.o)
-        if (openInterest >= 0) {
+        const openInterest = asNonNegativeNumberOrUndefined(data.o)
+        if (openInterest !== undefined) {
           this._openInterests.set(data.s, openInterest)
         }
       }
@@ -259,7 +266,7 @@ class BinanceEuropeanOptionSummaryMapper implements Mapper<'binance-european-opt
 
       openInterest: this._openInterests.get(optionInfo.s),
 
-      markPrice: asNumberOrUndefined(optionInfo.mp),
+      markPrice: asNonNegativeNumberOrUndefined(optionInfo.mp),
       markIV: undefined,
 
       delta: asNumberOrUndefined(optionInfo.d),
@@ -333,8 +340,8 @@ class BinanceEuropeanOptionSummaryMapperV2 implements Mapper<'binance-european-o
     if (message.stream.includes('@optionOpenInterest')) {
       const openInterestArray = message.data as BinanceOptionsOpenInterestDataV2[]
       for (let oi of openInterestArray) {
-        const openInterest = Number(oi.o)
-        if (openInterest >= 0) {
+        const openInterest = asNonNegativeNumberOrUndefined(oi.o)
+        if (openInterest !== undefined) {
           this._openInterests.set(oi.s, openInterest)
         }
       }
@@ -358,7 +365,7 @@ class BinanceEuropeanOptionSummaryMapperV2 implements Mapper<'binance-european-o
       const bestBidIV = asPositiveNumberOrUndefined(markData.bo) !== undefined ? asPositiveNumberOrUndefined(markData.b) : undefined
       const bestAskIV = asPositiveNumberOrUndefined(markData.ao) !== undefined ? asPositiveNumberOrUndefined(markData.a) : undefined
 
-      const markPrice = asNumberOrUndefined(markData.mp)
+      const markPrice = asNonNegativeNumberOrUndefined(markData.mp)
       const markIV = asPositiveNumberOrUndefined(markData.vo)
       const delta = asNumberOrUndefined(markData.d)
       const gamma = asNumberOrUndefined(markData.g)

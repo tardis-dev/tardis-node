@@ -1,4 +1,4 @@
-import { asPositiveNumberOrUndefined, asNumberOrUndefined, asQuoteSideOrUndefined } from '../handy.ts'
+import { asNonNegativeNumberOrUndefined, asNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined } from '../handy.ts'
 import { BookChange, BookPriceLevel, BookTicker, DerivativeTicker, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -257,8 +257,8 @@ class BullishOptionSummaryMapper implements Mapper<'bullish', OptionSummary> {
       bestAskAmount: asPositiveNumberOrUndefined(message.data.askVolume),
       bestAskIV: undefined,
       lastPrice: asPositiveNumberOrUndefined(message.data.last),
-      openInterest: asNumberOrUndefined(message.data.openInterest),
-      markPrice: asNumberOrUndefined(message.data.markPrice),
+      openInterest: asNonNegativeNumberOrUndefined(message.data.openInterest),
+      markPrice: asNonNegativeNumberOrUndefined(message.data.markPrice),
       markIV: asPositiveNumberOrUndefined(message.data.impliedVolatility),
       delta: asNumberOrUndefined(message.data.delta),
       gamma: asNumberOrUndefined(message.data.gamma),

@@ -1,4 +1,11 @@
-import { asNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined, CircularBuffer, upperCaseSymbols } from '../handy.ts'
+import {
+  asNonNegativeNumberOrUndefined,
+  asNumberOrUndefined,
+  asPositiveNumberOrUndefined,
+  asQuoteSideOrUndefined,
+  CircularBuffer,
+  upperCaseSymbols
+} from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, FilterForExchange, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -494,7 +501,10 @@ class HuobiOptionsSummaryMapper implements Mapper<'huobi-dm-options', OptionSumm
     if (message.ch.endsWith('.open_interest')) {
       const openInterestMessage = message as HuobiOptionsOpenInterestMessage
       for (const ioMessage of openInterestMessage.data) {
-        this._openInterest.set(ioMessage.contract_code, ioMessage.volume)
+        const openInterest = asNonNegativeNumberOrUndefined(ioMessage.volume)
+        if (openInterest !== undefined) {
+          this._openInterest.set(ioMessage.contract_code, openInterest)
+        }
       }
 
       return
