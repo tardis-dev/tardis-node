@@ -14,8 +14,11 @@ export const binanceEuropeanOptionsMappers = exchangeMappers({
       { use: () => new BinanceEuropeanOptionsTradesMapperV2() }
     ]),
     bookChanges: mapper([
-      { until: BINANCE_EUROPEAN_OPTIONS_V2_API_SWITCH_DATE, use: () => new BinanceEuropeanOptionsBookChangeMapper('depth100') },
-      { use: () => new BinanceEuropeanOptionsBookChangeMapper('depth20') }
+      {
+        until: BINANCE_EUROPEAN_OPTIONS_V2_API_SWITCH_DATE,
+        use: () => new BinanceEuropeanOptionsBookChangeMapper({ channel: 'depth100' })
+      },
+      { use: () => new BinanceEuropeanOptionsBookChangeMapper({ channel: 'depth20' }) }
     ]),
     optionsSummary: mapper([
       { until: BINANCE_EUROPEAN_OPTIONS_V2_API_SWITCH_DATE, use: () => new BinanceEuropeanOptionSummaryMapper() },
@@ -95,19 +98,20 @@ class BinanceEuropeanOptionsTradesMapperV2 implements Mapper<'binance-european-o
 }
 
 class BinanceEuropeanOptionsBookChangeMapper implements Mapper<'binance-european-options', BookChange> {
-  constructor(private readonly channel: 'depth100' | 'depth20') {}
+  constructor(private readonly options: { channel: 'depth100' | 'depth20' }) {}
 
   canHandle(message: BinanceResponse<unknown>) {
-    return message.stream !== undefined && message.stream.includes(`@${this.channel}`)
+    return message.stream !== undefined && message.stream.includes(`@${this.options.channel}`)
   }
 
   getFilters(symbols: string[] = []) {
-    return [{ channel: this.channel, symbols: this.channel === 'depth100' ? upperCaseSymbols(symbols) : lowerCaseSymbols(symbols) }]
+    const { channel } = this.options
+    return [{ channel, symbols: channel === 'depth100' ? upperCaseSymbols(symbols) : lowerCaseSymbols(symbols) }]
   }
 
   *map({ data }: BinanceResponse<BinanceOptionsDepthData>, localTimestamp: Date): IterableIterator<BookChange> {
     // The legacy feed uses event time when present. The newer feed uses transaction time even when both are present.
-    const timestamp = this.channel === 'depth100' && data.E !== undefined ? data.E : data.T
+    const timestamp = this.options.channel === 'depth100' && data.E !== undefined ? data.E : data.T
     yield {
       type: 'book_change',
       symbol: data.s,
