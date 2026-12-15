@@ -1151,6 +1151,14 @@ export function asQuoteSideOrUndefined(
   return { price, amount }
 }
 
+// Some historical feeds published prices before they added size fields.
+export function asQuoteSideWithOptionalSize(price: NumericInput, size: NumericInput) {
+  if (size !== undefined) {
+    return asQuoteSideOrUndefined(price, size)
+  }
+  return { price: asPositiveNumberOrUndefined(price), amount: undefined }
+}
+
 export function upperCaseSymbols(symbols: string[]) {
   return symbols.map((s) => s.toUpperCase())
 }

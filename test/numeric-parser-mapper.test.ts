@@ -318,6 +318,35 @@ describe('numeric values', () => {
     })
   }
 
+  test('legacy tickers keep prices when size fields are absent and clear quotes with an explicit zero size', () => {
+    const crypto = normalizeBookTickers('crypto-com', localTimestamp)
+    const okx = normalizeBookTickers('okex', new Date('2019-05-01T00:00:00Z'))
+    const spot = mapOne(crypto, {
+      result: { channel: 'ticker', instrument_name: 'COMP_USDT', data: [{ b: 56.63, k: 56.75, t: 1663286399975 }] }
+    })
+    const legacy = mapOne(okx, {
+      table: 'spot/ticker',
+      data: [{ instrument_id: 'DASH-BTC', best_bid: '0.0208', best_ask: '0.0209', timestamp: '2019-04-30T22:37:26.601Z' }]
+    })
+    assert.deepStrictEqual([spot.bidPrice, spot.bidAmount], [56.63, undefined])
+    assert.deepStrictEqual([legacy.askPrice, legacy.askAmount], [0.0209, undefined])
+
+    const empty = mapOne(crypto, { result: { channel: 'ticker', instrument_name: 'XLM_USDC', data: [{ b: 0, k: 0, t: 1667262659971 }] } })
+    assert.deepStrictEqual([empty.bidPrice, empty.askPrice], [undefined, undefined])
+
+    const oneSided = mapOne(crypto, {
+      result: {
+        channel: 'ticker',
+        instrument_name: 'MBL_BTC',
+        data: [{ b: null, bs: '0', k: '0.00000015414', ks: '500', t: 1667320285735 }]
+      }
+    })
+    assert.deepStrictEqual(
+      [oneSided.bidPrice, oneSided.bidAmount, oneSided.askPrice, oneSided.askAmount],
+      [undefined, undefined, 0.00000015414, 500]
+    )
+  })
+
   test('Binance options keep the last valid open interest and accept zero for both open interest and mark price', () => {
     const mapper = normalizeOptionsSummary('binance-european-options', localTimestamp)
     // Synthetic updates exercise blank and negative values absent from the recordings.

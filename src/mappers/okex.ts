@@ -3,6 +3,7 @@ import {
   asNumberOrUndefined,
   asPositiveNumberOrUndefined,
   asQuoteSideOrUndefined,
+  asQuoteSideWithOptionalSize,
   upperCaseSymbols
 } from '../handy.ts'
 import { getOkexOptionsFamilyOrIndex, getOkexOptionsUnderlyingIndex } from '../okexsymbols.ts'
@@ -1215,16 +1216,18 @@ class OkexBookTickerMapper implements Mapper<OKEX_EXCHANGES, BookTicker> {
 
   *map(message: OkexTickersMessage, localTimestamp: Date): IterableIterator<BookTicker> {
     for (const okexTicker of message.data) {
+      const ask = asQuoteSideWithOptionalSize(okexTicker.best_ask, okexTicker.best_ask_size)
+      const bid = asQuoteSideWithOptionalSize(okexTicker.best_bid, okexTicker.best_bid_size)
       const ticker: BookTicker = {
         type: 'book_ticker',
         symbol: okexTicker.instrument_id,
         exchange: this._exchange,
 
-        askAmount: asPositiveNumberOrUndefined(okexTicker.best_ask_size),
-        askPrice: asPositiveNumberOrUndefined(okexTicker.best_ask),
+        askAmount: ask?.amount,
+        askPrice: ask?.price,
 
-        bidPrice: asPositiveNumberOrUndefined(okexTicker.best_bid),
-        bidAmount: asPositiveNumberOrUndefined(okexTicker.best_bid_size),
+        bidPrice: bid?.price,
+        bidAmount: bid?.amount,
         timestamp: new Date(okexTicker.timestamp),
         localTimestamp: localTimestamp
       }
