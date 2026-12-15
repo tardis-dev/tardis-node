@@ -468,15 +468,9 @@ class OkexV5DerivativeTickerMapper implements Mapper<'okex-futures' | 'okex-swap
         const fundingRateMessage = dataMessage as OkexV5FundingRateMessage['data'][0]
 
         pendingTickerInfo.updateFundingRate(fundingRateMessage.fundingRate)
-        if (fundingRateMessage.fundingTime !== undefined) {
-          pendingTickerInfo.updateFundingTimestamp(new Date(Number(fundingRateMessage.fundingTime)))
-        }
-
+        pendingTickerInfo.updateFundingTimestamp(new Date(Number(fundingRateMessage.fundingTime)))
         pendingTickerInfo.updatePredictedFundingRate(fundingRateMessage.nextFundingRate)
-
-        if (fundingRateMessage.ts !== undefined) {
-          pendingTickerInfo.updateTimestamp(new Date(Number(fundingRateMessage.ts)))
-        }
+        pendingTickerInfo.updateTimestamp(new Date(Number(fundingRateMessage.ts)))
       }
 
       if (message.arg.channel === 'tickers') {

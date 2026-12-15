@@ -100,14 +100,16 @@ class PendingDerivativeTickerInfo {
 
   public updateFundingTimestamp(fundingTimestamp: Date | undefined | null) {
     if (fundingTimestamp === undefined || fundingTimestamp === null) {
-      return
+      return false
     }
 
     const time = fundingTimestamp.valueOf()
-    if (Number.isFinite(time) && this._fundingTimestamp?.valueOf() !== time) {
+    const valid = time > 0
+    if (valid && this._fundingTimestamp?.valueOf() !== time) {
       this._fundingTimestamp = fundingTimestamp
       this._hasChanged = true
     }
+    return valid
   }
 
   public updateIndexPrice(value: NumericInput, options?: NumericOptions) {
@@ -132,7 +134,7 @@ class PendingDerivativeTickerInfo {
 
   public updateTimestamp(timestamp: Date) {
     const time = timestamp.valueOf()
-    if (Number.isFinite(time) && (this._timestamp === undefined || this._timestamp.valueOf() <= time)) {
+    if (time > 0 && (this._timestamp === undefined || this._timestamp.valueOf() <= time)) {
       this._timestamp = timestamp
     }
   }

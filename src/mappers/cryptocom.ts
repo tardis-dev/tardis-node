@@ -1,4 +1,4 @@
-import { asPositiveNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
+import { asPositiveNumberOrUndefined, nextUTCHour, upperCaseSymbols } from '../handy.ts'
 import { BookChange, Exchange, BookTicker, Trade, DerivativeTicker } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -222,19 +222,15 @@ class CryptoComDerivativeTickerMapper implements Mapper<'crypto-com', Derivative
       pendingTickerInfo.updateMarkPrice(message.result.data[0].v)
     }
 
-    if (message.result.channel === 'funding') {
-      if (pendingTickerInfo.updateFundingRate(message.result.data[0].v)) {
-        const nextFundingTimestamp = new Date(message.result.data[0].t)
-        nextFundingTimestamp.setUTCHours(nextFundingTimestamp.getUTCHours() + 1)
-        nextFundingTimestamp.setUTCMinutes(0, 0, 0)
-        pendingTickerInfo.updateFundingTimestamp(nextFundingTimestamp)
-      }
+    const timestamp = new Date(message.result.data[0].t)
+    if (message.result.channel === 'funding' && pendingTickerInfo.updateFundingRate(message.result.data[0].v)) {
+      pendingTickerInfo.updateFundingTimestamp(nextUTCHour(timestamp))
     }
     if (message.result.channel === 'estimatedfunding') {
       pendingTickerInfo.updatePredictedFundingRate(message.result.data[0]?.v)
     }
 
-    pendingTickerInfo.updateTimestamp(new Date(message.result.data[0].t))
+    pendingTickerInfo.updateTimestamp(timestamp)
 
     if (pendingTickerInfo.hasChanged()) {
       yield pendingTickerInfo.getSnapshot(localTimestamp)

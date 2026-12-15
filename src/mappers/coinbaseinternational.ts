@@ -1,4 +1,4 @@
-import { addMinutes, upperCaseSymbols } from '../handy.ts'
+import { nextUTCHour, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookPriceLevel, BookTicker, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -224,21 +224,18 @@ class CoinbaseInternationalDerivativeTickerMapper implements Mapper<'coinbase-in
       pendingTickerInfo.updateOpenInterest(message.open_interest)
     }
 
+    const timestamp = new Date(message.time)
     if (message.channel === 'FUNDING') {
-      let nextFundingTime = new Date(message.time)
       if (message.is_final === false) {
         // If the field is_final is false, the message indicates the predicted funding rate for the next funding interval.
         // https://docs.cdp.coinbase.com/intx/docs/websocket-channels#funding-channel
-        nextFundingTime.setUTCMinutes(0, 0, 0)
-        nextFundingTime = addMinutes(nextFundingTime, 60)
-
-        pendingTickerInfo.updateFundingTimestamp(nextFundingTime)
+        pendingTickerInfo.updateFundingTimestamp(nextUTCHour(timestamp))
       }
 
       pendingTickerInfo.updateFundingRate(message.funding_rate)
     }
 
-    pendingTickerInfo.updateTimestamp(new Date(message.time))
+    pendingTickerInfo.updateTimestamp(timestamp)
 
     if (pendingTickerInfo.hasChanged()) {
       yield pendingTickerInfo.getSnapshot(localTimestamp)

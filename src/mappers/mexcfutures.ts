@@ -247,9 +247,7 @@ export class MexcFuturesDerivativeTickerMapper implements Mapper<'mexc-futures',
 
     if (message.channel === 'push.funding.rate') {
       pendingTickerInfo.updateFundingRate(message.data.rate)
-      pendingTickerInfo.updateFundingTimestamp(
-        message.data.nextSettleTime !== undefined ? new Date(message.data.nextSettleTime) : undefined
-      )
+      pendingTickerInfo.updateFundingTimestamp(new Date(Number(message.data.nextSettleTime)))
       return
     }
 

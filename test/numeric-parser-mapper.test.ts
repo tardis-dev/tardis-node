@@ -120,22 +120,87 @@ describe('numeric values', () => {
     assert.strictEqual(ticker.timestamp.valueOf(), 1795996802000)
   })
 
+  test('Bitget skips funding for contracts without a settlement time', () => {
+    const mapper = normalizeDerivativeTickers('bitget-futures', new Date('2026-04-27'))
+    const update = (nextFundingTime: string) =>
+      mapOne(mapper, {
+        action: 'snapshot',
+        arg: { channel: 'ticker' },
+        data: [{ symbol: 'BTCUSDM26', ts: '1777291200000', markPrice: '77979.2', fundingRate: '0', nextFundingTime }]
+      })
+
+    // Recorded BTCUSDM26 (2026-04-27) uses "0". A blank time must not introduce a settlement either.
+    const first = update('0')
+    assert.strictEqual(first.fundingTimestamp, undefined)
+    assert.strictEqual(first.fundingRate, undefined)
+    assert.strictEqual(update(''), undefined)
+  })
+
+  test('Crypto.com derives the next funding hour only from a valid event time', () => {
+    const mapper = normalizeDerivativeTickers('crypto-com', localTimestamp)
+    const update = (t: number) => mapOne(mapper, { result: { channel: 'funding', instrument_name: 'BTCUSD-PERP', data: [{ t, v: '0' }] } })
+
+    // Synthetic edge case. Adding an hour to zero would create a settlement in 1970.
+    const first = update(0)
+    assert.strictEqual(first.fundingRate, 0)
+    assert.strictEqual(first.fundingTimestamp, undefined)
+    const next = update(Date.parse('2026-11-30T23:59:59Z'))
+    assert.strictEqual(next.timestamp.toISOString(), '2026-11-30T23:59:59.000Z')
+    assert.strictEqual(next.fundingTimestamp.toISOString(), '2026-12-01T00:00:00.000Z')
+  })
+
+  test('MEXC falls back to receipt time on the first ticker and preserves later exchange times', () => {
+    const mapper = normalizeDerivativeTickers('mexc-futures', localTimestamp)
+    const symbol = 'BTC_USDT'
+    const tick = (indexPrice: string, timestamp?: string) =>
+      mapOne(mapper, { channel: 'push.ticker', symbol, tickerDetail: { indexPrice, timestamp } }, new Date(+localTimestamp + 3000))
+
+    const first = mapOne(mapper, { channel: 'push.ticker', symbol, tickerDetail: { indexPrice: '99' } })
+    assert.deepStrictEqual(first.timestamp, localTimestamp)
+    assert.strictEqual(tick('100', '1795996801000').timestamp.valueOf(), 1795996801000)
+    assert.strictEqual(tick('101').timestamp.valueOf(), 1795996801000)
+    assert.strictEqual(tick('102', '1795996802000').timestamp.valueOf(), 1795996802000)
+  })
+
+  test('Delta India option greeks normalize negative zero to zero', () => {
+    // Recorded P-ETH-1430-081226 (2026-12-08 12:00 UTC).
+    const row = mapOne(normalizeOptionsSummary('delta-india', localTimestamp), {
+      type: 'ticker',
+      ts: 1796731198192987,
+      d: [
+        {
+          s: 'P-ETH-1430-081226',
+          m: '0.01',
+          oi: ['183688', '2189117.7900'],
+          q: ['0.01', '1355', null, null, null],
+          qiv: ['5', null, '1.61704797'],
+          ohlc: [19.4, 27.7, 0.01, 0.01],
+          g: ['0.00000000', '0.00000000', '-0.00000000', '-0.00000000', '0.00000000']
+        }
+      ]
+    })
+    assert.strictEqual(row.rho, 0)
+    assert.strictEqual(row.theta, 0)
+  })
+
   test('invalid event and funding dates do not overwrite ticker state or trigger a row', () => {
     const okx = normalizeDerivativeTickers('okex-swap', localTimestamp)
     const instId = 'BTC-USDT-SWAP'
     const update = (ts: string, fundingTime: string, fundingRate: string) =>
       mapOne(okx, { arg: { channel: 'funding-rate', instId }, data: [{ instId, ts, fundingTime, fundingRate }] })
 
-    const first = update('invalid', 'invalid', '0.0001')
+    const first = update('0', 'invalid', '0.0001')
     assert.strictEqual(first.timestamp.valueOf(), localTimestamp.valueOf())
     assert.strictEqual(first.fundingTimestamp, undefined)
 
     const valid = update('1795996801000', '1796025600000', '0.0001')
     assert.strictEqual(valid.timestamp.valueOf(), 1795996801000)
     assert.strictEqual(valid.fundingTimestamp.valueOf(), 1796025600000)
-    assert.strictEqual(update('invalid', 'invalid', '0.0001'), undefined)
+    for (const time of ['invalid', '0', '-1', '']) {
+      assert.strictEqual(update(time, time, '0.0001'), undefined)
+    }
 
-    const next = update('invalid', 'invalid', '0')
+    const next = update('invalid', '0', '0')
     assert.strictEqual(next.fundingRate, 0)
     assert.strictEqual(next.timestamp.valueOf(), 1795996801000)
     assert.strictEqual(next.fundingTimestamp.valueOf(), 1796025600000)

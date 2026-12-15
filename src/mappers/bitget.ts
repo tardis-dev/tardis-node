@@ -184,8 +184,8 @@ class BitgetDerivativeTickerMapper implements Mapper<'bitget-futures', Derivativ
 
       pendingTickerInfo.updateTimestamp(new Date(Number(tickerMessage.ts)))
 
-      if (tickerMessage.nextFundingTime !== '0') {
-        pendingTickerInfo.updateFundingTimestamp(new Date(Number(tickerMessage.nextFundingTime)))
+      const nextFundingTime = new Date(Number(tickerMessage.nextFundingTime))
+      if (pendingTickerInfo.updateFundingTimestamp(nextFundingTime)) {
         pendingTickerInfo.updateFundingRate(tickerMessage.fundingRate)
       }
 
@@ -331,8 +331,8 @@ class BitgetV3DerivativeTickerMapper implements Mapper<'bitget-futures', Derivat
       pendingTickerInfo.updateLastPrice(tickerMessage.lastPrice)
       pendingTickerInfo.updateTimestamp(new Date(Number(message.ts)))
 
-      if (tickerMessage.nextFundingTime !== '' && tickerMessage.nextFundingTime !== '0') {
-        pendingTickerInfo.updateFundingTimestamp(new Date(Number(tickerMessage.nextFundingTime)))
+      const nextFundingTime = new Date(Number(tickerMessage.nextFundingTime))
+      if (pendingTickerInfo.updateFundingTimestamp(nextFundingTime)) {
         pendingTickerInfo.updateFundingRate(tickerMessage.fundingRate)
       }
 

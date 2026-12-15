@@ -244,7 +244,7 @@ class BybitV5DerivativeTickerMapper implements Mapper<'bybit', DerivativeTicker>
 
     pendingTickerInfo.updateFundingRate(instrumentInfo.fundingRate)
 
-    if (instrumentInfo.nextFundingTime !== undefined && instrumentInfo.nextFundingTime !== '') {
+    if (instrumentInfo.nextFundingTime !== undefined) {
       pendingTickerInfo.updateFundingTimestamp(new Date(Number(instrumentInfo.nextFundingTime)))
     }
 
@@ -571,9 +571,9 @@ class BybitDerivativeTickerMapper implements Mapper<'bybit', DerivativeTicker> {
     pendingTickerInfo.updatePredictedFundingRate(predictedFundingRate, { scale: 1_000_000 })
 
     const nextFundingTime = 'next_funding_time' in instrumentInfo ? instrumentInfo.next_funding_time : instrumentInfo.nextFundingTime
-    pendingTickerInfo.updateFundingTimestamp(
-      nextFundingTime !== undefined && new Date(nextFundingTime).valueOf() > 0 ? new Date(nextFundingTime) : undefined
-    )
+    if (nextFundingTime !== undefined) {
+      pendingTickerInfo.updateFundingTimestamp(new Date(nextFundingTime))
+    }
 
     const indexPrice = instrumentInfo.index_price ?? instrumentInfo.indexPrice
     if (indexPrice !== undefined) {
