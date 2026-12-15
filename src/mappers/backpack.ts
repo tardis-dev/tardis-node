@@ -1,4 +1,4 @@
-import { asNumberOrUndefined, CircularBuffer, fromMicroSecondsToDate } from '../handy.ts'
+import { asQuoteSideOrUndefined, CircularBuffer, fromMicroSecondsToDate } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
@@ -158,14 +158,17 @@ class BackpackBookTickerMapper implements Mapper<'backpack', BookTicker> {
     return [{ channel: 'bookTicker', symbols } as const]
   }
   *map({ data }: BackpackBookTickerMessage, localTimestamp: Date) {
+    const ask = asQuoteSideOrUndefined(data.a, data.A)
+    const bid = asQuoteSideOrUndefined(data.b, data.B)
+
     yield {
       type: 'book_ticker',
       exchange: 'backpack',
       symbol: data.s.toUpperCase(),
-      askPrice: asNumberOrUndefined(data.a),
-      askAmount: asNumberOrUndefined(data.A),
-      bidPrice: asNumberOrUndefined(data.b),
-      bidAmount: asNumberOrUndefined(data.B),
+      askPrice: ask?.price,
+      askAmount: ask?.amount,
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
       timestamp: fromMicroSecondsToDate(data.E),
       localTimestamp
     } as const

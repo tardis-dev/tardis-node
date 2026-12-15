@@ -150,19 +150,17 @@ class BinanceEuropeanOptionsBookTickerMapper implements Mapper<'binance-european
   }
 
   *map(message: BinanceResponse<BinanceOptionsBookTickerData>, localTimestamp: Date) {
-    const bestBidPrice = Number(message.data.b)
-    const bestBidAmount = Number(message.data.B)
-    const bestAskPrice = Number(message.data.a)
-    const bestAskAmount = Number(message.data.A)
+    const bid = asQuoteSideOrUndefined(message.data.b, message.data.B)
+    const ask = asQuoteSideOrUndefined(message.data.a, message.data.A)
 
     const bookTicker: BookTicker = {
       type: 'book_ticker',
       symbol: message.data.s,
       exchange: 'binance-european-options',
-      bidPrice: bestBidPrice > 0 ? bestBidPrice : undefined,
-      bidAmount: bestBidAmount > 0 ? bestBidAmount : undefined,
-      askPrice: bestAskPrice > 0 ? bestAskPrice : undefined,
-      askAmount: bestAskAmount > 0 ? bestAskAmount : undefined,
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
+      askPrice: ask?.price,
+      askAmount: ask?.amount,
       timestamp: new Date(message.data.T),
       localTimestamp
     }

@@ -1,4 +1,4 @@
-import { asPositiveNumberOrUndefined, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
+import { asQuoteSideOrUndefined, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -92,14 +92,17 @@ class WhiteBitBookTickerMapper implements Mapper<'whitebit', BookTicker> {
         continue
       }
 
+      const bid = asQuoteSideOrUndefined(bidPrice, bidAmount)
+      const ask = asQuoteSideOrUndefined(askPrice, askAmount)
+
       yield {
         type: 'book_ticker',
         exchange: 'whitebit',
         symbol: symbol.toUpperCase(),
-        bidPrice: asPositiveNumberOrUndefined(bidPrice),
-        bidAmount: asPositiveNumberOrUndefined(bidAmount),
-        askPrice: asPositiveNumberOrUndefined(askPrice),
-        askAmount: asPositiveNumberOrUndefined(askAmount),
+        bidPrice: bid?.price,
+        bidAmount: bid?.amount,
+        askPrice: ask?.price,
+        askAmount: ask?.amount,
         timestamp: fromMicroSecondsToDate(Math.round(transactionTime * 1e6)),
         localTimestamp
       }
