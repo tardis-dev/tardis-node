@@ -120,6 +120,68 @@ describe('numeric values', () => {
     assert.strictEqual(ticker.timestamp.valueOf(), 1795996802000)
   })
 
+  test('Bitget skips funding for contracts without a settlement time', () => {
+    const mapper = normalizeDerivativeTickers('bitget-futures', new Date('2026-04-27'))
+    const update = (nextFundingTime: string) =>
+      mapOne(mapper, {
+        action: 'snapshot',
+        arg: { channel: 'ticker' },
+        data: [{ symbol: 'BTCUSDM26', ts: '1777291200000', markPrice: '77979.2', fundingRate: '0', nextFundingTime }]
+      })
+
+    // Recorded BTCUSDM26 (2026-04-27) uses "0". A blank time must not introduce a settlement either.
+    const first = update('0')
+    assert.strictEqual(first.fundingTimestamp, undefined)
+    assert.strictEqual(first.fundingRate, undefined)
+    assert.strictEqual(update(''), undefined)
+  })
+
+  test('WOO X keeps the last settlement time when a rate update has a zero time', () => {
+    const mapper = normalizeDerivativeTickers('woo-x', localTimestamp)
+    const update = (r: string, ft: string) =>
+      mapOne(mapper, { topic: 'estfundingrate@PERP_BTC_USDT', data: { s: 'PERP_BTC_USDT', ts: +localTimestamp, r, ft } })
+
+    // Synthetic edge case. The rate is still valid when the settlement time is not.
+    update('0.0001', '1796025600000')
+    const row = update('0', '0')
+    assert.strictEqual(row.fundingRate, 0)
+    assert.strictEqual(row.fundingTimestamp.valueOf(), 1796025600000)
+  })
+
+  test('MEXC falls back to receipt time on the first ticker and preserves later exchange times', () => {
+    const mapper = normalizeDerivativeTickers('mexc-futures', localTimestamp)
+    const symbol = 'BTC_USDT'
+    const tick = (indexPrice: string, timestamp?: string) =>
+      mapOne(mapper, { channel: 'push.ticker', symbol, tickerDetail: { indexPrice, timestamp } }, new Date(+localTimestamp + 3000))
+
+    const first = mapOne(mapper, { channel: 'push.ticker', symbol, tickerDetail: { indexPrice: '99' } })
+    assert.deepStrictEqual(first.timestamp, localTimestamp)
+    assert.strictEqual(tick('100', '1795996801000').timestamp.valueOf(), 1795996801000)
+    assert.strictEqual(tick('101').timestamp.valueOf(), 1795996801000)
+    assert.strictEqual(tick('102', '1795996802000').timestamp.valueOf(), 1795996802000)
+  })
+
+  test('Delta India option greeks normalize negative zero to zero', () => {
+    // Recorded P-ETH-1430-081226 (2026-12-08 12:00 UTC).
+    const row = mapOne(normalizeOptionsSummary('delta-india', localTimestamp), {
+      type: 'ticker',
+      ts: 1796731198192987,
+      d: [
+        {
+          s: 'P-ETH-1430-081226',
+          m: '0.01',
+          oi: ['183688', '2189117.7900'],
+          q: ['0.01', '1355', null, null, null],
+          qiv: ['5', null, '1.61704797'],
+          ohlc: [19.4, 27.7, 0.01, 0.01],
+          g: ['0.00000000', '0.00000000', '-0.00000000', '-0.00000000', '0.00000000']
+        }
+      ]
+    })
+    assert.strictEqual(row.rho, 0)
+    assert.strictEqual(row.theta, 0)
+  })
+
   test('invalid event and funding dates do not overwrite ticker state or trigger a row', () => {
     const okx = normalizeDerivativeTickers('okex-swap', localTimestamp)
     const instId = 'BTC-USDT-SWAP'

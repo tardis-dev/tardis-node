@@ -1102,7 +1102,10 @@ export function asNumberOrUndefined(val: NumericInput, options?: NumericOptions)
     }
     value /= options.scale
   }
-  return Number.isFinite(value) ? value : undefined
+  if (!Number.isFinite(value)) {
+    return
+  }
+  return value === 0 ? 0 : value
 }
 
 export function asNonNegativeNumberOrUndefined(val: NumericInput, options?: NumericOptions) {
