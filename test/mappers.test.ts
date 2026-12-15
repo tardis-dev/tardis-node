@@ -630,6 +630,38 @@ describe('mappers', () => {
     }
   })
 
+  test('Delta switches trade and book subscriptions independently', () => {
+    for (const [time, trade, book] of [
+      ['2020-10-13T23:59:59.999Z', 'recent_trade', 'l2_orderbook'],
+      ['2020-10-14T00:00:00.000Z', 'all_trades', 'l2_orderbook'],
+      ['2023-04-01T00:00:00.000Z', 'all_trades', 'l2_updates']
+    ]) {
+      const date = new Date(time)
+      const symbols = ['BTCUSDT']
+      assert.deepStrictEqual(normalizeTrades('delta', date).getFilters(['btcusdt']), [{ channel: trade, symbols }])
+      assert.deepStrictEqual(normalizeBookChanges('delta', date).getFilters(['btcusdt']), [{ channel: book, symbols }])
+      assert.deepStrictEqual(normalizeDerivativeTickers('delta', date).getFilters(['btcusdt']), [
+        { channel: trade, symbols },
+        { channel: 'funding_rate', symbols },
+        { channel: 'mark_price', symbols }
+      ])
+    }
+  })
+
+  test('Deribit uses the exchange spelling of decimal strikes across channels', () => {
+    const symbols = ['MATIC_USDC-9MAR24-1D02-C']
+    for (const [normalize, channel] of [
+      [normalizeTrades, 'trades'],
+      [normalizeLiquidations, 'trades'],
+      [normalizeBookChanges, 'book'],
+      [normalizeBookTickers, 'ticker'],
+      [normalizeDerivativeTickers, 'ticker'],
+      [normalizeOptionsSummary, 'ticker']
+    ] as const) {
+      assert.deepStrictEqual(normalize.getLatest('deribit').getFilters(symbols), [{ channel, symbols: ['MATIC_USDC-9MAR24-1d02-C'] }])
+    }
+  })
+
   test('Delta India derivative tickers request every symbol on each channel', () => {
     const mapper = normalizeDerivativeTickers('delta-india', new Date('2026-11-01T00:00:00Z'))
     assert.deepStrictEqual(mapper.getFilters(['btc_inr', 'btcusd']), [

@@ -42,26 +42,24 @@ function deribitCasing(symbols: string[]) {
   })
 }
 
-const deribitTradesMapper: Mapper<'deribit', Trade> = {
-  canHandle(message: any) {
-    const channel = message.params !== undefined ? (message.params.channel as string | undefined) : undefined
-    if (channel === undefined) {
-      return false
+function deribitChannel(channel: 'trades' | 'book' | 'ticker') {
+  return {
+    canHandle(message: DeribitMessage) {
+      const name = message.params === undefined ? undefined : message.params.channel
+      return name !== undefined && name.startsWith(channel)
+    },
+    getFilters(symbols: string[] = []) {
+      return [{ channel, symbols: deribitCasing(symbols) }]
     }
+  }
+}
 
-    return channel.startsWith('trades')
-  },
+const tradesChannel = deribitChannel('trades')
+const bookChannel = deribitChannel('book')
+const tickerChannel = deribitChannel('ticker')
 
-  getFilters(symbols: string[] = []) {
-    symbols = deribitCasing(symbols)
-
-    return [
-      {
-        channel: 'trades',
-        symbols
-      }
-    ]
-  },
+const deribitTradesMapper: Mapper<'deribit', Trade> = {
+  ...tradesChannel,
 
   *map(message: DeribitTradesMessage, localTimestamp: Date): IterableIterator<Trade> {
     for (const deribitTrade of message.params.data) {
@@ -90,25 +88,8 @@ const mapBookLevel = (level: DeribitBookLevel) => {
 class DeribitBookChangeMapper implements Mapper<'deribit', BookChange> {
   private readonly _snapshotChangeIds = new Map<string, number>()
 
-  canHandle(message: any) {
-    const channel = message.params && (message.params.channel as string | undefined)
-    if (channel === undefined) {
-      return false
-    }
-
-    return channel.startsWith('book')
-  }
-
-  getFilters(symbols: string[] = []) {
-    symbols = deribitCasing(symbols)
-
-    return [
-      {
-        channel: 'book' as const,
-        symbols
-      }
-    ]
-  }
+  readonly canHandle = bookChannel.canHandle
+  readonly getFilters = bookChannel.getFilters;
 
   *map(message: DeribitBookMessage, localTimestamp: Date): IterableIterator<BookChange> {
     const deribitBookChange = message.params.data
@@ -146,24 +127,10 @@ class DeribitDerivativeTickerMapper implements Mapper<'deribit', DerivativeTicke
     allowNonPositivePrice: isCombo
   })
 
-  canHandle(message: any) {
-    const channel = message.params && (message.params.channel as string | undefined)
-    if (channel === undefined) {
-      return false
-    }
+  readonly getFilters = tickerChannel.getFilters
 
-    return channel.startsWith('ticker') && (message.params.data.greeks === undefined || message.params.data.combo_state === 'active')
-  }
-
-  getFilters(symbols: string[] = []) {
-    symbols = deribitCasing(symbols)
-
-    return [
-      {
-        channel: 'ticker',
-        symbols
-      } as const
-    ]
+  canHandle(message: DeribitTickerMessage) {
+    return tickerChannel.canHandle(message) && (message.params.data.greeks === undefined || message.params.data.combo_state === 'active')
   }
 
   *map(message: DeribitTickerMessage, localTimestamp: Date): IterableIterator<DerivativeTicker> {
@@ -184,24 +151,10 @@ class DeribitDerivativeTickerMapper implements Mapper<'deribit', DerivativeTicke
 }
 
 class DeribitOptionSummaryMapper implements Mapper<'deribit', OptionSummary> {
-  getFilters(symbols: string[] = []) {
-    symbols = deribitCasing(symbols)
+  readonly getFilters = tickerChannel.getFilters
 
-    return [
-      {
-        channel: 'ticker',
-        symbols
-      } as const
-    ]
-  }
-
-  canHandle(message: any) {
-    const channel = message.params && message.params.channel
-    if (channel === undefined) {
-      return false
-    }
-
-    return channel.startsWith('ticker') && isSingleOption(message.params.data.instrument_name)
+  canHandle(message: DeribitTickerMessage) {
+    return tickerChannel.canHandle(message) && isSingleOption(message.params.data.instrument_name)
   }
 
   *map(message: DeribitOptionTickerMessage, localTimestamp: Date) {
@@ -264,25 +217,7 @@ class DeribitOptionSummaryMapper implements Mapper<'deribit', OptionSummary> {
 }
 
 const deribitLiquidationsMapper: Mapper<'deribit', Liquidation> = {
-  canHandle(message: any) {
-    const channel = message.params !== undefined ? (message.params.channel as string | undefined) : undefined
-    if (channel === undefined) {
-      return false
-    }
-
-    return channel.startsWith('trades')
-  },
-
-  getFilters(symbols: string[] = []) {
-    symbols = deribitCasing(symbols)
-
-    return [
-      {
-        channel: 'trades',
-        symbols
-      }
-    ]
-  },
+  ...tradesChannel,
 
   *map(message: DeribitTradesMessage, localTimestamp: Date): IterableIterator<Liquidation> {
     for (const deribitTrade of message.params.data) {
@@ -312,25 +247,7 @@ const deribitLiquidationsMapper: Mapper<'deribit', Liquidation> = {
 }
 
 const deribitBookTickerMapper: Mapper<'deribit', BookTicker> = {
-  canHandle(message: any) {
-    const channel = message.params !== undefined ? (message.params.channel as string | undefined) : undefined
-    if (channel === undefined) {
-      return false
-    }
-
-    return channel.startsWith('ticker')
-  },
-
-  getFilters(symbols: string[] = []) {
-    symbols = deribitCasing(symbols)
-
-    return [
-      {
-        channel: 'ticker',
-        symbols
-      }
-    ]
-  },
+  ...tickerChannel,
 
   *map(message: DeribitTickerMessage, localTimestamp: Date): IterableIterator<BookTicker> {
     const deribitTicker = message.params.data
@@ -402,6 +319,8 @@ type DeribitTickerMessage = DeribitMessage & {
       mark_price: number
       instrument_name: string
       index_price: number
+      greeks?: unknown
+      combo_state?: string
       current_funding?: number
       funding_8h?: number
       best_bid_price: number | undefined

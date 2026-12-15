@@ -9,41 +9,30 @@ const DELTA_BOOK_CHANGE_SWITCH_DATE = new Date('2023-04-01T00:00:00.000Z')
 export const deltaMappers = exchangeMappers({
   delta: {
     trades: mapper([
-      { until: DELTA_V2_API_SWITCH_DATE, use: () => new DeltaTradesMapper({ useV2Channels: false }) },
-      { use: () => new DeltaTradesMapper({ useV2Channels: true }) }
+      { until: DELTA_V2_API_SWITCH_DATE, use: () => new DeltaTradesMapper('recent_trade') },
+      { use: () => new DeltaTradesMapper('all_trades') }
     ]),
     bookChanges: mapper([
-      { until: DELTA_BOOK_CHANGE_SWITCH_DATE, use: () => new DeltaBookChangeMapper({ useL2UpdatesChannel: false }) },
-      { use: () => new DeltaBookChangeMapper({ useL2UpdatesChannel: true }) }
+      { until: DELTA_BOOK_CHANGE_SWITCH_DATE, use: () => new DeltaBookChangeMapper('l2_orderbook') },
+      { use: () => new DeltaBookChangeMapper('l2_updates') }
     ]),
     derivativeTickers: mapper([
-      { until: DELTA_V2_API_SWITCH_DATE, use: () => new DeltaDerivativeTickerMapper({ useV2Channels: false }) },
-      { use: () => new DeltaDerivativeTickerMapper({ useV2Channels: true }) }
+      { until: DELTA_V2_API_SWITCH_DATE, use: () => new DeltaDerivativeTickerMapper('recent_trade') },
+      { use: () => new DeltaDerivativeTickerMapper('all_trades') }
     ]),
     bookTickers: () => new DeltaBookTickerMapper()
   }
 })
 
 class DeltaTradesMapper implements Mapper<'delta', Trade> {
-  private readonly _useV2Channels: boolean
-
-  constructor({ useV2Channels }: { useV2Channels: boolean }) {
-    this._useV2Channels = useV2Channels
-  }
+  constructor(private readonly channel: DeltaTrade['type']) {}
 
   canHandle(message: DeltaTrade) {
-    return message.type === (this._useV2Channels ? 'all_trades' : 'recent_trade')
+    return message.type === this.channel
   }
 
   getFilters(symbols: string[] = []) {
-    symbols = upperCaseSymbols(symbols)
-
-    return [
-      {
-        channel: this._useV2Channels ? 'all_trades' : 'recent_trade',
-        symbols
-      } as const
-    ]
+    return [{ channel: this.channel, symbols: upperCaseSymbols(symbols) }]
   }
 
   *map(message: DeltaTrade, localTimestamp: Date): IterableIterator<Trade> {
@@ -76,37 +65,14 @@ const mapL2Level = (level: DeltaL2Level) => {
 }
 
 class DeltaBookChangeMapper implements Mapper<'delta', BookChange> {
-  private readonly _useL2UpdatesChannel: boolean
-
-  constructor({ useL2UpdatesChannel }: { useL2UpdatesChannel: boolean }) {
-    this._useL2UpdatesChannel = useL2UpdatesChannel
-  }
+  constructor(private readonly channel: (DeltaL2OrderBook | DeltaL2UpdateMessage)['type']) {}
 
   canHandle(message: DeltaL2OrderBook | DeltaL2UpdateMessage) {
-    if (this._useL2UpdatesChannel) {
-      return message.type === 'l2_updates'
-    }
-    return message.type === 'l2_orderbook'
+    return message.type === this.channel
   }
 
   getFilters(symbols: string[] = []) {
-    symbols = upperCaseSymbols(symbols)
-
-    if (this._useL2UpdatesChannel) {
-      return [
-        {
-          channel: 'l2_updates',
-          symbols
-        } as const
-      ]
-    }
-
-    return [
-      {
-        channel: 'l2_orderbook',
-        symbols
-      } as const
-    ]
+    return [{ channel: this.channel, symbols: upperCaseSymbols(symbols) }]
   }
 
   *map(message: DeltaL2OrderBook | DeltaL2UpdateMessage, localTimestamp: Date): IterableIterator<BookChange> {
@@ -140,11 +106,7 @@ class DeltaBookChangeMapper implements Mapper<'delta', BookChange> {
 }
 
 class DeltaDerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
-  private readonly _useV2Channels: boolean
-
-  constructor({ useV2Channels }: { useV2Channels: boolean }) {
-    this._useV2Channels = useV2Channels
-  }
+  constructor(private readonly tradeChannel: DeltaTrade['type']) {}
 
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper({
     // Option combinations and interest rate swaps can have signed prices.
@@ -152,29 +114,15 @@ class DeltaDerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
   })
 
   canHandle(message: DeltaTrade | DeltaMarkPrice | DeltaFundingRate) {
-    return (
-      message.type === (this._useV2Channels ? 'all_trades' : 'recent_trade') ||
-      message.type === 'funding_rate' ||
-      message.type === 'mark_price'
-    )
+    return message.type === this.tradeChannel || message.type === 'funding_rate' || message.type === 'mark_price'
   }
 
   getFilters(symbols: string[] = []) {
     symbols = upperCaseSymbols(symbols)
-
     return [
-      {
-        channel: this._useV2Channels ? 'all_trades' : 'recent_trade',
-        symbols
-      } as const,
-      {
-        channel: 'funding_rate',
-        symbols
-      } as const,
-      {
-        channel: 'mark_price',
-        symbols
-      } as const
+      { channel: this.tradeChannel, symbols } as const,
+      { channel: 'funding_rate', symbols } as const,
+      { channel: 'mark_price', symbols } as const
     ]
   }
 
@@ -216,14 +164,7 @@ class DeltaBookTickerMapper implements Mapper<'delta', BookTicker> {
   }
 
   getFilters(symbols: string[] = []) {
-    symbols = upperCaseSymbols(symbols)
-
-    return [
-      {
-        channel: 'l1_orderbook',
-        symbols
-      } as const
-    ]
+    return [{ channel: 'l1_orderbook', symbols: upperCaseSymbols(symbols) } as const]
   }
 
   *map(message: DeltaL1Message, localTimestamp: Date) {
