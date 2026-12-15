@@ -183,6 +183,8 @@ class DeltaIndiaOptionSummaryMapper implements Mapper<'delta-india', OptionSumma
         continue
       }
       const [side, asset, strike, expiry] = ticker.s.split('-')
+      const ask = asQuoteSideOrUndefined(ticker.q[0], ticker.q[1])
+      const bid = asQuoteSideOrUndefined(ticker.q[2], ticker.q[3])
 
       yield {
         type: 'option_summary',
@@ -191,13 +193,13 @@ class DeltaIndiaOptionSummaryMapper implements Mapper<'delta-india', OptionSumma
         optionType: side === 'C' ? 'call' : 'put',
         strikePrice: Number(strike),
         expirationDate: this.parseExpirationDate(expiry, asset === 'XAUT' ? 16 : 12),
-        bestAskPrice: asPositiveNumberOrUndefined(ticker.q[0]),
-        bestAskAmount: asPositiveNumberOrUndefined(ticker.q[1]),
-        bestBidPrice: asPositiveNumberOrUndefined(ticker.q[2]),
-        bestBidAmount: asPositiveNumberOrUndefined(ticker.q[3]),
-        bestAskIV: this.mapIV(ticker.qiv[0]),
-        bestBidIV: this.mapIV(ticker.qiv[1]),
-        markIV: this.mapIV(ticker.qiv[2]),
+        bestAskPrice: ask?.price,
+        bestAskAmount: ask?.amount,
+        bestBidPrice: bid?.price,
+        bestBidAmount: bid?.amount,
+        bestAskIV: ask !== undefined ? asPositiveNumberOrUndefined(ticker.qiv[0]) : undefined,
+        bestBidIV: bid !== undefined ? asPositiveNumberOrUndefined(ticker.qiv[1]) : undefined,
+        markIV: asPositiveNumberOrUndefined(ticker.qiv[2]),
         lastPrice: asNumberOrUndefined(ticker.ohlc[3]),
         openInterest: asNonNegativeNumberOrUndefined(ticker.oi[0]),
         markPrice: asNonNegativeNumberOrUndefined(ticker.m),
@@ -220,11 +222,6 @@ class DeltaIndiaOptionSummaryMapper implements Mapper<'delta-india', OptionSumma
     const month = Number(expiry.slice(2, 4))
     const year = 2000 + Number(expiry.slice(4))
     return new Date(Date.UTC(year, month - 1, day, expiryHour))
-  }
-
-  private mapIV(value: string | null) {
-    const iv = asNumberOrUndefined(value)
-    return iv !== undefined && iv >= 0 ? iv : undefined
   }
 }
 

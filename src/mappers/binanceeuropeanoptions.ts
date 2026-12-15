@@ -241,10 +241,8 @@ class BinanceEuropeanOptionSummaryMapper implements Mapper<'binance-european-opt
 
     const underlyingIndex = `${base}USDT`
 
-    const bestBidPrice = asPositiveNumberOrUndefined(optionInfo.bo)
-    const bestBidIV = bestBidPrice !== undefined ? asPositiveNumberOrUndefined(optionInfo.b) : undefined
-    const bestAskPrice = asPositiveNumberOrUndefined(optionInfo.ao)
-    const bestAskIV = bestAskPrice !== undefined ? asPositiveNumberOrUndefined(optionInfo.a) : undefined
+    const bid = asQuoteSideOrUndefined(optionInfo.bo, optionInfo.bq)
+    const ask = asQuoteSideOrUndefined(optionInfo.ao, optionInfo.aq)
 
     const optionSummary: OptionSummary = {
       type: 'option_summary',
@@ -254,13 +252,13 @@ class BinanceEuropeanOptionSummaryMapper implements Mapper<'binance-european-opt
       strikePrice: Number(strikePrice),
       expirationDate,
 
-      bestBidPrice,
-      bestBidAmount: asPositiveNumberOrUndefined(optionInfo.bq),
-      bestBidIV,
+      bestBidPrice: bid?.price,
+      bestBidAmount: bid?.amount,
+      bestBidIV: bid !== undefined ? asPositiveNumberOrUndefined(optionInfo.b) : undefined,
 
-      bestAskPrice,
-      bestAskAmount: asPositiveNumberOrUndefined(optionInfo.aq),
-      bestAskIV,
+      bestAskPrice: ask?.price,
+      bestAskAmount: ask?.amount,
+      bestAskIV: ask !== undefined ? asPositiveNumberOrUndefined(optionInfo.a) : undefined,
 
       lastPrice: asPositiveNumberOrUndefined(optionInfo.c),
 
@@ -361,9 +359,6 @@ class BinanceEuropeanOptionSummaryMapperV2 implements Mapper<'binance-european-o
 
       const bid = asQuoteSideOrUndefined(markData.bo, markData.bq)
       const ask = asQuoteSideOrUndefined(markData.ao, markData.aq)
-      // Keep master's price-only gate for IV; aligning option IV with side pairs is tracked in a follow-up PR.
-      const bestBidIV = asPositiveNumberOrUndefined(markData.bo) !== undefined ? asPositiveNumberOrUndefined(markData.b) : undefined
-      const bestAskIV = asPositiveNumberOrUndefined(markData.ao) !== undefined ? asPositiveNumberOrUndefined(markData.a) : undefined
 
       const markPrice = asNonNegativeNumberOrUndefined(markData.mp)
       const markIV = asPositiveNumberOrUndefined(markData.vo)
@@ -383,11 +378,11 @@ class BinanceEuropeanOptionSummaryMapperV2 implements Mapper<'binance-european-o
 
         bestBidPrice: bid?.price,
         bestBidAmount: bid?.amount,
-        bestBidIV,
+        bestBidIV: bid !== undefined ? asPositiveNumberOrUndefined(markData.b) : undefined,
 
         bestAskPrice: ask?.price,
         bestAskAmount: ask?.amount,
-        bestAskIV,
+        bestAskIV: ask !== undefined ? asPositiveNumberOrUndefined(markData.a) : undefined,
 
         lastPrice: this._lastPrices.get(markData.s),
 

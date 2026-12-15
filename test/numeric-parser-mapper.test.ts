@@ -335,7 +335,35 @@ describe('numeric values', () => {
     assert.deepStrictEqual(update('-1', '2'), [0, 2])
   })
 
-  test('option summaries keep real zero greeks, open interest and mark price, and pass non-zero IV as sent', () => {
+  test('Binance options omit bid IV when the bid price has no size', () => {
+    // Synthetic edge case. The ask and mark IV remain independent of the missing bid.
+    const row = mapOne(normalizeOptionsSummary('binance-european-options', localTimestamp), {
+      stream: 'btcusdt@optionMarkPrice',
+      data: [{ s: 'BTC-261218-89000-C', E: localTimestamp.valueOf(), bo: '1', bq: '0', b: '0.3', ao: '2', aq: '4', a: '0.4', vo: '0.35' }]
+    })
+    assert.deepStrictEqual(
+      [row.bestBidPrice, row.bestBidAmount, row.bestBidIV, row.bestAskIV, row.markIV],
+      [undefined, undefined, undefined, 0.4, 0.35]
+    )
+  })
+
+  test('HTX options keep IV for the quoted side of a price-only feed', () => {
+    // Recorded 2020-12-01 12:00:15 UTC. The exchange sent ask IV without an ask price.
+    const row = mapOne(normalizeOptionsSummary('huobi-dm-options', localTimestamp), {
+      ch: 'market.BTC-USDT-201204-P-20000.option_market_index',
+      ts: 1606824015145,
+      data: {
+        contract_code: 'BTC-USDT-201204-P-20000',
+        option_right_type: 'P',
+        bid_one: 898.14,
+        iv_bid_one: 0.81605913,
+        iv_ask_one: 1.60131456
+      }
+    })
+    assert.deepStrictEqual([row.bestBidPrice, row.bestBidAmount, row.bestBidIV, row.bestAskIV], [898.14, undefined, 0.81605913, undefined])
+  })
+
+  test('option summaries keep real zero greeks, open interest and mark price, and omit IV for missing quotes in the same message', () => {
     // Recorded Bybit SKHY-3DEC26-90-P-USDT (2026-12-03 12:00): no quotes, mark price "0" with mark IV 1.4839.
     const bybit = mapOne(normalizeOptionsSummary('bybit-options', localTimestamp), {
       topic: 'tickers.SKHY-3DEC26-90-P-USDT',
@@ -406,7 +434,7 @@ describe('numeric values', () => {
     assert.deepStrictEqual(pick(deribit, ['bestBidPrice', 'bestBidAmount', 'bestBidIV', 'bestAskPrice', 'bestAskAmount', 'bestAskIV']), {
       bestBidPrice: undefined,
       bestBidAmount: undefined,
-      bestBidIV: 120.81,
+      bestBidIV: undefined,
       bestAskPrice: 0.1,
       bestAskAmount: 10,
       bestAskIV: 157.59

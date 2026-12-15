@@ -243,6 +243,9 @@ class BullishOptionSummaryMapper implements Mapper<'bullish', OptionSummary> {
     const expirationDate = new Date(`${dateText.slice(0, 4)}-${dateText.slice(4, 6)}-${dateText.slice(6, 8)}Z`)
     expirationDate.setUTCHours(8)
 
+    const bid = asQuoteSideOrUndefined(message.data.bestBid, message.data.bidVolume)
+    const ask = asQuoteSideOrUndefined(message.data.bestAsk, message.data.askVolume)
+
     yield {
       type: 'option_summary',
       symbol: message.data.symbol,
@@ -250,11 +253,11 @@ class BullishOptionSummaryMapper implements Mapper<'bullish', OptionSummary> {
       optionType: optionType === 'P' ? 'put' : 'call',
       strikePrice: Number(strikePriceText),
       expirationDate,
-      bestBidPrice: asPositiveNumberOrUndefined(message.data.bestBid),
-      bestBidAmount: asPositiveNumberOrUndefined(message.data.bidVolume),
+      bestBidPrice: bid?.price,
+      bestBidAmount: bid?.amount,
       bestBidIV: undefined,
-      bestAskPrice: asPositiveNumberOrUndefined(message.data.bestAsk),
-      bestAskAmount: asPositiveNumberOrUndefined(message.data.askVolume),
+      bestAskPrice: ask?.price,
+      bestAskAmount: ask?.amount,
       bestAskIV: undefined,
       lastPrice: asPositiveNumberOrUndefined(message.data.last),
       openInterest: asNonNegativeNumberOrUndefined(message.data.openInterest),
