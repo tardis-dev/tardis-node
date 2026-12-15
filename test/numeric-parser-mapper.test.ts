@@ -238,6 +238,23 @@ describe('numeric values', () => {
     })
   }
 
+  test('Binance options keep the last valid open interest and accept zero for both open interest and mark price', () => {
+    const mapper = normalizeOptionsSummary('binance-european-options', localTimestamp)
+    // Synthetic updates exercise blank and negative values absent from the recordings.
+    const s = 'BTC-261218-89000-C'
+    const update = (o: string | null, mp: string) => {
+      mapOne(mapper, { stream: 'btcusdt@optionOpenInterest@261218', data: [{ s, o }] })
+      const row = mapOne(mapper, { stream: 'btcusdt@optionMarkPrice', data: [{ s, mp, E: localTimestamp.valueOf() }] })
+      return [row.openInterest, row.markPrice]
+    }
+
+    assert.deepStrictEqual(update('42', '1'), [42, 1])
+    assert.deepStrictEqual(update('', '-1'), [42, undefined])
+    assert.deepStrictEqual(update(null, '1'), [42, 1])
+    assert.deepStrictEqual(update('0', '0'), [0, 0])
+    assert.deepStrictEqual(update('-1', '2'), [0, 2])
+  })
+
   test('option summaries keep real zero greeks, open interest and mark price, and pass non-zero IV as sent', () => {
     // Recorded Bybit SKHY-3DEC26-90-P-USDT (2026-12-03 12:00): no quotes, mark price "0" with mark IV 1.4839.
     const bybit = mapOne(normalizeOptionsSummary('bybit-options', localTimestamp), {

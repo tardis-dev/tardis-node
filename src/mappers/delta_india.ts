@@ -1,6 +1,7 @@
 import {
-  asPositiveNumberOrUndefined,
+  asNonNegativeNumberOrUndefined,
   asNumberOrUndefined,
+  asPositiveNumberOrUndefined,
   asQuoteSideOrUndefined,
   fromMicroSecondsToDate,
   upperCaseSymbols
@@ -198,8 +199,8 @@ class DeltaIndiaOptionSummaryMapper implements Mapper<'delta-india', OptionSumma
         bestBidIV: this.mapIV(ticker.qiv[1]),
         markIV: this.mapIV(ticker.qiv[2]),
         lastPrice: asNumberOrUndefined(ticker.ohlc[3]),
-        openInterest: asNumberOrUndefined(ticker.oi[0]),
-        markPrice: asNumberOrUndefined(ticker.m),
+        openInterest: asNonNegativeNumberOrUndefined(ticker.oi[0]),
+        markPrice: asNonNegativeNumberOrUndefined(ticker.m),
         delta: asNumberOrUndefined(ticker.g[0]),
         gamma: asNumberOrUndefined(ticker.g[1]),
         rho: asNumberOrUndefined(ticker.g[2]),

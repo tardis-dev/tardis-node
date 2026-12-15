@@ -29,14 +29,16 @@ Use these rules to map exchange messages to [normalized types](../src/types.ts).
 
 Leave missing, null, blank or non-finite optional values `undefined`. Check the meaning of zero and negative values against recordings before choosing a [parser](EXCHANGE_NUMERIC_FIELDS.md#choosing-a-parser).
 
-| Field                                                   | `0`      | `< 0`                  |
-| ------------------------------------------------------- | -------- | ---------------------- |
-| `fundingRate`, `predictedFundingRate`, greeks           | real     | real                   |
-| `derivative_ticker.openInterest`                        | real     | no value               |
-| option `openInterest` and `markPrice`                   | real     | as sent (not expected) |
-| `lastPrice`, `indexPrice`, perpetual/future `markPrice` | no value | no value               |
-| spread and combo prices (`lastPrice`, `markPrice`)      | real     | real                   |
-| IV fields, `underlyingPrice`                            | no value | no value               |
+| Field                                                   | `0`      | `< 0`    |
+| ------------------------------------------------------- | -------- | -------- |
+| `fundingRate`, `predictedFundingRate`, greeks           | real     | real     |
+| `derivative_ticker.openInterest`                        | real     | no value |
+| option `openInterest` and `markPrice`                   | real     | no value |
+| `lastPrice`, `indexPrice`, perpetual/future `markPrice` | no value | no value |
+| spread and combo prices (`lastPrice`, `markPrice`)      | real     | real     |
+| IV fields, `underlyingPrice`                            | no value | no value |
+
+Keep a zero option mark unless the feed uses it to signal that the option is unpriced.
 
 Validate fields independently. Exclude a field for an instrument type only when exchange documentation or recordings confirm the restriction. In a cached ticker, an invalid or missing value preserves the last valid observation, initially `undefined`.
 

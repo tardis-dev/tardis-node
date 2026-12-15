@@ -1,4 +1,10 @@
-import { asNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
+import {
+  asNonNegativeNumberOrUndefined,
+  asNumberOrUndefined,
+  asPositiveNumberOrUndefined,
+  asQuoteSideOrUndefined,
+  upperCaseSymbols
+} from '../handy.ts'
 import { getOkexOptionsFamilyOrIndex, getOkexOptionsUnderlyingIndex } from '../okexsymbols.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
@@ -636,7 +642,7 @@ class OkexV5OptionSummaryMapper implements Mapper<'okex-options', OptionSummary>
       for (const dataMessage of message.data) {
         const openInterestMessage = dataMessage as OkexV5OpenInterestMessage['data'][0]
 
-        const openInterestValue = asNumberOrUndefined(openInterestMessage.oi)
+        const openInterestValue = asNonNegativeNumberOrUndefined(openInterestMessage.oi)
         if (openInterestValue !== undefined) {
           this._openInterests.set(openInterestMessage.instId, openInterestValue)
         }
@@ -648,7 +654,7 @@ class OkexV5OptionSummaryMapper implements Mapper<'okex-options', OptionSummary>
       for (const dataMessage of message.data) {
         const markPriceMessage = dataMessage as OkexV5MarkPriceMessage['data'][0]
 
-        const markPrice = asNumberOrUndefined(markPriceMessage.markPx)
+        const markPrice = asNonNegativeNumberOrUndefined(markPriceMessage.markPx)
         if (markPrice !== undefined) {
           this._markPrices.set(markPriceMessage.instId, markPrice)
         }
@@ -1118,9 +1124,9 @@ class OkexOptionSummaryMapper implements Mapper<'okex-options', OptionSummary> {
         bestAskIV: asPositiveNumberOrUndefined(summary.ask_vol),
 
         lastPrice: asPositiveNumberOrUndefined(summary.last),
-        openInterest: asNumberOrUndefined(summary.open_interest),
+        openInterest: asNonNegativeNumberOrUndefined(summary.open_interest),
 
-        markPrice: asNumberOrUndefined(summary.mark_price),
+        markPrice: asNonNegativeNumberOrUndefined(summary.mark_price),
         markIV: asPositiveNumberOrUndefined(summary.mark_vol),
 
         delta,

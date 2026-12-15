@@ -1,4 +1,10 @@
-import { asNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
+import {
+  asNonNegativeNumberOrUndefined,
+  asNumberOrUndefined,
+  asPositiveNumberOrUndefined,
+  asQuoteSideOrUndefined,
+  upperCaseSymbols
+} from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { BybitSpotBookChangeMapper, BybitSpotBookTickerMapper, BybitSpotTradesMapper } from './bybitspot.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
@@ -386,9 +392,9 @@ class BybitV5OptionSummaryMapper implements Mapper<'bybit-options', OptionSummar
       bestAskIV: asPositiveNumberOrUndefined(message.data.askIv),
 
       lastPrice: asPositiveNumberOrUndefined(message.data.lastPrice),
-      openInterest: asNumberOrUndefined(message.data.openInterest),
+      openInterest: asNonNegativeNumberOrUndefined(message.data.openInterest),
 
-      markPrice: asNumberOrUndefined(message.data.markPrice),
+      markPrice: asNonNegativeNumberOrUndefined(message.data.markPrice),
       markIV: asPositiveNumberOrUndefined(message.data.markPriceIv),
 
       delta: asNumberOrUndefined(message.data.delta),

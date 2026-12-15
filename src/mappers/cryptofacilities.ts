@@ -1,4 +1,10 @@
-import { asNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
+import {
+  asNonNegativeNumberOrUndefined,
+  asNumberOrUndefined,
+  asPositiveNumberOrUndefined,
+  asQuoteSideOrUndefined,
+  upperCaseSymbols
+} from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -190,9 +196,9 @@ class CryptofacilitiesOptionsSummaryMapper implements Mapper<'cryptofacilities',
       bestAskIV: asPositiveNumberOrUndefined(ticker.ask_iv),
 
       lastPrice: asPositiveNumberOrUndefined(ticker.last),
-      openInterest: asNumberOrUndefined(ticker.openInterest),
+      openInterest: asNonNegativeNumberOrUndefined(ticker.openInterest),
 
-      markPrice: asNumberOrUndefined(ticker.markPrice),
+      markPrice: asNonNegativeNumberOrUndefined(ticker.markPrice),
       markIV: asPositiveNumberOrUndefined(ticker.mark_iv),
 
       delta: asNumberOrUndefined(ticker.greeks.delta),
