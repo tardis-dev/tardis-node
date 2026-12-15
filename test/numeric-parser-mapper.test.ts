@@ -149,6 +149,20 @@ describe('numeric values', () => {
     assert.strictEqual(next.fundingTimestamp.toISOString(), '2026-12-01T00:00:00.000Z')
   })
 
+  test('WOO X V3 keeps the last exchange trade and still publishes a pending index change on an external trade', () => {
+    const mapper = normalizeDerivativeTickers('woo-x', localTimestamp)
+    const trade = (src: number, px: string, ts: number) =>
+      mapOne(mapper, { topic: 'trade@PERP_ETH_USDT', data: { s: 'PERP_ETH_USDT', ts, src, px } })
+
+    assert.strictEqual(trade(1, '1455.7', 1796731236320).lastPrice, 1455.7)
+    assert.strictEqual(trade(0, '1455.1', 1796731237073), undefined)
+    mapOne(mapper, { topic: 'indexprice@SPOT_ETH_USDT', data: { s: 'SPOT_ETH_USDT', ts: 1796731240001, px: '1456.0' } })
+    const tick = trade(0, '1454.9', 1796731240114)
+    assert.strictEqual(tick.lastPrice, 1455.7)
+    assert.strictEqual(tick.indexPrice, 1456)
+    assert.strictEqual(+tick.timestamp, 1796731240001)
+  })
+
   test('MEXC falls back to receipt time on the first ticker and preserves later exchange times', () => {
     const mapper = normalizeDerivativeTickers('mexc-futures', localTimestamp)
     const symbol = 'BTC_USDT'

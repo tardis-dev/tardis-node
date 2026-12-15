@@ -21,7 +21,7 @@ Use these rules to map exchange messages to [normalized types](../src/types.ts).
 - **Trades** report the taker’s side. Invert maker-side flags. Skip initial trade history when incremental updates are available.
 - **Book changes** describe absolute amounts per price level. Zero removes a level. Verify what the sign means before converting signed amounts into nonnegative sizes. See [snapshot alignment](#book-snapshot-alignment).
 - **Book tickers** come from a verified native best bid and ask feed. Derive `quotes` from L2.
-- **Derivative tickers** track futures, perpetuals and combinations. Use the exchange’s price for the whole strategy. Keep quantities in exchange units. Express funding as a decimal per period. `fundingRate` applies at the next `fundingTimestamp`, and `predictedFundingRate` estimates the following period. See [cached state](EXCHANGE_NUMERIC_FIELDS.md#cached-state).
+- **Derivative tickers** track futures, perpetuals and combinations. Use the exchange’s price for the whole strategy. Keep quantities in exchange units. Use only trades executed on the exchange for `lastPrice`. Express funding as a decimal per period. `fundingRate` applies at the next `fundingTimestamp`, and `predictedFundingRate` estimates the following period. See [cached state](EXCHANGE_NUMERIC_FIELDS.md#cached-state).
 - **Liquidations** report the side that closes the position. A buy closes a short and a sell closes a long.
 - **Option summaries** describe a single call or put with one strike and expiry. Prefer instrument metadata over symbol parsing. Preserve the exchange’s implied volatility units.
 

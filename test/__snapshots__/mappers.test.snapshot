@@ -3677,14 +3677,14 @@ exports[`map woo-x legacy messages 10`] = `
     "type": "derivative_ticker",
     "symbol": "PERP_BTC_USDT",
     "exchange": "woo-x",
-    "lastPrice": 22703.97,
+    "lastPrice": undefined,
     "openInterest": undefined,
     "fundingRate": 0.00000782,
     "fundingTimestamp": "2023-01-23T01:00:00.005Z",
     "predictedFundingRate": undefined,
     "indexPrice": 22708.44,
     "markPrice": 22711.11,
-    "timestamp": "2023-01-23T00:00:59.820Z",
+    "timestamp": "2023-01-23T00:00:59.002Z",
     "localTimestamp": "2023-01-23T00:00:00.464Z"
   }
 ]
@@ -3696,14 +3696,14 @@ exports[`map woo-x legacy messages 11`] = `
     "type": "derivative_ticker",
     "symbol": "PERP_BTC_USDT",
     "exchange": "woo-x",
-    "lastPrice": 22703.97,
+    "lastPrice": undefined,
     "openInterest": 83.2241,
     "fundingRate": 0.00000782,
     "fundingTimestamp": "2023-01-23T01:00:00.005Z",
     "predictedFundingRate": undefined,
     "indexPrice": 22708.44,
     "markPrice": 22711.11,
-    "timestamp": "2023-01-23T00:00:59.820Z",
+    "timestamp": "2023-01-23T00:00:59.002Z",
     "localTimestamp": "2023-01-23T00:00:00.464Z"
   }
 ]

@@ -332,7 +332,7 @@ class WooxV3BookChangeMapper implements Mapper<'woo-x', BookChange> {
 
 class WooxDerivativeTickerMapper implements Mapper<'woo-x', DerivativeTicker> {
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-  private readonly _indexPrices = new Map<string, number>()
+  private readonly _indexPrices = new Map<string, { price: number; ts: number }>()
 
   canHandle(message: WooxTradeMessage | WooxEstFundingRate | WooxMarkPrice | WooxIndexPrice | WooxOpenInterest) {
     if (message.topic === undefined) {
@@ -380,14 +380,14 @@ class WooxDerivativeTickerMapper implements Mapper<'woo-x', DerivativeTicker> {
     if (message.topic.endsWith('@indexprice')) {
       const price = asPositiveNumberOrUndefined(message.data.price)
       if (price !== undefined) {
-        this._indexPrices.set(message.data.symbol.replace('SPOT_', 'PERP_'), price)
+        this._indexPrices.set(message.data.symbol.replace('SPOT_', 'PERP_'), { price, ts: message.ts })
       }
     } else {
       const symbol = message.data.symbol
       const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'woo-x')
 
       const lastIndexPrice = this._indexPrices.get(symbol)
-      pendingTickerInfo.updateIndexPrice(lastIndexPrice)
+      pendingTickerInfo.updateIndexPrice(lastIndexPrice?.price)
 
       if (message.topic.endsWith('@markprice')) {
         pendingTickerInfo.updateMarkPrice(message.data.price)
@@ -395,8 +395,12 @@ class WooxDerivativeTickerMapper implements Mapper<'woo-x', DerivativeTicker> {
       }
 
       if (message.topic.endsWith('@trade')) {
-        pendingTickerInfo.updateLastPrice(message.data.price)
-        pendingTickerInfo.updateTimestamp(new Date(message.ts))
+        if (message.data.source !== 0) {
+          pendingTickerInfo.updateLastPrice(message.data.price)
+          pendingTickerInfo.updateTimestamp(new Date(message.ts))
+        } else if (lastIndexPrice && pendingTickerInfo.hasChanged()) {
+          pendingTickerInfo.updateTimestamp(new Date(lastIndexPrice.ts))
+        }
       }
 
       if (message.topic.endsWith('@estfundingrate')) {
@@ -419,7 +423,7 @@ class WooxDerivativeTickerMapper implements Mapper<'woo-x', DerivativeTicker> {
 
 class WooxV3DerivativeTickerMapper implements Mapper<'woo-x', DerivativeTicker> {
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-  private readonly _indexPrices = new Map<string, number>()
+  private readonly _indexPrices = new Map<string, { price: number; ts: number }>()
 
   canHandle(message: WooxV3TradeMessage | WooxV3EstFundingRate | WooxV3MarkPrice | WooxV3IndexPrice | WooxV3OpenInterest) {
     if (message.topic === undefined) {
@@ -468,14 +472,14 @@ class WooxV3DerivativeTickerMapper implements Mapper<'woo-x', DerivativeTicker> 
       const data = message.data as WooxV3IndexPrice['data']
       const price = asPositiveNumberOrUndefined(data.px)
       if (price !== undefined) {
-        this._indexPrices.set(data.s.replace('SPOT_', 'PERP_'), price)
+        this._indexPrices.set(data.s.replace('SPOT_', 'PERP_'), { price, ts: data.ts })
       }
     } else {
       const symbol = message.data.s
       const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'woo-x')
 
       const lastIndexPrice = this._indexPrices.get(symbol)
-      pendingTickerInfo.updateIndexPrice(lastIndexPrice)
+      pendingTickerInfo.updateIndexPrice(lastIndexPrice?.price)
 
       if (message.topic.startsWith('markprice@')) {
         const data = message.data as WooxV3MarkPrice['data']
@@ -485,8 +489,13 @@ class WooxV3DerivativeTickerMapper implements Mapper<'woo-x', DerivativeTicker> 
 
       if (message.topic.startsWith('trade@')) {
         const data = message.data as WooxV3TradeMessage['data']
-        pendingTickerInfo.updateLastPrice(data.px)
-        pendingTickerInfo.updateTimestamp(new Date(message.data.ts))
+        // An external print can release a pending index update, but supplies neither its price nor its time.
+        if (data.src !== 0) {
+          pendingTickerInfo.updateLastPrice(data.px)
+          pendingTickerInfo.updateTimestamp(new Date(data.ts))
+        } else if (lastIndexPrice && pendingTickerInfo.hasChanged()) {
+          pendingTickerInfo.updateTimestamp(new Date(lastIndexPrice.ts))
+        }
       }
 
       if (message.topic.startsWith('estfundingrate@')) {
