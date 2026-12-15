@@ -209,7 +209,7 @@ class CryptofacilitiesOptionsSummaryMapper implements Mapper<'cryptofacilities',
       theta: asNumberOrUndefined(ticker.greeks.theta),
       rho: asNumberOrUndefined(ticker.greeks.rho),
 
-      underlyingPrice: asNumberOrUndefined(ticker.index),
+      underlyingPrice: asPositiveNumberOrUndefined(ticker.index),
       underlyingIndex: ticker.pair,
 
       timestamp: new Date(ticker.time),
