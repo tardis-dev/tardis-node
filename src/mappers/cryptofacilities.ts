@@ -24,21 +24,17 @@ export const cryptofacilitiesMappers = exchangeMappers({
   }
 })
 
+function isTrade(message: CryptofacilitiesMessage): message is CryptofacilitiesTrade {
+  return message.feed === 'trade' && message.event === undefined
+}
+
+function tradeFilters(symbols: string[] = []) {
+  return [{ channel: 'trade', symbols: upperCaseSymbols(symbols) } as const]
+}
+
 const cryptofacilitiesTradesMapper: Mapper<'cryptofacilities', Trade> = {
-  canHandle(message: CryptofacilitiesMessage) {
-    return message.feed === 'trade' && message.event === undefined
-  },
-
-  getFilters(symbols: string[] = []) {
-    symbols = upperCaseSymbols(symbols)
-
-    return [
-      {
-        channel: 'trade',
-        symbols
-      }
-    ]
-  },
+  canHandle: isTrade,
+  getFilters: tradeFilters,
 
   *map(trade: CryptofacilitiesTrade, localTimestamp: Date): IterableIterator<Trade> {
     yield {
@@ -114,6 +110,18 @@ const cryptofacilitiesBookChangeMapper: Mapper<'cryptofacilities', BookChange> =
   }
 }
 
+function tickerFilters(symbols: string[] = []) {
+  return [{ channel: 'ticker', symbols: upperCaseSymbols(symbols) } as const]
+}
+
+function isTicker(message: CryptofacilitiesMessage): message is CryptofacilitiesTicker {
+  return message.feed === 'ticker' && message.event === undefined
+}
+
+function isFuturesTicker(message: CryptofacilitiesMessage): message is CryptofacilitiesFuturesTicker {
+  return isTicker(message) && !message.product_id.startsWith('OF_')
+}
+
 class CryptofacilitiesDerivativeTickerMapper implements Mapper<'cryptofacilities', DerivativeTicker> {
   private readonly _useRelativeFundingRate: boolean
 
@@ -122,20 +130,8 @@ class CryptofacilitiesDerivativeTickerMapper implements Mapper<'cryptofacilities
   }
 
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-  canHandle(message: CryptofacilitiesMessage): message is CryptofacilitiesFuturesTicker {
-    return message.feed === 'ticker' && message.event === undefined && message.product_id.startsWith('OF_') === false
-  }
-
-  getFilters(symbols: string[] = []) {
-    symbols = upperCaseSymbols(symbols)
-
-    return [
-      {
-        channel: 'ticker',
-        symbols
-      } as const
-    ]
-  }
+  readonly canHandle = isFuturesTicker
+  readonly getFilters = tickerFilters;
 
   *map(ticker: CryptofacilitiesFuturesTicker, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(ticker.product_id, 'cryptofacilities')
@@ -167,17 +163,10 @@ class CryptofacilitiesDerivativeTickerMapper implements Mapper<'cryptofacilities
 }
 
 class CryptofacilitiesOptionsSummaryMapper implements Mapper<'cryptofacilities', OptionSummary> {
-  canHandle(message: CryptofacilitiesMessage): message is CryptofacilitiesOptionTicker {
-    return message.feed === 'ticker' && message.event === undefined && message.product_id.startsWith('OF_')
-  }
+  readonly getFilters = tickerFilters
 
-  getFilters(symbols: string[] = []) {
-    return [
-      {
-        channel: 'ticker',
-        symbols: upperCaseSymbols(symbols)
-      } as const
-    ]
+  canHandle(message: CryptofacilitiesMessage): message is CryptofacilitiesOptionTicker {
+    return isTicker(message) && message.product_id.startsWith('OF_')
   }
 
   *map(ticker: CryptofacilitiesOptionTicker, localTimestamp: Date): IterableIterator<OptionSummary> {
@@ -222,19 +211,10 @@ class CryptofacilitiesOptionsSummaryMapper implements Mapper<'cryptofacilities',
 }
 
 const cryptofacilitiesLiquidationsMapper: Mapper<'cryptofacilities', Liquidation> = {
+  getFilters: tradeFilters,
+
   canHandle(message: CryptofacilitiesMessage) {
-    return message.feed === 'trade' && message.event === undefined && message.type === 'liquidation'
-  },
-
-  getFilters(symbols: string[] = []) {
-    symbols = upperCaseSymbols(symbols)
-
-    return [
-      {
-        channel: 'trade',
-        symbols
-      }
-    ]
+    return isTrade(message) && message.type === 'liquidation'
   },
 
   *map(liquidationTrade: CryptofacilitiesTrade, localTimestamp: Date): IterableIterator<Liquidation> {
@@ -254,18 +234,8 @@ const cryptofacilitiesLiquidationsMapper: Mapper<'cryptofacilities', Liquidation
 
 class CryptofacilitiesBookTickerMapper implements Mapper<'cryptofacilities', BookTicker> {
   // Options trade only through RFQ, so their ticker never carries a public best bid or offer.
-  canHandle(message: CryptofacilitiesMessage): message is CryptofacilitiesFuturesTicker {
-    return message.feed === 'ticker' && message.event === undefined && message.product_id.startsWith('OF_') === false
-  }
-
-  getFilters(symbols: string[] = []) {
-    return [
-      {
-        channel: 'ticker',
-        symbols: upperCaseSymbols(symbols)
-      } as const
-    ]
-  }
+  readonly canHandle = isFuturesTicker
+  readonly getFilters = tickerFilters;
 
   *map(cryptofacilitiesTicker: CryptofacilitiesFuturesTicker, localTimestamp: Date): IterableIterator<BookTicker> {
     yield {
@@ -298,56 +268,25 @@ type CryptofacilitiesTrade = {
 
 type CryptofacilitiesTicker = CryptofacilitiesFuturesTicker | CryptofacilitiesOptionTicker
 
-type CryptofacilitiesFuturesTicker =
-  | {
-      feed: 'ticker'
-      event: undefined
-      product_id: string
-      index: number
-      last: number
-      openInterest: number
-      markPrice: number
-      funding_rate: number | undefined
-      funding_rate_prediction: number | undefined
-      next_funding_rate_time: number | undefined
-      time: number
-      bid: number | undefined
-      ask: number | undefined
-      bid_size: number | undefined
-      ask_size: number | undefined
-      relative_funding_rate: undefined
-      relative_funding_rate_prediction: undefined
-    }
-  | {
-      time: 1680307200005
-      product_id: 'PF_1INCHUSD'
-      event: undefined
-      funding_rate: -1.861241614653e-6
-      funding_rate_prediction: -4.87669653882e-6
-      relative_funding_rate: number | undefined
-      relative_funding_rate_prediction: number | undefined
-      next_funding_rate_time: 1680307200000
-      feed: 'ticker'
-      bid: 0.5609
-      ask: 0.5621
-      bid_size: 1123.0
-      ask_size: 8931.0
-      volume: 10902.0
-      dtm: 0
-      leverage: '10x'
-      index: 0.56158
-      premium: -0.0
-      last: 0.5594
-      change: -1.0086710316758118
-      suspended: false
-      tag: 'perpetual'
-      pair: '1INCH:USD'
-      openInterest: 27481.0
-      markPrice: 0.56147544277
-      maturityTime: 0
-      post_only: false
-      volumeQuote: 6028.1795
-    }
+type CryptofacilitiesFuturesTicker = {
+  feed: 'ticker'
+  event: undefined
+  product_id: string
+  index: number
+  last: number
+  openInterest: number
+  markPrice: number
+  funding_rate: number | undefined
+  funding_rate_prediction: number | undefined
+  next_funding_rate_time: number | undefined
+  time: number
+  bid: number | undefined
+  ask: number | undefined
+  bid_size: number | undefined
+  ask_size: number | undefined
+  relative_funding_rate: number | undefined
+  relative_funding_rate_prediction: number | undefined
+}
 
 /** @see https://docs.kraken.com/exchange/api-reference/futures-websocket/ticker */
 type CryptofacilitiesOptionTicker = {

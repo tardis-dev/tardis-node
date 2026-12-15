@@ -14,8 +14,11 @@ export const binanceEuropeanOptionsMappers = exchangeMappers({
       { use: () => new BinanceEuropeanOptionsTradesMapperV2() }
     ]),
     bookChanges: mapper([
-      { until: BINANCE_EUROPEAN_OPTIONS_V2_API_SWITCH_DATE, use: () => new BinanceEuropeanOptionsBookChangeMapper() },
-      { use: () => new BinanceEuropeanOptionsBookChangeMapperV2() }
+      {
+        until: BINANCE_EUROPEAN_OPTIONS_V2_API_SWITCH_DATE,
+        use: () => new BinanceEuropeanOptionsBookChangeMapper({ channel: 'depth100' })
+      },
+      { use: () => new BinanceEuropeanOptionsBookChangeMapper({ channel: 'depth20' }) }
     ]),
     optionsSummary: mapper([
       { until: BINANCE_EUROPEAN_OPTIONS_V2_API_SWITCH_DATE, use: () => new BinanceEuropeanOptionSummaryMapper() },
@@ -95,87 +98,35 @@ class BinanceEuropeanOptionsTradesMapperV2 implements Mapper<'binance-european-o
 }
 
 class BinanceEuropeanOptionsBookChangeMapper implements Mapper<'binance-european-options', BookChange> {
-  canHandle(message: BinanceResponse<any>) {
-    if (message.stream === undefined) {
-      return false
-    }
+  constructor(private readonly options: { channel: 'depth100' | 'depth20' }) {}
 
-    return message.stream.includes('@depth100')
+  canHandle(message: BinanceResponse<unknown>) {
+    return message.stream !== undefined && message.stream.includes(`@${this.options.channel}`)
   }
 
   getFilters(symbols: string[] = []) {
-    symbols = upperCaseSymbols(symbols)
-
-    return [
-      {
-        channel: 'depth100',
-        symbols
-      } as const
-    ]
+    const { channel } = this.options
+    return [{ channel, symbols: channel === 'depth100' ? upperCaseSymbols(symbols) : lowerCaseSymbols(symbols) }]
   }
 
-  *map(message: BinanceResponse<BinanceOptionsDepthData>, localTimestamp: Date) {
-    const bookChange: BookChange = {
+  *map({ data }: BinanceResponse<BinanceOptionsDepthData>, localTimestamp: Date): IterableIterator<BookChange> {
+    // The legacy feed uses event time when present. The newer feed uses transaction time even when both are present.
+    const timestamp = this.options.channel === 'depth100' && data.E !== undefined ? data.E : data.T
+    yield {
       type: 'book_change',
-      symbol: message.data.s,
+      symbol: data.s,
       exchange: 'binance-european-options',
       isSnapshot: true,
-      bids: message.data.b.map(this.mapBookLevel),
-      asks: message.data.a.map(this.mapBookLevel),
-      timestamp: message.data.E !== undefined ? new Date(message.data.E) : new Date(message.data.T),
+      bids: data.b.map(mapBookLevel),
+      asks: data.a.map(mapBookLevel),
+      timestamp: new Date(timestamp),
       localTimestamp
     }
-
-    yield bookChange
-  }
-
-  protected mapBookLevel(level: BinanceBookLevel) {
-    const price = Number(level[0])
-    const amount = Number(level[1])
-    return { price, amount }
   }
 }
 
-class BinanceEuropeanOptionsBookChangeMapperV2 implements Mapper<'binance-european-options', BookChange> {
-  canHandle(message: BinanceResponse<any>) {
-    if (message.stream === undefined) {
-      return false
-    }
-
-    return message.stream.includes('@depth20')
-  }
-
-  getFilters(symbols: string[] = []) {
-    symbols = lowerCaseSymbols(symbols)
-
-    return [
-      {
-        channel: 'depth20',
-        symbols
-      } as const
-    ]
-  }
-
-  *map(message: BinanceResponse<BinanceOptionsDepthDataV2>, localTimestamp: Date) {
-    const bookChange: BookChange = {
-      type: 'book_change',
-      symbol: message.data.s,
-      exchange: 'binance-european-options',
-      isSnapshot: true,
-      bids: message.data.b.map(this.mapBookLevel),
-      asks: message.data.a.map(this.mapBookLevel),
-      timestamp: new Date(message.data.T),
-      localTimestamp
-    }
-
-    yield bookChange
-  }
-
-  protected mapBookLevel(level: BinanceBookLevel) {
-    const price = Number(level[0])
-    const amount = Number(level[1])
-    return { price, amount }
-  }
+function mapBookLevel(level: BinanceBookLevel) {
+  return { price: Number(level[0]), amount: Number(level[1]) }
 }
 
 class BinanceEuropeanOptionsBookTickerMapper implements Mapper<'binance-european-options', BookTicker> {
@@ -477,14 +428,11 @@ type BinanceOptionsTradeData = {
 }
 
 type BinanceOptionsDepthData = {
-  e: 'depth'
-  E: 1696118400038
-  T: 1696118399082
-  s: 'BTC-231027-34000-C'
-  u: 1925729
-  pu: 1925729
-  b: [['60', '7.31'], ['55', '2.5'], ['50', '15'], ['45', '15'], ['40', '34.04']]
-  a: [['65', '8.28'], ['70', '38.88'], ['75', '15'], ['1200', '0.01'], ['4660', '0.42']]
+  E?: number
+  T: number
+  s: string
+  b: BinanceBookLevel[]
+  a: BinanceBookLevel[]
 }
 
 type BinanceOptionsTickerData = {
@@ -539,18 +487,6 @@ type BinanceOptionsTradeDataV2 = {
   X: 'MARKET' | 'BLOCK' // trade type
   S: 'BUY' | 'SELL' // direction
   m: boolean // is buyer market maker
-}
-
-type BinanceOptionsDepthDataV2 = {
-  e: 'depthUpdate'
-  E: number // event time
-  T: number // transaction time
-  s: string // symbol
-  U: number // first update ID
-  u: number // final update ID
-  pu: number // previous final update ID
-  b: [string, string][] // bids
-  a: [string, string][] // asks
 }
 
 type BinanceOptionsBookTickerData = {
