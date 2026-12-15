@@ -344,6 +344,7 @@ class KucoinFuturesDerivativeTickerMapper implements Mapper<'kucoin-futures', De
     const openInterest = this._openInterests.get(symbol)
 
     if (message.subject === 'mark.index.price') {
+      pendingTickerInfo.updateTimestamp(new Date(message.data.timestamp))
       pendingTickerInfo.updateIndexPrice(message.data.indexPrice)
       pendingTickerInfo.updateMarkPrice(message.data.markPrice)
     }
