@@ -44,6 +44,8 @@ Validate fields independently. Exclude a field for an instrument type only when 
 
 Each bid or ask needs a positive amount and a positive price. Spreads and combinations can also have zero or negative prices. If either field is invalid, set both to `undefined`. On price-only feeds, validate just the price and leave the amount unset.
 
+When a message includes both option quotes and implied volatility (IV), omit bid or ask IV if the corresponding quote is missing. If IV comes from a separate channel, validate it independently of cached quotes.
+
 ## Book Snapshot Alignment
 
 - Set `isSnapshot` on every full replacement, even when both sides are empty.
