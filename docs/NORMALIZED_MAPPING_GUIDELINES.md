@@ -46,6 +46,14 @@ Each bid or ask needs a positive amount and a positive price. Spreads and combin
 
 When a message includes both option quotes and implied volatility (IV), omit bid or ask IV if the corresponding quote is missing. If IV comes from a separate channel, validate it independently of cached quotes.
 
+## Recent Trades on Resubscription
+
+Bullish and Hyperliquid can repeat a short trade history after a single stream reconnects. A mapper that has emitted a live trade for that market can recover strictly later trades from an ordered history. Keep every distinct fill at the same new time. A live copy of a recovered fill must not be emitted twice. Hyperliquid identifies a fill by market, block time and trade ID.
+
+Use the history message’s receive time as `localTimestamp`. Skip recognized history until a live trade arrives, including after a full disconnect. Trades that have rolled out of the history and unseen fills at the previous time can remain missing.
+
+Hyperliquid sends recent trades just after its subscription reply. Filtered replay omits that reply. A recent history with only one block then looks like a live batch, so replay can still include it. Live batches can also contain exactly 30 trades.
+
 ## Book Snapshot Alignment
 
 - Set `isSnapshot` on every full replacement, even when both sides are empty.

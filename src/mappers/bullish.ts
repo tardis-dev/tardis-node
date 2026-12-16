@@ -1,6 +1,6 @@
 import { asNonNegativeNumberOrUndefined, asNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined } from '../handy.ts'
 import { BookChange, BookPriceLevel, BookTicker, DerivativeTicker, OptionSummary, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { type IdentifiedTrade, Mapper, PendingTickerInfoHelper, RecentTrades } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 export const bullishMappers = exchangeMappers({
@@ -19,8 +19,10 @@ function getBullishOrderBookTimestamp(value: string, localTimestamp: Date) {
 }
 
 class BullishTradesMapper implements Mapper<'bullish', Trade> {
+  private readonly _history = new RecentTrades()
+
   canHandle(message: BullishMessage): message is BullishAnonymousTradeUpdateMessage {
-    return message.dataType === 'V1TAAnonymousTradeUpdate' && message.type === 'update'
+    return message.dataType === 'V1TAAnonymousTradeUpdate'
   }
 
   getFilters(symbols: string[] = []) {
@@ -33,18 +35,28 @@ class BullishTradesMapper implements Mapper<'bullish', Trade> {
   }
 
   *map(message: BullishAnonymousTradeUpdateMessage, localTimestamp: Date): IterableIterator<Trade> {
-    for (const trade of message.data.trades) {
-      yield {
-        type: 'trade',
-        symbol: trade.symbol,
-        exchange: 'bullish',
-        id: trade.tradeId,
-        price: Number(trade.price),
-        amount: Number(trade.quantity),
-        side: this.mapBullishTradeSide(trade.side, trade.isTaker),
-        timestamp: new Date(trade.createdAtDatetime),
-        localTimestamp
-      }
+    if (message.type === 'snapshot') {
+      yield* this._history.recover(message.data.trades.map((t) => this._mapTrade(t, localTimestamp)))
+      return
+    }
+
+    for (const t of message.data.trades) {
+      const trade = this._mapTrade(t, localTimestamp)
+      if (this._history.acceptUpdate(trade)) yield trade
+    }
+  }
+
+  private _mapTrade(trade: BullishAnonymousTrade, localTimestamp: Date): IdentifiedTrade {
+    return {
+      type: 'trade',
+      symbol: trade.symbol,
+      exchange: 'bullish',
+      id: trade.tradeId,
+      price: Number(trade.price),
+      amount: Number(trade.quantity),
+      side: this.mapBullishTradeSide(trade.side, trade.isTaker),
+      timestamp: new Date(trade.createdAtDatetime),
+      localTimestamp
     }
   }
 

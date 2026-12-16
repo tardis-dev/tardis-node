@@ -5,7 +5,7 @@ import {
   type NumericInput,
   type NumericOptions
 } from '../handy.ts'
-import { DerivativeTicker, Exchange, FilterForExchange, NormalizedData } from '../types.ts'
+import { DerivativeTicker, Exchange, FilterForExchange, NormalizedData, Trade } from '../types.ts'
 
 export type Mapper<T extends Exchange, U extends NormalizedData> = {
   canHandle: (message: any) => boolean
@@ -25,6 +25,54 @@ export type Mapper<T extends Exchange, U extends NormalizedData> = {
 export type MapperFactory<T extends Exchange, U extends NormalizedData> = ((exchange: T, localTimestamp: Date) => Mapper<T, U>) & {
   getLatest?: (exchange: T) => Mapper<T, U>
   getSwitchDates?: (exchange: T) => readonly Date[]
+}
+
+export type IdentifiedTrade = Trade & { id: string }
+
+// Bullish and Hyperliquid send recent trades in chronological order for one market.
+// Partial reconnects keep the mapper. A fresh mapper skips the initial history.
+export class RecentTrades {
+  private readonly _markets = new Map<string, { time: number; recovered?: Set<string> }>()
+
+  acceptUpdate(trade: IdentifiedTrade) {
+    const time = trade.timestamp.valueOf()
+    const market = this._markets.get(trade.symbol)
+    if (!market) {
+      this._markets.set(trade.symbol, { time })
+    } else if (time > market.time) {
+      market.time = time
+    } else if (market.recovered?.has(`${time}:${trade.id}`)) {
+      // A live update can repeat the end of the last snapshot.
+      return false
+    }
+    return true
+  }
+
+  *recover(trades: IdentifiedTrade[]) {
+    if (!trades.length) return
+    const symbol = trades[0].symbol
+    const market = this._markets.get(symbol)
+    if (!market || trades.at(-1)!.timestamp.valueOf() <= market.time) return
+    if (trades.some((t, i) => t.symbol !== symbol || (i > 0 && !(t.timestamp >= trades[i - 1].timestamp)))) return
+
+    // Keep only recovered IDs in this snapshot. Compare the entire batch to the
+    // previous time so several fills from the same new block survive together.
+    const since = market.time
+    const recovered = new Set<string>()
+    for (const trade of trades) {
+      const time = trade.timestamp.valueOf()
+      const key = `${time}:${trade.id}`
+      if (recovered.has(key)) continue
+      if (time > since) {
+        market.time = time
+        recovered.add(key)
+        yield trade
+      } else if (market.recovered?.has(key)) {
+        recovered.add(key)
+      }
+    }
+    market.recovered = recovered
+  }
 }
 
 export class PendingTickerInfoHelper {

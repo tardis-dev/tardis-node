@@ -52,7 +52,7 @@ import { upbitMappers } from './upbit.ts'
 import { wooxMappers } from './woox.ts'
 import { whitebitMappers } from './whitebit.ts'
 
-export * from './mapper.ts'
+export { type Mapper, type MapperFactory, PendingTickerInfoHelper } from './mapper.ts'
 
 type Normalizer<M extends MapperCollection, U extends NormalizedData> = (<T extends keyof M & Exchange>(
   exchange: T,

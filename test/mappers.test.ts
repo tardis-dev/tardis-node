@@ -13318,6 +13318,95 @@ test('map bullish trade messages', () => {
   }
 })
 
+test('Bullish resumes from later trades in a repeated snapshot, even after the last trade has rolled out', () => {
+  // BTCEURCV, 15 Dec 2026. A second subscription returned the last trade and four new ones.
+  const at = new Date('2026-12-15T13:15:59.745Z')
+  const mapper = normalizeTrades('bullish', at)
+  const symbol = 'BTCEURCV'
+  const trade = (tradeId: string, time: string, price: string, quantity: string) => ({
+    symbol,
+    tradeId,
+    createdAtDatetime: '2026-12-15T13:15:' + time + 'Z',
+    price,
+    quantity,
+    side: 'BUY',
+    isTaker: true
+  })
+  const a = trade('100140000005782745', '56.652', '42628.187165', '0.00206811')
+  const b = trade('100140000005783140', '58.651', '42630.017810', '0.00204247')
+  const c = trade('100140000005783149', '58.675', '42631.510633', '0.00194398')
+  const d = trade('100140000005783155', '58.690', '42633.320511', '0.00366075')
+  const e = trade('100140000005783162', '58.705', '42634.865724', '0.00148450')
+  function read(type: string, ...trades: (typeof a)[]) {
+    const message = { type, dataType: 'V1TAAnonymousTradeUpdate', data: { symbol, trades } }
+    return mapper.canHandle(message) ? [...mapper.map(message, at)!].map((t) => t.id) : []
+  }
+  assert.deepEqual(read('snapshot', a), [])
+  assert.deepEqual(read('snapshot', a, b), [])
+  assert.deepEqual(read('update', b), [b.tradeId])
+  assert.deepEqual(read('snapshot', a, b, c), [c.tradeId])
+  assert.deepEqual(read('snapshot', a, b, c), [])
+  assert.deepEqual(read('snapshot', e, d), [])
+  assert.deepEqual(read('snapshot', d, e), [d.tradeId, e.tradeId])
+  assert.deepEqual(read('snapshot', d, e, { ...e, tradeId: '9' }), [])
+  assert.deepEqual(read('update', e), [])
+})
+
+test('Hyperliquid skips the single-block history after a trades subscription reply, even for a recent block', () => {
+  // 15 Dec 2026. ETH returned 30 fills from a single block 4.299 s before receipt.
+  const at = new Date('2026-12-15T23:57:08.105Z')
+  const mapper = normalizeTrades('hyperliquid', at)
+  const subscribed = { channel: 'subscriptionResponse', data: { method: 'subscribe', subscription: { type: 'trades', coin: 'ETH' } } }
+  const trades = {
+    channel: 'trades',
+    data: [{ coin: 'ETH', side: 'B', px: '1383.2', sz: '0.6428', time: 1797379023806, tid: 1082476029794282 }]
+  }
+  function read(message: unknown) {
+    return mapper.canHandle(message) ? [...mapper.map(message, at)!].map((t) => t.id) : []
+  }
+  assert.deepEqual(read(subscribed), [])
+  assert.deepEqual(read(trades), [])
+  assert.deepEqual(read(trades), ['1082476029794282'])
+  assert.deepEqual(read(subscribed), [])
+  assert.deepEqual(read({ channel: 'trades', data: [] }), [])
+  assert.deepEqual(read(trades), ['1082476029794282'])
+})
+
+test('Hyperliquid recovers a block only once when it is also sent live', () => {
+  // xyz:SP500, 15 Dec 2026. Both fills were repeated 89 ms after the snapshot.
+  const at = new Date('2026-12-15T15:43:59.471Z')
+  const mapper = normalizeTrades('hyperliquid', at)
+  const a = { coin: 'xyz:SP500', tid: 1035712197279210, time: 1797349437227, px: '6960.1', sz: '0.002', side: 'A' }
+  const b = { coin: 'xyz:SP500', tid: 463615406300357, time: 1797349439176, px: '6960.5', sz: '2.374', side: 'B' }
+  const c = { ...b, tid: 891384165408381, sz: '1.217' }
+  function read(...data: (typeof a)[]) {
+    return [...mapper.map({ channel: 'trades', data }, at)!]
+  }
+  assert.deepEqual(
+    read(a).map((t) => t.id),
+    [String(a.tid)]
+  )
+  assert.deepEqual(
+    read(a, b, c).map((t) => [t.id, t.amount, t.localTimestamp]),
+    [
+      [String(b.tid), 2.374, at],
+      [String(c.tid), 1.217, at]
+    ]
+  )
+  assert.deepEqual(read(a, b, c), [])
+  assert.deepEqual(read(b, c), [])
+  // A different fill in the same block or the same ID in a later block is still a new trade.
+  assert.deepEqual(
+    read({ ...b, tid: 7 }).map((t) => t.id),
+    ['7']
+  )
+  assert.deepEqual(
+    read({ ...c, time: c.time + 1 }).map((t) => t.id),
+    [String(c.tid)]
+  )
+  assert.deepEqual(read({ ...a, coin: 'xyz:SKHX' }, { ...b, coin: 'xyz:SKHX' }), [])
+})
+
 test('map bullish order book messages', () => {
   const localTimestamp = new Date('2026-04-24T13:04:20.6363752Z')
 

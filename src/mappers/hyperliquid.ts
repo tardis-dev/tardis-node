@@ -1,5 +1,5 @@
 import { BookChange, BookPriceLevel, BookTicker, DerivativeTicker, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { type IdentifiedTrade, Mapper, PendingTickerInfoHelper, RecentTrades } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 const HYPERLIQUID_FAST_BOOK_SWITCH_DATE = new Date('2026-06-17T00:00:00.000Z')
@@ -39,8 +39,14 @@ function getSymbols(symbols: string[]) {
   return symbols.map(getApiSymbolId)
 }
 class HyperliquidTradesMapper implements Mapper<'hyperliquid', Trade> {
-  canHandle(message: HyperliquidTradeMessage) {
-    return message.channel === 'trades'
+  private readonly _history = new RecentTrades()
+  private _subscribedCoin?: string
+
+  canHandle(message: HyperliquidTradeMessage | TradeSubscriptionReply) {
+    return (
+      message.channel === 'trades' ||
+      (message.channel === 'subscriptionResponse' && message.data.method === 'subscribe' && message.data.subscription.type === 'trades')
+    )
   }
 
   getFilters(symbols: string[] = []) {
@@ -54,31 +60,48 @@ class HyperliquidTradesMapper implements Mapper<'hyperliquid', Trade> {
     ]
   }
 
-  *map(message: HyperliquidTradeMessage, localTimestamp: Date): IterableIterator<Trade> {
-    // A live message carries the trades of one block, which share one time. After subscribing, Hyperliquid
-    // sends the most recent trades as one message. That recent-trades snapshot is skipped: it has different
-    // trade times, or, when its trades come from one block, that block is older than any live trade.
-    const firstTradeTime = message.data[0]?.time
-    const isRecentTradesSnapshot =
-      message.data.some((hyperliquidTrade) => hyperliquidTrade.time !== firstTradeTime) ||
-      localTimestamp.valueOf() - firstTradeTime > HYPERLIQUID_MAX_LIVE_TRADE_DELAY_MS
-
-    if (isRecentTradesSnapshot) {
+  *map(message: HyperliquidTradeMessage | TradeSubscriptionReply, localTimestamp: Date): IterableIterator<Trade> {
+    // On the live socket the reply precedes the recent trades, even if they all
+    // belong to one block. An empty history also consumes the reply.
+    if (message.channel === 'subscriptionResponse') {
+      this._subscribedCoin = message.data.subscription.coin
       return
     }
 
-    for (const hyperliquidTrade of message.data) {
-      yield {
-        type: 'trade',
-        symbol: hyperliquidTrade.coin.toUpperCase(),
-        exchange: 'hyperliquid',
-        id: hyperliquidTrade.tid.toString(),
-        price: Number(hyperliquidTrade.px),
-        amount: Number(hyperliquidTrade.sz),
-        side: hyperliquidTrade.side === 'B' ? 'buy' : 'sell',
-        timestamp: new Date(hyperliquidTrade.time),
-        localTimestamp: localTimestamp
-      }
+    const subscribedCoin = this._subscribedCoin
+    this._subscribedCoin = undefined
+    const first = message.data[0]
+    if (!first) return
+
+    // Filtered replay has no subscription replies. A live message contains
+    // one block, and a recent single-block history can look identical.
+    const isRecentTradesSnapshot =
+      first.coin === subscribedCoin ||
+      message.data.some((trade) => trade.time !== first.time) ||
+      localTimestamp.valueOf() - first.time > HYPERLIQUID_MAX_LIVE_TRADE_DELAY_MS
+
+    if (isRecentTradesSnapshot) {
+      yield* this._history.recover(message.data.map((t) => this._mapTrade(t, localTimestamp)))
+      return
+    }
+
+    for (const t of message.data) {
+      const trade = this._mapTrade(t, localTimestamp)
+      if (this._history.acceptUpdate(trade)) yield trade
+    }
+  }
+
+  private _mapTrade(trade: HyperliquidTrade, localTimestamp: Date): IdentifiedTrade {
+    return {
+      type: 'trade',
+      symbol: trade.coin.toUpperCase(),
+      exchange: 'hyperliquid',
+      id: trade.tid.toString(),
+      price: Number(trade.px),
+      amount: Number(trade.sz),
+      side: trade.side === 'B' ? 'buy' : 'sell',
+      timestamp: new Date(trade.time),
+      localTimestamp
     }
   }
 }
@@ -303,19 +326,17 @@ type HyperliquidMessage<TChannel extends string, TData> = {
   data: TData
 }
 
-type HyperliquidTradeMessage = {
-  channel: 'trades'
-  data: [
-    {
-      coin: string
-      side: string
-      px: string
-      sz: string
-      hash: string
-      time: number
-      tid: number // ID unique across all assets
-    }
-  ]
+type TradeSubscriptionReply = HyperliquidMessage<'subscriptionResponse', { method: string; subscription: { type: string; coin: string } }>
+type HyperliquidTradeMessage = HyperliquidMessage<'trades', HyperliquidTrade[]>
+
+type HyperliquidTrade = {
+  coin: string
+  side: string
+  px: string
+  sz: string
+  hash: string
+  time: number
+  tid: number // Identifies a fill together with its coin and block time
 }
 
 type HyperliquidWsBookMessage = HyperliquidMessage<HyperliquidBookChannel, HyperliquidWsBook & { fast?: boolean }>
