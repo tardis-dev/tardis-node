@@ -3423,7 +3423,19 @@ exports[`map polymarket messages 1`] = `
 `;
 
 exports[`map polymarket messages 10`] = `
-[]
+[
+  {
+    "type": "trade",
+    "symbol": "670353718844119417101202235456137816136169618692139727202482098536917762048",
+    "exchange": "polymarket",
+    "id": undefined,
+    "price": 0.3,
+    "amount": 5,
+    "side": "buy",
+    "timestamp": "2026-12-14T07:19:38.997Z",
+    "localTimestamp": "2026-05-11T06:30:00.000Z"
+  }
+]
 `;
 
 exports[`map polymarket messages 11`] = `
@@ -3439,6 +3451,10 @@ exports[`map polymarket messages 13`] = `
 `;
 
 exports[`map polymarket messages 14`] = `
+[]
+`;
+
+exports[`map polymarket messages 15`] = `
 []
 `;
 

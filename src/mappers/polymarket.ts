@@ -99,7 +99,7 @@ class PolymarketTradesMapper implements Mapper<'polymarket', Trade> {
       type: 'trade',
       symbol: message.asset_id,
       exchange: 'polymarket',
-      id: message.transaction_hash,
+      id: message.transaction_hash || undefined,
       price: Number(message.price),
       amount: Number(message.size),
       side: message.side.toLowerCase() as Lowercase<PolymarketClobTradeSide>,
