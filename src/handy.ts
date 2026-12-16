@@ -1128,24 +1128,23 @@ export function asPositiveNumberOrUndefined(val: NumericInput, options?: Numeric
   return value !== undefined && value > 0 ? value : undefined
 }
 
-// A price alone must be positive. Zero and negative quotes need an explicit positive size.
 export function asQuoteSideOrUndefined(
   rawPrice: NumericInput,
   rawAmount: NumericInput,
   options?: { allowNonPositivePrice?: boolean }
 ): { price: number; amount: number | undefined } | undefined {
+  if (rawAmount === undefined) {
+    const price = asPositiveNumberOrUndefined(rawPrice)
+    return price === undefined ? undefined : { price, amount: undefined }
+  }
+
   const amount = asPositiveNumberOrUndefined(rawAmount)
-  if (rawAmount !== undefined && amount === undefined) {
+  if (amount === undefined) {
     return
   }
 
-  const price =
-    amount !== undefined && options?.allowNonPositivePrice ? asNumberOrUndefined(rawPrice) : asPositiveNumberOrUndefined(rawPrice)
-  if (price === undefined) {
-    return
-  }
-
-  return { price, amount }
+  const price = options?.allowNonPositivePrice ? asNumberOrUndefined(rawPrice) : asPositiveNumberOrUndefined(rawPrice)
+  return price === undefined ? undefined : { price, amount }
 }
 
 export function upperCaseSymbols(symbols: string[]) {

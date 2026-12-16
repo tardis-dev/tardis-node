@@ -11043,6 +11043,62 @@ test('map crypto-com messages', () => {
     const mappedMessages = cryptoComMapper.map(message, new Date('2021-05-22T00:00:59.4642130Z'))
     snapshot(mappedMessages)
   }
+
+  const priceOnly = {
+    code: 0,
+    method: 'subscribe',
+    result: {
+      instrument_name: 'AR_USDC',
+      subscription: 'ticker.AR_USDC',
+      channel: 'ticker',
+      data: [
+        {
+          i: 'AR_USDC',
+          b: 0,
+          k: 34.549,
+          a: 10.38,
+          t: 1667262660046,
+          v: 2495.432,
+          vv: 25902.594,
+          h: 10.476,
+          l: 9.921,
+          c: -0.023,
+          pc: -0.221
+        }
+      ]
+    }
+  }
+  snapshot(cryptoComMapper.map(priceOnly, new Date('2022-11-01T00:31:00.1788043Z')))
+
+  const withSizes = {
+    id: -1,
+    code: 0,
+    method: 'subscribe',
+    result: {
+      channel: 'ticker',
+      instrument_name: 'MBL_BTC',
+      subscription: 'ticker.MBL_BTC',
+      id: -1,
+      data: [
+        {
+          h: '0.0000001609',
+          l: '0.000000151',
+          a: '0.00000015414',
+          c: '-0.0163',
+          b: null,
+          bs: '0',
+          k: '0.00000015414',
+          ks: '500',
+          i: 'MBL_BTC',
+          v: '1391907',
+          vv: '4013.92',
+          oi: '0',
+          t: 1667320285735
+        }
+      ]
+    }
+  }
+  snapshot(cryptoComMapper.map(withSizes, new Date('2022-11-01T16:31:25.7377421Z')))
 })
 
 test('map kucoin messages', () => {

@@ -14,7 +14,7 @@ Use [ticker setters](#cached-state) for derivative tickers. For other fields, ch
 
 `Number` turns null and blank strings into zero. Use the optional parsers for fields that can be absent or invalid. The optional parsers return `0` for `-0` when zero is valid.
 
-Pass the raw price and amount to `asQuoteSideOrUndefined` in that order. Only `undefined` means the amount was omitted. Pass `null`, blanks and zero through unchanged so they clear the side. For instruments that can quote at zero or below, pass `{ allowNonPositivePrice: true }` as the third argument.
+Pass the raw price and size to `asQuoteSideOrUndefined`. Set `allowNonPositivePrice` only for markets that quote at zero or below.
 
 ## Cached State
 
