@@ -50,5 +50,6 @@ When a message includes both option quotes and implied volatility (IV), omit bid
 
 - Set `isSnapshot` on every full replacement, even when both sides are empty.
 - For separate snapshot and delta channels, request both. Buffer deltas until the snapshot arrives. Apply newer deltas in order, then emit one snapshot with the snapshot message’s `localTimestamp`. Never replay buffered deltas separately.
+- When a late subscription snapshot would overwrite public updates, only advance it with newer changes for that instrument since its last full book. Verify the complete result against the venue's book hash at the final update. Keep the receipt time and use the exchange time of the verified state. Otherwise preserve the supplied snapshot.
 - A delta-only feed needs a snapshot source before it can support `normalizeBookChanges`. Verify REST or generated snapshots against recordings. Use the deepest documented snapshot that overlaps the buffered deltas without causing rate limits or excessive retries.
 - Keep every valid level change, even if its timestamp is missing or invalid. Use the receipt time or last valid timestamp. Skip only updates superseded by a snapshot or verified to be unrelated to the book. Explain skips in the mapper. Avoid repeating the recorder’s sequence checks during replay.

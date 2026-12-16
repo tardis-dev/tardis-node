@@ -15937,6 +15937,66 @@ test('Bitvavo checks live snapshot overlap and skips obsolete updates during rep
   }
 })
 
+test('Polymarket keeps the newer levels when a delayed subscription book can be verified', () => {
+  // 16 Dec 2026 00:00 UTC, one outcome. The reply at .235 was already three changes behind.
+  const market = '0x01620da10e682cd72ae25b521f8b0038b5000000000000000000000000000000'
+  const asset_id = '625557925702696999007221053195965475003096002312782044155786312263105773568'
+  const book = {
+    market,
+    asset_id,
+    timestamp: '1797379200181',
+    hash: 'ae3a538aa72b66da50f25ceebac2378a0e215132',
+    bids: [{ price: '0.53', size: '20' }],
+    asks: [{ price: '0.61', size: '20' }],
+    tick_size: '0.01',
+    event_type: 'book',
+    last_trade_price: '',
+    version: 'v2'
+  }
+  const received = new Date('2026-12-16T00:00:00.235Z')
+  const original = createMapper('polymarket', received).map([book], received)
+  function change(timestamp: string, side: string, price: string, size: string, hash: string) {
+    return { market, event_type: 'price_change', timestamp, price_changes: [{ asset_id, side, price, size, hash }] }
+  }
+  const addBid = change('1797379200189', 'BUY', '0.5', '20', '6b6f8480564d811bc99f1d73c106e5b7898d6ea5')
+  const removeAsk = change('1797379200197', 'SELL', '0.61', '0', '01edd93e8a9313546ae2cadecf364354c304b3d4')
+  const addAsk = change('1797379200209', 'SELL', '0.6', '20', '1a68cdcd21dca550dcd4304a7b478934a2ae7f76')
+  const newer = { ...book, timestamp: '1797379200220', hash: 'd5758f3cf4df544079846999dcee4d141f1ba3d0' }
+  // The first change can share the book's millisecond. The other outcome can change independently.
+  for (const first of [addBid, { ...addBid, timestamp: book.timestamp }]) {
+    const mapper = createMapper('polymarket', received)
+    mapper.map(first, received)
+    mapper.map(removeAsk, received)
+    const [last] = mapper.map(addAsk, received)
+    assert.strictEqual(last.isSnapshot, false)
+    mapper.map({ ...newer, asset_id: 'other' }, received)
+    assert.deepStrictEqual(mapper.map([book], received), [
+      {
+        ...original[0],
+        timestamp: last.timestamp,
+        bids: [
+          { price: 0.5, amount: 20 },
+          { price: 0.53, amount: 20 }
+        ],
+        asks: [{ price: 0.6, amount: 20 }]
+      }
+    ])
+    assert.deepStrictEqual(mapper.map(book, received), original)
+  }
+
+  // A later full book, standalone or in a batch, supersedes earlier changes for this token.
+  for (const reset of [newer, [newer]]) {
+    const renewed = createMapper('polymarket', received)
+    for (const frame of [addBid, removeAsk, addAsk, reset]) renewed.map(frame, received)
+    assert.deepStrictEqual(renewed.map([book], received), original)
+  }
+  // With the bid addition missing, even the right best ask is insufficient.
+  const partial = createMapper('polymarket', received)
+  partial.map(removeAsk, received)
+  partial.map(addAsk, received)
+  assert.deepStrictEqual(partial.map([book], received), original)
+})
+
 test('map polymarket messages', () => {
   const localTimestamp = new Date('2026-05-11T06:30:00.000Z')
 
