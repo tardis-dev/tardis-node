@@ -238,17 +238,16 @@ class WooxV3BookChangeMapper implements Mapper<'woo-x', BookChange> {
   }
 
   *map(message: WooxV3OrderbookMessage | WooxV3OrderbookupdateMessage, localTimestamp: Date): IterableIterator<BookChange> {
+    const symbol = message.data.s ?? message.topic.split('@')[1]
+    const depth: WooxV3LocalDepthInfo = (this._symbolToDepthInfoMapping[symbol] ??= { bufferedUpdates: [] })
+
     if ('generated' in message) {
-      const symbol = message.data.s ?? message.topic.split('@')[1]
       const timestamp = message.data.ts ?? message.ts
 
-      if (this._symbolToDepthInfoMapping[symbol] === undefined) {
-        this._symbolToDepthInfoMapping[symbol] = {
-          bufferedUpdates: []
-        }
+      // A daily REST refresh can trail updates already applied to the book. After a gap, accept a fresh seed.
+      if (depth.continuousThrough !== undefined && timestamp < depth.continuousThrough) {
+        return
       }
-
-      const symbolDepthInfo = this._symbolToDepthInfoMapping[symbol]
 
       yield {
         type: 'book_change',
@@ -261,37 +260,22 @@ class WooxV3BookChangeMapper implements Mapper<'woo-x', BookChange> {
         localTimestamp
       }
 
-      symbolDepthInfo.lastUpdateTimestamp = timestamp
-      symbolDepthInfo.snapshotProcessed = true
-
-      for (const update of symbolDepthInfo.bufferedUpdates) {
-        const bookChange = this._mapBookDepthUpdate(update, localTimestamp, symbolDepthInfo, symbol)
+      depth.snapshotTimestamp = timestamp
+      depth.continuousThrough = timestamp
+      for (const update of depth.bufferedUpdates) {
+        const bookChange = this._mapBookDepthUpdate(update, localTimestamp, depth, symbol)
         if (bookChange !== undefined) {
           yield bookChange
         }
       }
-      symbolDepthInfo.bufferedUpdates = []
-      return
-    }
-
-    const symbol = message.data.s
-
-    if (this._symbolToDepthInfoMapping[symbol] === undefined) {
-      this._symbolToDepthInfoMapping[symbol] = {
-        bufferedUpdates: []
-      }
-    }
-
-    const symbolDepthInfo = this._symbolToDepthInfoMapping[symbol]
-    const snapshotAlreadyProcessed = symbolDepthInfo.snapshotProcessed
-
-    if (snapshotAlreadyProcessed) {
-      const bookChange = this._mapBookDepthUpdate(message, localTimestamp, symbolDepthInfo, symbol)
+      depth.bufferedUpdates = []
+    } else if (depth.snapshotTimestamp === undefined) {
+      depth.bufferedUpdates.push(message)
+    } else {
+      const bookChange = this._mapBookDepthUpdate(message, localTimestamp, depth, symbol)
       if (bookChange !== undefined) {
         yield bookChange
       }
-    } else {
-      symbolDepthInfo.bufferedUpdates.push(message)
     }
   }
 
@@ -301,10 +285,12 @@ class WooxV3BookChangeMapper implements Mapper<'woo-x', BookChange> {
     depthInfo: WooxV3LocalDepthInfo,
     symbol: string
   ): BookChange | undefined {
-    if (wooxBookUpdate.data.prevTs < depthInfo.lastUpdateTimestamp!) {
+    const { prevTs, ts } = wooxBookUpdate.data
+    if (prevTs < depthInfo.snapshotTimestamp!) {
       return
     }
 
+    depthInfo.continuousThrough = prevTs === depthInfo.continuousThrough ? ts : undefined
     return {
       type: 'book_change',
       symbol,
@@ -312,7 +298,7 @@ class WooxV3BookChangeMapper implements Mapper<'woo-x', BookChange> {
       isSnapshot: false,
       bids: wooxBookUpdate.data.bids.map(this._mapUpdateLevel),
       asks: wooxBookUpdate.data.asks.map(this._mapUpdateLevel),
-      timestamp: new Date(wooxBookUpdate.data.ts),
+      timestamp: new Date(ts),
       localTimestamp
     }
   }
@@ -629,8 +615,8 @@ type WooxOrderbookMessage = {
 
 type WooxV3LocalDepthInfo = {
   bufferedUpdates: WooxV3OrderbookupdateMessage[]
-  snapshotProcessed?: boolean
-  lastUpdateTimestamp?: number
+  snapshotTimestamp?: number
+  continuousThrough?: number
 }
 
 type WooxV3BookLevel = [string, string]

@@ -2,6 +2,7 @@ import { describe, test } from 'node:test'
 import { assert, errorMessageIncludes, snapshot } from './assertions.ts'
 import {
   EXCHANGES,
+  OrderBook,
   EXCHANGE_CHANNELS_INFO,
   normalizeBookChanges,
   normalizeDerivativeTickers,
@@ -11377,6 +11378,55 @@ test('map woo-x legacy messages', () => {
     const mappedMessages = wooxMapper.map(message, localTimestamp)
     snapshot(mappedMessages)
   }
+})
+
+test('WOO X keeps the live book across an older refresh only while the updates link', () => {
+  // Best levels and update times from PERP_MET_USDT on 16 Dec 2026. A refresh restored the deleted 0.1490 bid.
+  const at = new Date('2026-12-16T00:00:01.652Z')
+  const s = 'PERP_MET_USDT'
+  const seed = {
+    topic: 'orderbook@PERP_MET_USDT@50',
+    generated: true,
+    ts: 1797379200143,
+    data: { bids: [['0.149', '10008']], asks: [['0.1492', '38863']] }
+  }
+  const link = { topic: 'orderbookupdate@PERP_MET_USDT@50', data: { s, prevTs: seed.ts, ts: 1797379200693, bids: [], asks: [] } }
+  const removal = {
+    topic: link.topic,
+    data: {
+      s,
+      prevTs: link.data.ts,
+      ts: 1797379200743,
+      bids: [
+        ['0.1490', '0'],
+        ['0.1489', '4498']
+      ],
+      asks: [['0.1491', '8827']]
+    }
+  }
+
+  for (const messages of [
+    [seed, link, removal],
+    [link, removal, seed]
+  ]) {
+    const mapper = normalizeBookChanges('woo-x', at)
+    const book = new OrderBook()
+    for (const message of [...messages, seed]) {
+      for (const change of mapper.map(message, at)!) book.update(change)
+    }
+    assert.equal(book.bestBid()?.price, 0.1489)
+    assert.equal(book.bestAsk()?.price, 0.1491)
+
+    const fresh = { ...seed, ts: removal.data.ts + 50 }
+    assert.equal([...mapper.map(fresh, at)!][0]?.isSnapshot, true)
+  }
+
+  // Missing the link leaves no proof that the current state supersedes the refresh.
+  const interrupted = normalizeBookChanges('woo-x', at)
+  for (const message of [seed, removal, { ...removal, data: { ...removal.data, prevTs: removal.data.ts, ts: 1797379200793 } }]) {
+    Array.from(interrupted.map(message, at)!)
+  }
+  assert.equal([...interrupted.map(seed, at)!][0]?.isSnapshot, true)
 })
 
 test('map woo-x v3 messages', () => {
