@@ -16094,6 +16094,18 @@ test('map polymarket messages', () => {
       timestamp: '1778480999950',
       transaction_hash: 'def456abc123'
     },
+    // last_trade_price with empty transaction_hash (recorded 2026-12-14)
+    {
+      market: '0x017b68215ee806befa4ec0f099f64b4e5d000000000000000000000000000000',
+      asset_id: '670353718844119417101202235456137816136169618692139727202482098536917762048',
+      price: '0.3',
+      size: '5',
+      fee_rate_bps: '0',
+      side: 'BUY',
+      timestamp: '1797232778997',
+      event_type: 'last_trade_price',
+      transaction_hash: ''
+    },
     // sport_result — no mapper, should emit nothing
     {
       gameId: 19439,
