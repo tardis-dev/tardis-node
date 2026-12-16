@@ -1,4 +1,4 @@
-import { asPositiveNumberOrUndefined, asQuoteSideWithOptionalSize, nextUTCHour, upperCaseSymbols } from '../handy.ts'
+import { asPositiveNumberOrUndefined, asQuoteSideOrUndefined, nextUTCHour, upperCaseSymbols } from '../handy.ts'
 import { BookChange, Exchange, BookTicker, Trade, DerivativeTicker } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -111,8 +111,8 @@ class CryptoComBookTickerMapper implements Mapper<'crypto-com', BookTicker> {
 
   *map(message: CryptoComTickerMessage, localTimestamp: Date) {
     for (const item of message.result.data) {
-      const ask = asQuoteSideWithOptionalSize(item.k, item.ks)
-      const bid = asQuoteSideWithOptionalSize(item.b, item.bs)
+      const ask = asQuoteSideOrUndefined(item.k, item.ks)
+      const bid = asQuoteSideOrUndefined(item.b, item.bs)
       const bookTicker: BookTicker = {
         type: 'book_ticker',
         symbol: message.result.instrument_name,

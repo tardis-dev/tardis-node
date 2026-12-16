@@ -1128,35 +1128,24 @@ export function asPositiveNumberOrUndefined(val: NumericInput, options?: Numeric
   return value !== undefined && value > 0 ? value : undefined
 }
 
-/**
- * Parses a quote side (`price` + `amount`) as one pair.
- * Returns `{ price, amount }` only when `amount > 0` and `price` is valid; otherwise `undefined`.
- * Pass `{ allowNonPositivePrice: true }` for spreads and combos where `0` or negative prices are real.
- */
+// A price alone must be positive. Zero and negative quotes need an explicit positive size.
 export function asQuoteSideOrUndefined(
-  rawPrice: string | number | undefined | null,
-  rawAmount: string | number | undefined | null,
+  rawPrice: NumericInput,
+  rawAmount: NumericInput,
   options?: { allowNonPositivePrice?: boolean }
-): { price: number; amount: number } | undefined {
+): { price: number; amount: number | undefined } | undefined {
   const amount = asPositiveNumberOrUndefined(rawAmount)
-  if (amount === undefined) {
+  if (rawAmount !== undefined && amount === undefined) {
     return
   }
 
-  const price = options?.allowNonPositivePrice ? asNumberOrUndefined(rawPrice) : asPositiveNumberOrUndefined(rawPrice)
+  const price =
+    amount !== undefined && options?.allowNonPositivePrice ? asNumberOrUndefined(rawPrice) : asPositiveNumberOrUndefined(rawPrice)
   if (price === undefined) {
     return
   }
 
   return { price, amount }
-}
-
-// Some historical feeds published prices before they added size fields.
-export function asQuoteSideWithOptionalSize(price: NumericInput, size: NumericInput) {
-  if (size !== undefined) {
-    return asQuoteSideOrUndefined(price, size)
-  }
-  return { price: asPositiveNumberOrUndefined(price), amount: undefined }
 }
 
 export function upperCaseSymbols(symbols: string[]) {

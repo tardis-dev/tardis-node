@@ -292,6 +292,37 @@ describe('numeric values', () => {
       expected: { bidPrice: 1688.8, bidAmount: 2.9595, askPrice: undefined, askAmount: undefined }
     },
     {
+      // Synthetic. Both sizes are omitted, so only the prices determine which sides exist.
+      name: 'Deribit perpetual keeps a positive price and omits a zero price when sizes are missing',
+      exchange: 'deribit',
+      message: {
+        params: {
+          channel: 'ticker.BTC-PERPETUAL.100ms',
+          data: { instrument_name: 'BTC-PERPETUAL', best_bid_price: 43000, best_ask_price: 0, timestamp: 1795996800000 }
+        }
+      },
+      expected: { bidPrice: 43000, bidAmount: undefined, askPrice: undefined, askAmount: undefined }
+    },
+    {
+      // Recorded on 2026-07-16. The book and quote channels also showed 100 contracts at zero.
+      name: 'Deribit single option keeps a zero bid with a positive size',
+      exchange: 'deribit',
+      message: {
+        params: {
+          channel: 'ticker.SOL_USDC-31JUL26-56-P.raw',
+          data: {
+            instrument_name: 'SOL_USDC-31JUL26-56-P',
+            best_bid_price: 0,
+            best_bid_amount: 100,
+            best_ask_price: 0.1,
+            best_ask_amount: 100,
+            timestamp: 1784201103322
+          }
+        }
+      },
+      expected: { bidPrice: 0, bidAmount: 100, askPrice: 0.1, askAmount: 100 }
+    },
+    {
       name: 'Deribit futures spread bid at price 0',
       exchange: 'deribit',
       message: {
@@ -318,18 +349,24 @@ describe('numeric values', () => {
     })
   }
 
-  test('legacy tickers keep prices when size fields are absent and clear quotes with an explicit zero size', () => {
+  test('legacy tickers keep prices when size is omitted and clear the side when size is invalid', () => {
     const crypto = normalizeBookTickers('crypto-com', localTimestamp)
     const okx = normalizeBookTickers('okex', new Date('2019-05-01T00:00:00Z'))
     const spot = mapOne(crypto, {
       result: { channel: 'ticker', instrument_name: 'COMP_USDT', data: [{ b: 56.63, k: 56.75, t: 1663286399975 }] }
     })
+    // Synthetic zero bid size alongside a recorded price-only ask.
     const legacy = mapOne(okx, {
       table: 'spot/ticker',
-      data: [{ instrument_id: 'DASH-BTC', best_bid: '0.0208', best_ask: '0.0209', timestamp: '2019-04-30T22:37:26.601Z' }]
+      data: [
+        { instrument_id: 'DASH-BTC', best_bid: '0.0208', best_bid_size: '0', best_ask: '0.0209', timestamp: '2019-04-30T22:37:26.601Z' }
+      ]
     })
     assert.deepStrictEqual([spot.bidPrice, spot.bidAmount], [56.63, undefined])
-    assert.deepStrictEqual([legacy.askPrice, legacy.askAmount], [0.0209, undefined])
+    assert.deepStrictEqual(
+      [legacy.bidPrice, legacy.bidAmount, legacy.askPrice, legacy.askAmount],
+      [undefined, undefined, 0.0209, undefined]
+    )
 
     const empty = mapOne(crypto, { result: { channel: 'ticker', instrument_name: 'XLM_USDC', data: [{ b: 0, k: 0, t: 1667262659971 }] } })
     assert.deepStrictEqual([empty.bidPrice, empty.askPrice], [undefined, undefined])
@@ -345,6 +382,14 @@ describe('numeric values', () => {
       [oneSided.bidPrice, oneSided.bidAmount, oneSided.askPrice, oneSided.askAmount],
       [undefined, undefined, 0.00000015414, 500]
     )
+
+    // Synthetic sizes distinguish an omitted field from an explicitly invalid one.
+    for (const bs of [null, '', '0', '-1', 'NaN']) {
+      const row = mapOne(crypto, {
+        result: { channel: 'ticker', instrument_name: 'COMP_USDT', data: [{ b: 56.63, bs, k: 56.75, ks: '2', t: 1663286399975 }] }
+      })
+      assert.deepStrictEqual([row.bidPrice, row.bidAmount, row.askPrice, row.askAmount], [undefined, undefined, 56.75, 2])
+    }
   })
 
   test('Binance options keep the last valid open interest and accept zero for both open interest and mark price', () => {
@@ -364,16 +409,14 @@ describe('numeric values', () => {
     assert.deepStrictEqual(update('-1', '2'), [0, 2])
   })
 
-  test('Binance options omit bid IV when the bid price has no size', () => {
-    // Synthetic edge case. The ask and mark IV remain independent of the missing bid.
+  test('Binance options keep price and IV for an omitted size and clear both for a zero size', () => {
+    // Synthetic edge case. Only the bid has an explicit size.
     const row = mapOne(normalizeOptionsSummary('binance-european-options', localTimestamp), {
       stream: 'btcusdt@optionMarkPrice',
-      data: [{ s: 'BTC-261218-89000-C', E: localTimestamp.valueOf(), bo: '1', bq: '0', b: '0.3', ao: '2', aq: '4', a: '0.4', vo: '0.35' }]
+      data: [{ s: 'BTC-261218-89000-C', E: localTimestamp.valueOf(), bo: '1', bq: '0', b: '0.3', ao: '2', a: '0.4', vo: '0.35' }]
     })
-    assert.deepStrictEqual(
-      [row.bestBidPrice, row.bestBidAmount, row.bestBidIV, row.bestAskIV, row.markIV],
-      [undefined, undefined, undefined, 0.4, 0.35]
-    )
+    assert.deepStrictEqual([row.bestBidPrice, row.bestBidAmount, row.bestBidIV], [undefined, undefined, undefined])
+    assert.deepStrictEqual([row.bestAskPrice, row.bestAskAmount, row.bestAskIV, row.markIV], [2, undefined, 0.4, 0.35])
   })
 
   test('HTX options keep IV for the quoted side of a price-only feed', () => {
