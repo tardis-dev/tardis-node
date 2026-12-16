@@ -2814,7 +2814,7 @@ exports[`map kucoin-futures messages 11`] = `
     "predictedFundingRate": undefined,
     "indexPrice": 39615.44,
     "markPrice": 39610.11,
-    "timestamp": "2024-01-24T04:00:00.000Z",
+    "timestamp": "2024-01-24T04:00:01.000Z",
     "localTimestamp": "2024-01-22T00:00:00.081Z"
   }
 ]
@@ -2833,7 +2833,7 @@ exports[`map kucoin-futures messages 12`] = `
     "predictedFundingRate": undefined,
     "indexPrice": 39615.44,
     "markPrice": 39610.11,
-    "timestamp": "2024-01-24T04:00:00.000Z",
+    "timestamp": "2024-01-24T04:00:01.000Z",
     "localTimestamp": "2024-01-22T00:00:00.081Z"
   }
 ]
@@ -2852,7 +2852,7 @@ exports[`map kucoin-futures messages 13`] = `
     "predictedFundingRate": undefined,
     "indexPrice": 39618,
     "markPrice": 39612.67,
-    "timestamp": "2024-01-24T04:00:00.000Z",
+    "timestamp": "2024-01-24T04:00:02.000Z",
     "localTimestamp": "2024-01-22T00:00:00.081Z"
   }
 ]
@@ -2871,7 +2871,7 @@ exports[`map kucoin-futures messages 14`] = `
     "predictedFundingRate": undefined,
     "indexPrice": 39618,
     "markPrice": 39612.67,
-    "timestamp": "2024-01-24T04:00:00.000Z",
+    "timestamp": "2024-01-24T04:00:02.000Z",
     "localTimestamp": "2024-01-22T00:00:00.081Z"
   }
 ]
@@ -2890,7 +2890,7 @@ exports[`map kucoin-futures messages 15`] = `
     "predictedFundingRate": undefined,
     "indexPrice": 39618,
     "markPrice": 39612.67,
-    "timestamp": "2024-01-24T04:00:00.000Z",
+    "timestamp": "2024-01-24T04:00:02.000Z",
     "localTimestamp": "2024-01-22T00:00:00.081Z"
   }
 ]
