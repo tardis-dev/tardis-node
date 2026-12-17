@@ -80,3 +80,38 @@ for (const [exchange, instType, symbol] of [
     )
   }
 }
+
+test('Bitget sends text pings and handles pong without interrupting market data', { timeout: 10000 }, async (context) => {
+  context.mock.timers.enable({ apis: ['setInterval'] })
+  const { server, cleanup } = await createTestWebSocketServer('bitget')
+  const arg = { instType: 'spot', topic: 'books1', symbol: 'BTCUSDT' }
+  const subscribed = { event: 'subscribe', arg }
+  const snapshot = { action: 'snapshot', arg, data: [{ a: [['101', '1']], b: [['100', '2']] }] }
+  server.on('connection', (socket) => {
+    socket.once('ping', () => socket.close())
+    socket.once('message', () => {
+      socket.send(JSON.stringify(subscribed))
+      socket.once('message', (bytes, isBinary) => {
+        assert.strictEqual(isBinary, false)
+        assert.strictEqual(bytes.toString(), 'ping')
+        socket.send('pong')
+        socket.send(JSON.stringify(snapshot))
+      })
+    })
+  })
+
+  const messages = stream({
+    exchange: 'bitget',
+    filters: [{ channel: 'books1', symbols: ['BTCUSDT'] }],
+    withDisconnects: true
+  })
+  try {
+    assert.deepStrictEqual((await messages.next()).value?.message, subscribed)
+    context.mock.timers.tick(5000)
+    assert.deepStrictEqual((await messages.next()).value?.message, { event: 'pong' })
+    assert.deepStrictEqual((await messages.next()).value?.message, snapshot)
+  } finally {
+    await messages.return?.()
+    await cleanup()
+  }
+})
