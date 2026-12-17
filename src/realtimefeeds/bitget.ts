@@ -6,6 +6,19 @@ abstract class BitgetRealTimeFeedBase extends RealTimeFeedBase {
   protected throttleSubscribeMS = 100
   protected readonly wssURL = 'wss://ws.bitget.com/v3/ws/public'
 
+  protected override sendCustomPing = () => {
+    this.sendRaw('ping')
+  }
+
+  protected override parseMessage(message: Buffer) {
+    const text = message.toString()
+    return text === 'pong' ? { event: 'pong' } : JSON.parse(text)
+  }
+
+  protected override messageIsHeartbeat(message: any) {
+    return message.event === 'pong'
+  }
+
   protected getSequence(message: any): Sequence | undefined {
     if (message.arg?.topic === 'books' && message.action === 'update') {
       return {
