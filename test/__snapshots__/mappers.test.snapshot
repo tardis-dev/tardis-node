@@ -1979,6 +1979,101 @@ exports[`map crypto-com messages 11`] = `
 exports[`map crypto-com messages 12`] = `
 [
   {
+    "type": "derivative_ticker",
+    "symbol": "BTCUSD-PERP",
+    "exchange": "crypto-com",
+    "lastPrice": undefined,
+    "openInterest": undefined,
+    "fundingRate": 0.000033504,
+    "fundingTimestamp": "2024-10-01T04:00:00.000Z",
+    "predictedFundingRate": undefined,
+    "indexPrice": undefined,
+    "markPrice": undefined,
+    "timestamp": "2024-10-01T03:59:05.000Z",
+    "localTimestamp": "2021-05-22T00:00:59.464Z"
+  }
+]
+`;
+
+exports[`map crypto-com messages 13`] = `
+[
+  {
+    "type": "derivative_ticker",
+    "symbol": "BTCUSD-PERP",
+    "exchange": "crypto-com",
+    "lastPrice": undefined,
+    "openInterest": undefined,
+    "fundingRate": 0.000033504,
+    "fundingTimestamp": "2024-10-01T04:00:00.000Z",
+    "predictedFundingRate": 0.000052022,
+    "indexPrice": undefined,
+    "markPrice": undefined,
+    "timestamp": "2024-10-01T03:59:05.000Z",
+    "localTimestamp": "2021-05-22T00:00:59.464Z"
+  }
+]
+`;
+
+exports[`map crypto-com messages 14`] = `
+[
+  {
+    "type": "derivative_ticker",
+    "symbol": "BTCUSD-PERP",
+    "exchange": "crypto-com",
+    "lastPrice": undefined,
+    "openInterest": undefined,
+    "fundingRate": 0.000033504,
+    "fundingTimestamp": "2024-10-01T04:00:00.000Z",
+    "predictedFundingRate": 0.00005182,
+    "indexPrice": undefined,
+    "markPrice": undefined,
+    "timestamp": "2024-10-01T03:59:59.000Z",
+    "localTimestamp": "2021-05-22T00:00:59.464Z"
+  }
+]
+`;
+
+exports[`map crypto-com messages 15`] = `
+[
+  {
+    "type": "derivative_ticker",
+    "symbol": "BTCUSD-PERP",
+    "exchange": "crypto-com",
+    "lastPrice": undefined,
+    "openInterest": undefined,
+    "fundingRate": 0.00005182,
+    "fundingTimestamp": "2024-10-01T05:00:00.000Z",
+    "predictedFundingRate": 0.00005182,
+    "indexPrice": undefined,
+    "markPrice": undefined,
+    "timestamp": "2024-10-01T04:00:05.000Z",
+    "localTimestamp": "2021-05-22T00:00:59.464Z"
+  }
+]
+`;
+
+exports[`map crypto-com messages 16`] = `
+[
+  {
+    "type": "derivative_ticker",
+    "symbol": "BTCUSD-PERP",
+    "exchange": "crypto-com",
+    "lastPrice": undefined,
+    "openInterest": undefined,
+    "fundingRate": 0.00005182,
+    "fundingTimestamp": "2024-10-01T05:00:00.000Z",
+    "predictedFundingRate": 0.000012248,
+    "indexPrice": undefined,
+    "markPrice": undefined,
+    "timestamp": "2024-10-01T04:00:59.000Z",
+    "localTimestamp": "2021-05-22T00:00:59.464Z"
+  }
+]
+`;
+
+exports[`map crypto-com messages 17`] = `
+[
+  {
     "type": "book_ticker",
     "symbol": "AR_USDC",
     "exchange": "crypto-com",
@@ -1992,7 +2087,7 @@ exports[`map crypto-com messages 12`] = `
 ]
 `;
 
-exports[`map crypto-com messages 13`] = `
+exports[`map crypto-com messages 18`] = `
 [
   {
     "type": "book_ticker",

@@ -11034,6 +11034,61 @@ test('map crypto-com messages', () => {
           { d: '4611686018471467093', t: 1667320276193, p: '20439.5', q: '0.0244', s: 'SELL', i: 'BTCUSD-PERP' }
         ]
       }
+    },
+    {
+      id: 1,
+      method: 'subscribe',
+      code: 0,
+      result: {
+        instrument_name: 'BTCUSD-PERP',
+        subscription: 'funding.BTCUSD-PERP',
+        channel: 'funding',
+        data: [{ v: '0.000033504', t: 1727755145000 }]
+      }
+    },
+    {
+      id: 1,
+      method: 'subscribe',
+      code: 0,
+      result: {
+        instrument_name: 'BTCUSD-PERP',
+        subscription: 'estimatedfunding.BTCUSD-PERP',
+        channel: 'estimatedfunding',
+        data: [{ v: '0.000052022', t: 1727755139000 }]
+      }
+    },
+    {
+      id: -1,
+      method: 'subscribe',
+      code: 0,
+      result: {
+        instrument_name: 'BTCUSD-PERP',
+        subscription: 'estimatedfunding.BTCUSD-PERP',
+        channel: 'estimatedfunding',
+        data: [{ v: '0.000051820', t: 1727755199000 }]
+      }
+    },
+    {
+      id: -1,
+      method: 'subscribe',
+      code: 0,
+      result: {
+        instrument_name: 'BTCUSD-PERP',
+        subscription: 'funding.BTCUSD-PERP',
+        channel: 'funding',
+        data: [{ v: '0.000051820', t: 1727755205000 }]
+      }
+    },
+    {
+      id: -1,
+      method: 'subscribe',
+      code: 0,
+      result: {
+        instrument_name: 'BTCUSD-PERP',
+        subscription: 'estimatedfunding.BTCUSD-PERP',
+        channel: 'estimatedfunding',
+        data: [{ v: '0.000012248', t: 1727755259000 }]
+      }
     }
   ]
 
