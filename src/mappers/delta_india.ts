@@ -200,7 +200,7 @@ class DeltaIndiaOptionSummaryMapper implements Mapper<'delta-india', OptionSumma
         bestAskIV: ask !== undefined ? asPositiveNumberOrUndefined(ticker.qiv[0]) : undefined,
         bestBidIV: bid !== undefined ? asPositiveNumberOrUndefined(ticker.qiv[1]) : undefined,
         markIV: asPositiveNumberOrUndefined(ticker.qiv[2]),
-        lastPrice: asNumberOrUndefined(ticker.ohlc[3]),
+        lastPrice: asPositiveNumberOrUndefined(ticker.ohlc[3]),
         openInterest: asNonNegativeNumberOrUndefined(ticker.oi[0]),
         markPrice: asNonNegativeNumberOrUndefined(ticker.m),
         delta: asNumberOrUndefined(ticker.g[0]),
@@ -208,7 +208,7 @@ class DeltaIndiaOptionSummaryMapper implements Mapper<'delta-india', OptionSumma
         rho: asNumberOrUndefined(ticker.g[2]),
         theta: asNumberOrUndefined(ticker.g[3]),
         vega: asNumberOrUndefined(ticker.g[4]),
-        underlyingPrice: asNumberOrUndefined(message.sp),
+        underlyingPrice: asPositiveNumberOrUndefined(message.sp),
         underlyingIndex: asset === 'BTC' ? '.DEXBTUSD' : `.DE${asset}USD`,
         timestamp: fromMicroSecondsToDate(message.ts),
         localTimestamp
