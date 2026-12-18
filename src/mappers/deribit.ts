@@ -26,20 +26,9 @@ function isCombo(symbol: string) {
   return symbol.split('-').length > 2 && !isSingleOption(symbol)
 }
 
+// Deribit writes decimal strikes with a lowercase d, as in BTC-27DEC26-1d5-C and XRP_USDC-CS-25DEC26-1d6_2d2.
 function deribitCasing(symbols: string[]) {
-  return symbols.map((symbol) => {
-    if (isSingleOption(symbol)) {
-      const parts = symbol.split('-')
-      if (parts[2] !== undefined && parts[2].toUpperCase().includes('D')) {
-        parts[2] = parts[2].replace('D', 'd')
-        return parts.join('-')
-      } else {
-        return symbol.toUpperCase()
-      }
-    } else {
-      return symbol.toUpperCase()
-    }
-  })
+  return symbols.map((symbol) => symbol.toUpperCase().replace(/(?<=\d)D(?=\d)/g, 'd'))
 }
 
 function deribitChannel(channel: 'trades' | 'book' | 'ticker') {
@@ -129,13 +118,18 @@ class DeribitDerivativeTickerMapper implements Mapper<'deribit', DerivativeTicke
 
   readonly getFilters = tickerChannel.getFilters
 
+  // Spot pairs have no dash in their names and are not derivatives.
   canHandle(message: DeribitTickerMessage) {
-    return tickerChannel.canHandle(message) && (message.params.data.greeks === undefined || message.params.data.combo_state === 'active')
+    return (
+      tickerChannel.canHandle(message) &&
+      message.params.data.instrument_name.includes('-') &&
+      (message.params.data.greeks === undefined || message.params.data.combo_state === 'active')
+    )
   }
 
   *map(message: DeribitTickerMessage, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     const deribitTicker = message.params.data
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(deribitTicker.instrument_name, 'deribit')
+    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(deribitTicker.instrument_name.toUpperCase(), 'deribit')
 
     pendingTickerInfo.updateFundingRate(deribitTicker.current_funding)
     pendingTickerInfo.updateIndexPrice(deribitTicker.index_price)
