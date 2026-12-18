@@ -129,9 +129,10 @@ class CryptofacilitiesDerivativeTickerMapper implements Mapper<'cryptofacilities
     const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(ticker.product_id, 'cryptofacilities')
 
     // Post-only perpetuals can publish prices before funding starts. The relative fields are rates even in older recordings.
+    // Kraken omits a funding field when its value is zero.
     if (ticker.next_funding_rate_time !== undefined && pendingTickerInfo.updateFundingTimestamp(new Date(ticker.next_funding_rate_time))) {
-      pendingTickerInfo.updateFundingRate(ticker.relative_funding_rate)
-      pendingTickerInfo.updatePredictedFundingRate(ticker.relative_funding_rate_prediction)
+      pendingTickerInfo.updateFundingRate(ticker.relative_funding_rate ?? 0)
+      pendingTickerInfo.updatePredictedFundingRate(ticker.relative_funding_rate_prediction ?? 0)
     }
 
     pendingTickerInfo.updateIndexPrice(ticker.index)

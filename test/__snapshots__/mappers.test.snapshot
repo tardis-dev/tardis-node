@@ -8906,6 +8906,66 @@ exports[`mappers > map cryptofacilities messages 17`] = `
 ]
 `;
 
+exports[`mappers > map cryptofacilities messages 18`] = `
+[
+  {
+    "type": "derivative_ticker",
+    "symbol": "PF_CRVUSD",
+    "exchange": "cryptofacilities",
+    "lastPrice": 0.9113,
+    "openInterest": 17876,
+    "fundingRate": 4.522125e-7,
+    "fundingTimestamp": "2022-10-01T01:00:00.000Z",
+    "predictedFundingRate": 0.000002269416666667,
+    "indexPrice": 0.918,
+    "markPrice": 0.918,
+    "timestamp": "2022-10-01T00:17:37.790Z",
+    "localTimestamp": "2022-09-30T00:00:01.275Z"
+  },
+  {
+    "type": "book_ticker",
+    "symbol": "PF_CRVUSD",
+    "exchange": "cryptofacilities",
+    "askAmount": 497,
+    "askPrice": 0.9189,
+    "bidPrice": 0.9171,
+    "bidAmount": 5467,
+    "timestamp": "2022-10-01T00:17:37.790Z",
+    "localTimestamp": "2022-09-30T00:00:01.275Z"
+  }
+]
+`;
+
+exports[`mappers > map cryptofacilities messages 19`] = `
+[
+  {
+    "type": "derivative_ticker",
+    "symbol": "PF_CRVUSD",
+    "exchange": "cryptofacilities",
+    "lastPrice": 0.9113,
+    "openInterest": 17876,
+    "fundingRate": 4.522125e-7,
+    "fundingTimestamp": "2022-10-01T01:00:00.000Z",
+    "predictedFundingRate": 0,
+    "indexPrice": 0.918,
+    "markPrice": 0.918,
+    "timestamp": "2022-10-01T00:17:38.937Z",
+    "localTimestamp": "2022-09-30T00:00:01.275Z"
+  },
+  {
+    "type": "book_ticker",
+    "symbol": "PF_CRVUSD",
+    "exchange": "cryptofacilities",
+    "askAmount": 497,
+    "askPrice": 0.9189,
+    "bidPrice": 0.9172,
+    "bidAmount": 5467,
+    "timestamp": "2022-10-01T00:17:38.937Z",
+    "localTimestamp": "2022-09-30T00:00:01.275Z"
+  }
+]
+`;
+
 exports[`mappers > map cryptofacilities messages 2`] = `
 [
   {
@@ -8932,6 +8992,36 @@ exports[`mappers > map cryptofacilities messages 2`] = `
     "bidAmount": 10000,
     "timestamp": "2019-04-01T00:00:00.684Z",
     "localTimestamp": "2019-09-01T00:00:01.275Z"
+  }
+]
+`;
+
+exports[`mappers > map cryptofacilities messages 20`] = `
+[
+  {
+    "type": "derivative_ticker",
+    "symbol": "PF_CRVUSD",
+    "exchange": "cryptofacilities",
+    "lastPrice": 0.9113,
+    "openInterest": 17876,
+    "fundingRate": 4.522125e-7,
+    "fundingTimestamp": "2022-10-01T01:00:00.000Z",
+    "predictedFundingRate": 0.000002269416666667,
+    "indexPrice": 0.918,
+    "markPrice": 0.91835,
+    "timestamp": "2022-10-01T00:18:22.283Z",
+    "localTimestamp": "2022-09-30T00:00:01.275Z"
+  },
+  {
+    "type": "book_ticker",
+    "symbol": "PF_CRVUSD",
+    "exchange": "cryptofacilities",
+    "askAmount": 10879,
+    "askPrice": 0.9192,
+    "bidPrice": 0.9175,
+    "bidAmount": 512,
+    "timestamp": "2022-10-01T00:18:22.283Z",
+    "localTimestamp": "2022-09-30T00:00:01.275Z"
   }
 ]
 `;
