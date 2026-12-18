@@ -126,7 +126,11 @@ class DeltaDerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
   }
 
   *map(message: DeltaTrade | DeltaMarkPrice | DeltaFundingRate, localTimestamp: Date): IterableIterator<DerivativeTicker> {
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.symbol.replace('MARK:', ''), 'delta')
+    const symbol = message.symbol.replace('MARK:', '')
+    if (isSpot(symbol)) {
+      return
+    }
+    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'delta')
 
     if (message.type === 'recent_trade' || message.type === 'all_trades') {
       pendingTickerInfo.updateLastPrice(message.price)
@@ -136,13 +140,9 @@ class DeltaDerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
     }
 
     if (message.type === 'funding_rate') {
-      if (message.funding_rate !== undefined) {
-        pendingTickerInfo.updateFundingRate(Number(message.funding_rate))
-      }
-
-      if (message.predicted_funding_rate !== undefined) {
-        pendingTickerInfo.updatePredictedFundingRate(Number(message.predicted_funding_rate))
-      }
+      // Delta publishes funding rates in percentage points; normalized rates are fractions.
+      pendingTickerInfo.updateFundingRate(message.funding_rate, { scale: 100 })
+      pendingTickerInfo.updatePredictedFundingRate(message.predicted_funding_rate, { scale: 100 })
 
       if (message.next_funding_realization !== undefined) {
         pendingTickerInfo.updateFundingTimestamp(fromMicroSecondsToDate(message.next_funding_realization))
@@ -155,6 +155,11 @@ class DeltaDerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
       yield pendingTickerInfo.getSnapshot(localTimestamp)
     }
   }
+}
+
+// Spot pairs such as BTC_USDT trade on the same feed. Dated futures (BTCUSDT_24Jun) and 2020 USDT-settled perpetuals (BSVUSD_USDT) are not spot.
+function isSpot(symbol: string) {
+  return /^[A-Z0-9]+(?<!USD)_(?:USDT|USDC|BTC)$/.test(symbol)
 }
 
 // Option combinations and interest rate swaps can have signed prices.

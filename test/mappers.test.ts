@@ -5568,6 +5568,24 @@ describe('mappers', () => {
       const mappedMessages = deltaMapper.map(message, new Date('2023-04-01T00:00:00.000Z'))
       snapshot(mappedMessages)
     }
+
+    // Spot pairs trade on the same feed but are not derivatives, so they yield a trade and no derivative ticker.
+    deltaMapper = createMapper('delta', new Date('2025-06-16T12:00:00.000Z'))
+    snapshot(
+      deltaMapper.map(
+        {
+          buyer_role: 'taker',
+          price: '106889.5',
+          product_id: 8320,
+          seller_role: 'maker',
+          size: '0.000070',
+          symbol: 'BTC_USDT',
+          timestamp: 1750075206342525,
+          type: 'all_trades'
+        },
+        new Date('2025-06-16T12:00:07.0396263Z')
+      )
+    )
   })
 
   test('map cryptofacilities messages', () => {

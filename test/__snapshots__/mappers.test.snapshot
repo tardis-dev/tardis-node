@@ -9260,9 +9260,9 @@ exports[`mappers > map delta messages 14`] = `
     "exchange": "delta",
     "lastPrice": undefined,
     "openInterest": undefined,
-    "fundingRate": 0.01,
+    "fundingRate": 0.0001,
     "fundingTimestamp": "2020-10-13T16:00:00.000000Z",
-    "predictedFundingRate": 0.010000000000000002,
+    "predictedFundingRate": 0.00010000000000000002,
     "indexPrice": undefined,
     "markPrice": undefined,
     "timestamp": "2020-10-13T10:34:07.941647Z",
@@ -9279,9 +9279,9 @@ exports[`mappers > map delta messages 15`] = `
     "exchange": "delta",
     "lastPrice": undefined,
     "openInterest": undefined,
-    "fundingRate": 0.01,
+    "fundingRate": 0.0001,
     "fundingTimestamp": "2020-10-13T16:00:00.000000Z",
-    "predictedFundingRate": 0.010000000000000002,
+    "predictedFundingRate": 0.00010000000000000002,
     "indexPrice": undefined,
     "markPrice": 11536.746127,
     "timestamp": "2020-10-13T10:34:12.946976Z",
@@ -9325,20 +9325,6 @@ exports[`mappers > map delta messages 17`] = `
     "price": 0.2,
     "amount": 215.45,
     "side": "buy",
-    "timestamp": "2021-03-31T14:04:59.982823Z",
-    "localTimestamp": "2020-10-14T00:00:01.275Z"
-  },
-  {
-    "type": "derivative_ticker",
-    "symbol": "DETO_USDT",
-    "exchange": "delta",
-    "lastPrice": 0.2,
-    "openInterest": undefined,
-    "fundingRate": undefined,
-    "fundingTimestamp": undefined,
-    "predictedFundingRate": undefined,
-    "indexPrice": undefined,
-    "markPrice": undefined,
     "timestamp": "2021-03-31T14:04:59.982823Z",
     "localTimestamp": "2020-10-14T00:00:01.275Z"
   }
@@ -9520,6 +9506,22 @@ exports[`mappers > map delta messages 21`] = `
 ]
 `;
 
+exports[`mappers > map delta messages 22`] = `
+[
+  {
+    "type": "trade",
+    "symbol": "BTC_USDT",
+    "exchange": "delta",
+    "id": undefined,
+    "price": 106889.5,
+    "amount": 0.00007,
+    "side": "buy",
+    "timestamp": "2025-06-16T12:00:06.342525Z",
+    "localTimestamp": "2025-06-16T12:00:07.039Z"
+  }
+]
+`;
+
 exports[`mappers > map delta messages 3`] = `
 [
   {
@@ -9572,7 +9574,7 @@ exports[`mappers > map delta messages 5`] = `
     "exchange": "delta",
     "lastPrice": undefined,
     "openInterest": undefined,
-    "fundingRate": -0.01,
+    "fundingRate": -0.0001,
     "fundingTimestamp": undefined,
     "predictedFundingRate": undefined,
     "indexPrice": undefined,
@@ -9602,7 +9604,7 @@ exports[`mappers > map delta messages 6`] = `
     "exchange": "delta",
     "lastPrice": 9522,
     "openInterest": undefined,
-    "fundingRate": -0.01,
+    "fundingRate": -0.0001,
     "fundingTimestamp": undefined,
     "predictedFundingRate": undefined,
     "indexPrice": undefined,
@@ -9646,7 +9648,7 @@ exports[`mappers > map delta messages 8`] = `
     "exchange": "delta",
     "lastPrice": undefined,
     "openInterest": undefined,
-    "fundingRate": 0.08354928018352789,
+    "fundingRate": 0.0008354928018352789,
     "fundingTimestamp": undefined,
     "predictedFundingRate": undefined,
     "indexPrice": undefined,
@@ -9665,9 +9667,9 @@ exports[`mappers > map delta messages 9`] = `
     "exchange": "delta",
     "lastPrice": undefined,
     "openInterest": undefined,
-    "fundingRate": 0.010000000000000002,
+    "fundingRate": 0.00010000000000000002,
     "fundingTimestamp": "2020-07-22T08:00:00.000000Z",
-    "predictedFundingRate": 0.01,
+    "predictedFundingRate": 0.0001,
     "indexPrice": undefined,
     "markPrice": undefined,
     "timestamp": "2020-07-22T00:00:26.629157Z",
