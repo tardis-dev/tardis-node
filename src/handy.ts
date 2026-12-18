@@ -1129,15 +1129,21 @@ export function asPositiveNumberOrUndefined(val: NumericInput, options?: Numeric
 }
 
 /**
- * Parses a quote side (`price` + `amount`) as one pair.
- * Returns `{ price, amount }` only when `amount > 0` and `price` is valid; otherwise `undefined`.
- * Pass `{ allowNonPositivePrice: true }` for spreads and combos where `0` or negative prices are real.
+ * Parses one bid or ask.
+ * If the feed has no amount field, a positive price is kept without an amount.
+ * An amount that is present must be positive; null, blank or zero is treated as an empty side.
+ * Pass `allowNonPositivePrice` for markets that quote at zero or below.
  */
 export function asQuoteSideOrUndefined(
-  rawPrice: string | number | undefined | null,
-  rawAmount: string | number | undefined | null,
+  rawPrice: NumericInput,
+  rawAmount: NumericInput,
   options?: { allowNonPositivePrice?: boolean }
-): { price: number; amount: number } | undefined {
+): { price: number; amount: number | undefined } | undefined {
+  if (rawAmount === undefined) {
+    const price = asPositiveNumberOrUndefined(rawPrice)
+    return price === undefined ? undefined : { price, amount: undefined }
+  }
+
   const amount = asPositiveNumberOrUndefined(rawAmount)
   if (amount === undefined) {
     return

@@ -1976,6 +1976,38 @@ exports[`map crypto-com messages 11`] = `
 ]
 `;
 
+exports[`map crypto-com messages 12`] = `
+[
+  {
+    "type": "book_ticker",
+    "symbol": "AR_USDC",
+    "exchange": "crypto-com",
+    "askAmount": undefined,
+    "askPrice": 34.549,
+    "bidPrice": undefined,
+    "bidAmount": undefined,
+    "timestamp": "2022-11-01T00:31:00.046Z",
+    "localTimestamp": "2022-11-01T00:31:00.178Z"
+  }
+]
+`;
+
+exports[`map crypto-com messages 13`] = `
+[
+  {
+    "type": "book_ticker",
+    "symbol": "MBL_BTC",
+    "exchange": "crypto-com",
+    "askAmount": 500,
+    "askPrice": 1.5414e-7,
+    "bidPrice": undefined,
+    "bidAmount": undefined,
+    "timestamp": "2022-11-01T16:31:25.735Z",
+    "localTimestamp": "2022-11-01T16:31:25.737Z"
+  }
+]
+`;
+
 exports[`map crypto-com messages 2`] = `
 [
   {

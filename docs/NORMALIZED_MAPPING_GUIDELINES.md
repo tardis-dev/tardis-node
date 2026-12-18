@@ -42,7 +42,7 @@ Keep a zero option mark unless the feed uses it to signal that the option is unp
 
 Validate fields independently. Exclude a field for an instrument type only when exchange documentation or recordings confirm the restriction. In a cached ticker, an invalid or missing value preserves the last valid observation, initially `undefined`.
 
-Each bid or ask needs a positive amount and a positive price. Spreads and combinations can also have zero or negative prices. If either field is invalid, set both to `undefined`. On price-only feeds, validate just the price and leave the amount unset.
+A bid or ask needs a positive price and a positive amount. If the feed has no amount field, keep a positive price and leave the amount `undefined`. If the amount is present but null, blank, zero or negative, the side is empty: set both to `undefined`. Spreads, combinations and some options can quote at zero or below. Keep such a price only with a positive amount.
 
 When a message includes both option quotes and implied volatility (IV), omit bid or ask IV if the corresponding quote is missing. If IV comes from a separate channel, validate it independently of cached quotes.
 

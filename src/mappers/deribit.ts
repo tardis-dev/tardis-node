@@ -251,7 +251,7 @@ const deribitBookTickerMapper: Mapper<'deribit', BookTicker> = {
 
   *map(message: DeribitTickerMessage, localTimestamp: Date): IterableIterator<BookTicker> {
     const deribitTicker = message.params.data
-    // Deribit combos and futures spreads can quote at 0 or negative prices; size > 0 decides side presence.
+    // Deribit combos and spreads quote at zero or below, and single options at zero. A positive size distinguishes a real quote from an empty side.
     const ask = asQuoteSideOrUndefined(deribitTicker.best_ask_price, deribitTicker.best_ask_amount, { allowNonPositivePrice: true })
     const bid = asQuoteSideOrUndefined(deribitTicker.best_bid_price, deribitTicker.best_bid_amount, { allowNonPositivePrice: true })
 
