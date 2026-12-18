@@ -28,10 +28,10 @@ export class BitfinexRealTimeFeed extends RealTimeFeedBase {
         }
 
         return filter.symbols!.map((symbol) => {
-          if (filter.channel === 'trades') {
+          if (filter.channel === 'trades' || filter.channel === 'ticker') {
             return {
               event: 'subscribe',
-              channel: 'trades',
+              channel: filter.channel,
               symbol: `t${symbol}`
             }
           }
@@ -51,14 +51,6 @@ export class BitfinexRealTimeFeed extends RealTimeFeedBase {
               event: 'subscribe',
               channel: 'status',
               key: `deriv:t${symbol}`
-            }
-          }
-
-          if (filter.channel === 'ticker') {
-            return {
-              event: 'subscribe',
-              channel: 'ticker',
-              symbol: `t${symbol}`
             }
           }
 
