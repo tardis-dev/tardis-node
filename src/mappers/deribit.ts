@@ -26,7 +26,7 @@ function isCombo(symbol: string) {
   return symbol.split('-').length > 2 && !isSingleOption(symbol)
 }
 
-// Deribit writes decimal strikes with a lowercase d, as in BTC-27DEC26-1d5-C. Combos used an uppercase D until April 2026, so filters keep both spellings.
+// Deribit writes decimal strikes with a lowercase d, as in BTC-27DEC26-1d5-C. Combo names used an uppercase D until April 2026 and a lowercase d since February 2026, so filters keep both spellings.
 // Deribit ignores a subscription to an instrument that does not exist.
 function deribitCasing(symbols: string[]) {
   return symbols.flatMap((symbol) => {
