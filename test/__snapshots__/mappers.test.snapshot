@@ -10211,8 +10211,54 @@ exports[`mappers > map deribit messages 18`] = `
 ]
 `;
 
+exports[`mappers > map deribit messages 19`] = `
+[
+  {
+    "type": "book_ticker",
+    "symbol": "HYPE_USDC",
+    "exchange": "deribit",
+    "askAmount": 35.562,
+    "askPrice": 60.92,
+    "bidPrice": 60.91,
+    "bidAmount": 31.365,
+    "timestamp": "2026-12-15T12:00:00.016Z",
+    "localTimestamp": "2019-06-01T00:00:28.619Z"
+  }
+]
+`;
+
 exports[`mappers > map deribit messages 2`] = `
 []
+`;
+
+exports[`mappers > map deribit messages 20`] = `
+[
+  {
+    "type": "derivative_ticker",
+    "symbol": "XRP_USDC-CCAL-29JAN27_25DEC26-1D2",
+    "exchange": "deribit",
+    "lastPrice": 0.0165,
+    "openInterest": undefined,
+    "fundingRate": undefined,
+    "fundingTimestamp": undefined,
+    "predictedFundingRate": undefined,
+    "indexPrice": 0.74867,
+    "markPrice": 0.00595,
+    "timestamp": "2026-12-15T12:00:00.067Z",
+    "localTimestamp": "2019-06-01T00:00:28.619Z"
+  },
+  {
+    "type": "book_ticker",
+    "symbol": "XRP_USDC-CCAL-29JAN27_25DEC26-1D2",
+    "exchange": "deribit",
+    "askAmount": 25000,
+    "askPrice": 0.0065,
+    "bidPrice": 0.0055,
+    "bidAmount": 25000,
+    "timestamp": "2026-12-15T12:00:00.067Z",
+    "localTimestamp": "2019-06-01T00:00:28.619Z"
+  }
+]
 `;
 
 exports[`mappers > map deribit messages 3`] = `

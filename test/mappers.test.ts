@@ -1651,6 +1651,74 @@ describe('mappers', () => {
             timestamp: 1709809020064
           }
         }
+      },
+      {
+        jsonrpc: '2.0',
+        method: 'subscription',
+        params: {
+          channel: 'ticker.HYPE_USDC.raw',
+          data: {
+            timestamp: 1797336000016,
+            state: 'open',
+            stats: { high: 63.4, low: 59.12, volume: 748222.942, price_change: -1.7105, volume_delayed: 0.0, volume_realtime: 748222.942 },
+            index_price: 60.914,
+            instrument_name: 'HYPE_USDC',
+            last_price: 60.0,
+            min_price: 59.39,
+            max_price: 62.44,
+            mark_price: 60.914,
+            best_ask_price: 60.92,
+            best_bid_price: 60.91,
+            best_ask_amount: 35.562,
+            best_bid_amount: 31.365
+          }
+        }
+      },
+      {
+        jsonrpc: '2.0',
+        method: 'subscription',
+        params: {
+          channel: 'ticker.XRP_USDC-CCAL-29JAN27_25DEC26-1d2.raw',
+          data: {
+            timestamp: 1797336000067,
+            state: 'open',
+            stats: {
+              high: null,
+              low: null,
+              volume: 0.0,
+              price_change: null,
+              volume_delayed: 0.0,
+              volume_realtime: 0.0,
+              volume_delayed_usd: 0.0,
+              volume_realtime_usd: 0.0,
+              volume_usd: 0.0,
+              volume_delayed_notional: 0.0,
+              volume_notional: 0.0,
+              volume_realtime_notional: 0.0
+            },
+            greeks: { delta: 0.0646, gamma: 0.48252, vega: 0.00033, theta: -0.0002, rho: 6e-5 },
+            index_price: 0.74867,
+            instrument_name: 'XRP_USDC-CCAL-29JAN27_25DEC26-1d2',
+            last_price: 0.0165,
+            settlement_price: 0.00574201,
+            min_price: -0.009,
+            max_price: 0.024,
+            mark_price: 0.00595,
+            interest_rate: 0.0,
+            best_ask_price: 0.0065,
+            best_bid_price: 0.0055,
+            underlying_index: 'index_price',
+            implied_bid: 0.005,
+            implied_ask: 0.0065,
+            combo_state: 'active',
+            underlying_price: 0.74867,
+            mark_iv: -29.29,
+            bid_iv: 0.0,
+            ask_iv: 0.0,
+            best_ask_amount: 25000.0,
+            best_bid_amount: 25000.0
+          }
+        }
       }
     ]
     const deribitMapper = createMapper('deribit')

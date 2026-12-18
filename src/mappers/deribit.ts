@@ -26,19 +26,18 @@ function isCombo(symbol: string) {
   return symbol.split('-').length > 2 && !isSingleOption(symbol)
 }
 
+// Deribit writes decimal strikes with a lowercase d, as in BTC-27DEC26-1d5-C. Combos used an uppercase D until April 2026, so filters keep both spellings.
+// Deribit ignores a subscription to an instrument that does not exist.
 function deribitCasing(symbols: string[]) {
-  return symbols.map((symbol) => {
-    if (isSingleOption(symbol)) {
-      const parts = symbol.split('-')
-      if (parts[2] !== undefined && parts[2].toUpperCase().includes('D')) {
-        parts[2] = parts[2].replace('D', 'd')
-        return parts.join('-')
-      } else {
-        return symbol.toUpperCase()
-      }
-    } else {
-      return symbol.toUpperCase()
+  return symbols.flatMap((symbol) => {
+    const upperCaseSymbol = symbol.toUpperCase()
+    const decimalSymbol = upperCaseSymbol.replace(/(?<=\d)D(?=\d)/g, 'd')
+
+    if (isSingleOption(upperCaseSymbol) || decimalSymbol === upperCaseSymbol) {
+      return [decimalSymbol]
     }
+
+    return [upperCaseSymbol, decimalSymbol]
   })
 }
 
@@ -129,13 +128,18 @@ class DeribitDerivativeTickerMapper implements Mapper<'deribit', DerivativeTicke
 
   readonly getFilters = tickerChannel.getFilters
 
+  // Spot pairs have no dash in their names and are not derivatives.
   canHandle(message: DeribitTickerMessage) {
-    return tickerChannel.canHandle(message) && (message.params.data.greeks === undefined || message.params.data.combo_state === 'active')
+    return (
+      tickerChannel.canHandle(message) &&
+      message.params.data.instrument_name.includes('-') &&
+      (message.params.data.greeks === undefined || message.params.data.combo_state === 'active')
+    )
   }
 
   *map(message: DeribitTickerMessage, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     const deribitTicker = message.params.data
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(deribitTicker.instrument_name, 'deribit')
+    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(deribitTicker.instrument_name.toUpperCase(), 'deribit')
 
     pendingTickerInfo.updateFundingRate(deribitTicker.current_funding)
     pendingTickerInfo.updateIndexPrice(deribitTicker.index_price)
