@@ -649,7 +649,7 @@ describe('mappers', () => {
     }
   })
 
-  test('Deribit uses the exchange spellings of decimal strikes across channels', () => {
+  test('Deribit uses the exchange spelling of decimal strikes across channels', () => {
     const symbols = ['MATIC_USDC-9MAR24-1D02-C', 'XRP_USDC-CBUT-26SEP25-2D9_3D2_3D4']
     for (const [normalize, channel] of [
       [normalizeTrades, 'trades'],
@@ -661,7 +661,7 @@ describe('mappers', () => {
     ] as const) {
       const mapper = normalize.getLatest('deribit')
       assert.deepStrictEqual(mapper.getFilters(symbols), [
-        { channel, symbols: ['MATIC_USDC-9MAR24-1d02-C', 'XRP_USDC-CBUT-26SEP25-2D9_3D2_3D4', 'XRP_USDC-CBUT-26SEP25-2d9_3d2_3d4'] }
+        { channel, symbols: ['MATIC_USDC-9MAR24-1d02-C', 'XRP_USDC-CBUT-26SEP25-2d9_3d2_3d4'] }
       ])
       assert.strictEqual(mapper.canHandle({ jsonrpc: '2.0', id: 1, result: [] }), false)
       assert.strictEqual(mapper.canHandle({ method: 'heartbeat', params: { type: 'test_request' } }), false)

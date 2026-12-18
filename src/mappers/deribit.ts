@@ -26,19 +26,9 @@ function isCombo(symbol: string) {
   return symbol.split('-').length > 2 && !isSingleOption(symbol)
 }
 
-// Deribit writes decimal strikes with a lowercase d, as in BTC-27DEC26-1d5-C. Combo names used an uppercase D until April 2026 and a lowercase d since February 2026, so filters keep both spellings.
-// Deribit ignores a subscription to an instrument that does not exist.
+// Deribit writes decimal strikes with a lowercase d, as in BTC-27DEC26-1d5-C and XRP_USDC-CS-25DEC26-1d6_2d2.
 function deribitCasing(symbols: string[]) {
-  return symbols.flatMap((symbol) => {
-    const upperCaseSymbol = symbol.toUpperCase()
-    const decimalSymbol = upperCaseSymbol.replace(/(?<=\d)D(?=\d)/g, 'd')
-
-    if (isSingleOption(upperCaseSymbol) || decimalSymbol === upperCaseSymbol) {
-      return [decimalSymbol]
-    }
-
-    return [upperCaseSymbol, decimalSymbol]
-  })
+  return symbols.map((symbol) => symbol.toUpperCase().replace(/(?<=\d)D(?=\d)/g, 'd'))
 }
 
 function deribitChannel(channel: 'trades' | 'book' | 'ticker') {
