@@ -2,12 +2,12 @@
   "name": "tardis-dev",
   "version": "19.2.0",
   "engines": {
-    "node": "^24.22.1 || >=26.12.1"
+    "node": "^24.24.0 || >=26.15.1"
   },
   "devEngines": {
     "runtime": {
       "name": "node",
-      "version": "^24.22.1 || >=26.12.1"
+      "version": "^24.24.0 || >=26.15.1"
     },
     "packageManager": {
       "name": "npm",
