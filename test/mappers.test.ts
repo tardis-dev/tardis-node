@@ -686,6 +686,52 @@ describe('mappers', () => {
     }
   })
 
+  test('Crypto.com derivative tickers fill the predicted funding rate from estimated funding', () => {
+    // BTCUSD-PERP messages recorded on 2024-10-01 after a resubscription at 03:59:53 and across the 04:00 UTC funding rate change.
+    const mapper = normalizeDerivativeTickers('crypto-com', new Date('2024-10-01T03:59:53Z'))
+    const messages = [
+      [
+        '2024-10-01T03:59:53.623Z',
+        '{"id":1,"method":"subscribe","code":0,"result":{"instrument_name":"BTCUSD-PERP","subscription":"funding.BTCUSD-PERP","channel":"funding","data":[{"v":"0.000033504","t":1727755145000}]}}'
+      ],
+      [
+        '2024-10-01T03:59:53.623Z',
+        '{"id":1,"method":"subscribe","code":0,"result":{"instrument_name":"BTCUSD-PERP","subscription":"estimatedfunding.BTCUSD-PERP","channel":"estimatedfunding","data":[{"v":"0.000052022","t":1727755139000}]}}'
+      ],
+      [
+        '2024-10-01T03:59:59.057Z',
+        '{"id":-1,"method":"subscribe","code":0,"result":{"instrument_name":"BTCUSD-PERP","subscription":"estimatedfunding.BTCUSD-PERP","channel":"estimatedfunding","data":[{"v":"0.000051820","t":1727755199000}]}}'
+      ],
+      [
+        '2024-10-01T04:00:05.058Z',
+        '{"id":-1,"method":"subscribe","code":0,"result":{"instrument_name":"BTCUSD-PERP","subscription":"funding.BTCUSD-PERP","channel":"funding","data":[{"v":"0.000051820","t":1727755205000}]}}'
+      ],
+      [
+        '2024-10-01T04:00:59.054Z',
+        '{"id":-1,"method":"subscribe","code":0,"result":{"instrument_name":"BTCUSD-PERP","subscription":"estimatedfunding.BTCUSD-PERP","channel":"estimatedfunding","data":[{"v":"0.000012248","t":1727755259000}]}}'
+      ]
+    ].map(([localTimestamp, json]) => ({ localTimestamp: new Date(localTimestamp!), message: JSON.parse(json!) }))
+    const tickers = messages.flatMap(({ localTimestamp, message }) =>
+      mapper.canHandle(message) ? [...mapper.map(message, localTimestamp)!] : []
+    )
+
+    assert.deepEqual(
+      tickers.map(({ fundingRate, fundingTimestamp, predictedFundingRate, timestamp }) => [
+        fundingRate,
+        fundingTimestamp?.toISOString(),
+        predictedFundingRate,
+        timestamp.toISOString()
+      ]),
+      [
+        [0.000033504, '2024-10-01T04:00:00.000Z', undefined, '2024-10-01T03:59:05.000Z'],
+        [0.000033504, '2024-10-01T04:00:00.000Z', 0.000052022, '2024-10-01T03:59:05.000Z'],
+        [0.000033504, '2024-10-01T04:00:00.000Z', 0.00005182, '2024-10-01T03:59:59.000Z'],
+        [0.00005182, '2024-10-01T05:00:00.000Z', 0.00005182, '2024-10-01T04:00:05.000Z'],
+        [0.00005182, '2024-10-01T05:00:00.000Z', 0.000012248, '2024-10-01T04:00:59.000Z']
+      ]
+    )
+  })
+
   test('Delta India derivative tickers request every symbol on each channel', () => {
     const mapper = normalizeDerivativeTickers('delta-india', new Date('2026-11-01T00:00:00Z'))
     assert.deepStrictEqual(mapper.getFilters(['btc_inr', 'btcusd']), [

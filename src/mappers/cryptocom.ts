@@ -137,7 +137,14 @@ class CryptoComDerivativeTickerMapper implements Mapper<'crypto-com', Derivative
 
   constructor(protected readonly exchange: Exchange) {}
 
-  canHandle(message: CryptoComDerivativesTickerMessage | CryptoComIndexMessage | CryptoComMarkPriceMessage | CryptoComFundingMessage) {
+  canHandle(
+    message:
+      | CryptoComDerivativesTickerMessage
+      | CryptoComIndexMessage
+      | CryptoComMarkPriceMessage
+      | CryptoComFundingMessage
+      | CryptoComEstFundingMessage
+  ) {
     if (message.result === undefined) {
       return false
     }
@@ -159,7 +166,8 @@ class CryptoComDerivativeTickerMapper implements Mapper<'crypto-com', Derivative
       message.result.channel === 'ticker' ||
       message.result.channel === 'index' ||
       message.result.channel === 'mark' ||
-      message.result.channel === 'funding'
+      message.result.channel === 'funding' ||
+      message.result.channel === 'estimatedfunding'
     )
   }
 
@@ -229,7 +237,7 @@ class CryptoComDerivativeTickerMapper implements Mapper<'crypto-com', Derivative
       pendingTickerInfo.updateFundingTimestamp(nextUTCHour(timestamp))
     }
     if (message.result.channel === 'estimatedfunding') {
-      pendingTickerInfo.updatePredictedFundingRate(message.result.data[0]?.v)
+      pendingTickerInfo.updatePredictedFundingRate(message.result.data[0].v)
     }
 
     pendingTickerInfo.updateTimestamp(timestamp)
