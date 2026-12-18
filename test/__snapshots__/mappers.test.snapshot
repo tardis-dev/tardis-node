@@ -8776,9 +8776,9 @@ exports[`mappers > map cryptofacilities messages 13`] = `
     "exchange": "cryptofacilities",
     "lastPrice": 196.85,
     "openInterest": 2239386,
-    "fundingRate": 7.94427729016e-7,
+    "fundingRate": 0.000156359265625,
     "fundingTimestamp": "2021-04-01T04:00:00.000Z",
-    "predictedFundingRate": 7.94427729016e-7,
+    "predictedFundingRate": 0.000156359265625,
     "indexPrice": 196.82,
     "markPrice": 197.05,
     "timestamp": "2021-04-01T00:00:00.598Z",
@@ -8800,6 +8800,20 @@ exports[`mappers > map cryptofacilities messages 13`] = `
 
 exports[`mappers > map cryptofacilities messages 14`] = `
 [
+  {
+    "type": "derivative_ticker",
+    "symbol": "PF_SUIUSD",
+    "exchange": "cryptofacilities",
+    "lastPrice": undefined,
+    "openInterest": 0,
+    "fundingRate": undefined,
+    "fundingTimestamp": undefined,
+    "predictedFundingRate": undefined,
+    "indexPrice": 1.3336,
+    "markPrice": 1.3336,
+    "timestamp": "2023-05-03T12:20:02.169Z",
+    "localTimestamp": "2019-09-01T00:00:01.275Z"
+  },
   {
     "type": "book_ticker",
     "symbol": "PF_SUIUSD",
@@ -8892,6 +8906,66 @@ exports[`mappers > map cryptofacilities messages 17`] = `
 ]
 `;
 
+exports[`mappers > map cryptofacilities messages 18`] = `
+[
+  {
+    "type": "derivative_ticker",
+    "symbol": "PF_CRVUSD",
+    "exchange": "cryptofacilities",
+    "lastPrice": 0.9113,
+    "openInterest": 17876,
+    "fundingRate": 4.522125e-7,
+    "fundingTimestamp": "2022-10-01T01:00:00.000Z",
+    "predictedFundingRate": 0.000002269416666667,
+    "indexPrice": 0.918,
+    "markPrice": 0.918,
+    "timestamp": "2022-10-01T00:17:37.790Z",
+    "localTimestamp": "2022-09-30T00:00:01.275Z"
+  },
+  {
+    "type": "book_ticker",
+    "symbol": "PF_CRVUSD",
+    "exchange": "cryptofacilities",
+    "askAmount": 497,
+    "askPrice": 0.9189,
+    "bidPrice": 0.9171,
+    "bidAmount": 5467,
+    "timestamp": "2022-10-01T00:17:37.790Z",
+    "localTimestamp": "2022-09-30T00:00:01.275Z"
+  }
+]
+`;
+
+exports[`mappers > map cryptofacilities messages 19`] = `
+[
+  {
+    "type": "derivative_ticker",
+    "symbol": "PF_CRVUSD",
+    "exchange": "cryptofacilities",
+    "lastPrice": 0.9113,
+    "openInterest": 17876,
+    "fundingRate": 4.522125e-7,
+    "fundingTimestamp": "2022-10-01T01:00:00.000Z",
+    "predictedFundingRate": 0,
+    "indexPrice": 0.918,
+    "markPrice": 0.918,
+    "timestamp": "2022-10-01T00:17:38.937Z",
+    "localTimestamp": "2022-09-30T00:00:01.275Z"
+  },
+  {
+    "type": "book_ticker",
+    "symbol": "PF_CRVUSD",
+    "exchange": "cryptofacilities",
+    "askAmount": 497,
+    "askPrice": 0.9189,
+    "bidPrice": 0.9172,
+    "bidAmount": 5467,
+    "timestamp": "2022-10-01T00:17:38.937Z",
+    "localTimestamp": "2022-09-30T00:00:01.275Z"
+  }
+]
+`;
+
 exports[`mappers > map cryptofacilities messages 2`] = `
 [
   {
@@ -8922,6 +8996,36 @@ exports[`mappers > map cryptofacilities messages 2`] = `
 ]
 `;
 
+exports[`mappers > map cryptofacilities messages 20`] = `
+[
+  {
+    "type": "derivative_ticker",
+    "symbol": "PF_CRVUSD",
+    "exchange": "cryptofacilities",
+    "lastPrice": 0.9113,
+    "openInterest": 17876,
+    "fundingRate": 4.522125e-7,
+    "fundingTimestamp": "2022-10-01T01:00:00.000Z",
+    "predictedFundingRate": 0.000002269416666667,
+    "indexPrice": 0.918,
+    "markPrice": 0.91835,
+    "timestamp": "2022-10-01T00:18:22.283Z",
+    "localTimestamp": "2022-09-30T00:00:01.275Z"
+  },
+  {
+    "type": "book_ticker",
+    "symbol": "PF_CRVUSD",
+    "exchange": "cryptofacilities",
+    "askAmount": 10879,
+    "askPrice": 0.9192,
+    "bidPrice": 0.9175,
+    "bidAmount": 512,
+    "timestamp": "2022-10-01T00:18:22.283Z",
+    "localTimestamp": "2022-09-30T00:00:01.275Z"
+  }
+]
+`;
+
 exports[`mappers > map cryptofacilities messages 3`] = `
 [
   {
@@ -8930,9 +9034,9 @@ exports[`mappers > map cryptofacilities messages 3`] = `
     "exchange": "cryptofacilities",
     "lastPrice": 60.35,
     "openInterest": 631360,
-    "fundingRate": 0.000001739491032443,
+    "fundingRate": 0.000104908704166667,
     "fundingTimestamp": "2019-04-01T04:00:00.000Z",
-    "predictedFundingRate": 0.000001739491032443,
+    "predictedFundingRate": 0.000104908704166667,
     "indexPrice": 60.31,
     "markPrice": 60.38,
     "timestamp": "2019-04-01T00:00:00.695Z",
@@ -8992,9 +9096,9 @@ exports[`mappers > map cryptofacilities messages 6`] = `
     "exchange": "cryptofacilities",
     "lastPrice": 64.34,
     "openInterest": 2074134,
-    "fundingRate": -8.92730506785e-7,
+    "fundingRate": -0.000057456135416667,
     "fundingTimestamp": "2019-09-01T04:00:00.000Z",
-    "predictedFundingRate": -0.000001509794776119,
+    "predictedFundingRate": -0.00009711,
     "indexPrice": 64.33,
     "markPrice": 64.295,
     "timestamp": "2019-09-01T00:00:52.217Z",
