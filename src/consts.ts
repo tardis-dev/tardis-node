@@ -617,7 +617,7 @@ const KUCOIN_FUTURES_CHANNELS = [
 ]
 
 const BITGET_CHANNELS = ['trade', 'publicTrade', 'books1', 'books15', 'books']
-const BITGET_FUTURES_CHANNELS = ['trade', 'publicTrade', 'books1', 'books15', 'books', 'ticker', 'liquidation']
+const BITGET_FUTURES_CHANNELS = ['trade', 'publicTrade', 'books1', 'books15', 'books', 'ticker', 'liquidation', 'funding-rate']
 const COINBASE_INTERNATIONAL_CHANNELS = ['INSTRUMENTS', 'MATCH', 'FUNDING', 'RISK', 'LEVEL1', 'LEVEL2', 'CANDLES_ONE_MINUTE']
 
 const HYPERLIQUID_CHANNELS = ['l2Book', 'fastBook', 'l2', 'trades', 'activeAssetCtx', 'activeSpotAssetCtx', 'bbo']
