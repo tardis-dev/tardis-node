@@ -19,7 +19,7 @@ jobs:
 
     strategy:
       matrix:
-        node-version: ['24.22.1', '26.12.1']
+        node-version: ['24.24.0', '26.15.1']
 
     steps:
       - name: Checkout
