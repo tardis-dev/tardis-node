@@ -9509,15 +9509,56 @@ exports[`mappers > map delta messages 21`] = `
 exports[`mappers > map delta messages 22`] = `
 [
   {
-    "type": "trade",
-    "symbol": "BTC_USDT",
+    "type": "derivative_ticker",
+    "symbol": "BSVUSD_USDT",
     "exchange": "delta",
-    "id": undefined,
-    "price": 106889.5,
-    "amount": 0.00007,
-    "side": "buy",
-    "timestamp": "2025-06-16T12:00:06.342525Z",
-    "localTimestamp": "2025-06-16T12:00:07.039Z"
+    "lastPrice": undefined,
+    "openInterest": undefined,
+    "fundingRate": -0.0011987394957069814,
+    "fundingTimestamp": undefined,
+    "predictedFundingRate": undefined,
+    "indexPrice": undefined,
+    "markPrice": undefined,
+    "timestamp": "2020-06-15T12:00:04.141389Z",
+    "localTimestamp": "2020-06-15T12:00:04.202Z"
+  }
+]
+`;
+
+exports[`mappers > map delta messages 23`] = `
+[
+  {
+    "type": "derivative_ticker",
+    "symbol": "BTCUSDT",
+    "exchange": "delta",
+    "lastPrice": undefined,
+    "openInterest": undefined,
+    "fundingRate": 0.0000302199,
+    "fundingTimestamp": "2025-10-22T16:00:00.000000Z",
+    "predictedFundingRate": 0.00009317457647058824,
+    "indexPrice": undefined,
+    "markPrice": undefined,
+    "timestamp": "2025-10-22T08:17:53.710394Z",
+    "localTimestamp": "2025-10-22T08:17:53.820Z"
+  }
+]
+`;
+
+exports[`mappers > map delta messages 24`] = `
+[
+  {
+    "type": "derivative_ticker",
+    "symbol": "BTCUSDT",
+    "exchange": "delta",
+    "lastPrice": undefined,
+    "openInterest": undefined,
+    "fundingRate": 0.00003269455711297074,
+    "fundingTimestamp": "2025-10-22T16:00:00.000000Z",
+    "predictedFundingRate": undefined,
+    "indexPrice": undefined,
+    "markPrice": undefined,
+    "timestamp": "2025-10-22T08:20:54.457482Z",
+    "localTimestamp": "2025-10-22T08:20:54.568Z"
   }
 ]
 `;

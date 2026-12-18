@@ -5,6 +5,9 @@ import { exchangeMappers, mapper } from './registry.ts'
 
 const DELTA_V2_API_SWITCH_DATE = new Date('2020-10-14T00:00:00.000Z')
 const DELTA_BOOK_CHANGE_SWITCH_DATE = new Date('2023-04-01T00:00:00.000Z')
+// From 2025-10-22 08:19 UTC predicted_funding_rate repeats funding_rate, the running rate for the current period.
+// Recordings show the last difference at 08:18:11.
+const DELTA_CURRENT_PERIOD_FUNDING_DATE = new Date('2025-10-22T08:19:00.000Z')
 
 export const deltaMappers = exchangeMappers({
   delta: {
@@ -17,8 +20,15 @@ export const deltaMappers = exchangeMappers({
       { use: () => new DeltaBookChangeMapper({ channel: 'l2_updates' }) }
     ]),
     derivativeTickers: mapper([
-      { until: DELTA_V2_API_SWITCH_DATE, use: () => new DeltaDerivativeTickerMapper({ tradeChannel: 'recent_trade' }) },
-      { use: () => new DeltaDerivativeTickerMapper({ tradeChannel: 'all_trades' }) }
+      {
+        until: DELTA_V2_API_SWITCH_DATE,
+        use: () => new DeltaDerivativeTickerMapper({ tradeChannel: 'recent_trade', hasPredictedFundingRate: true })
+      },
+      {
+        until: DELTA_CURRENT_PERIOD_FUNDING_DATE,
+        use: () => new DeltaDerivativeTickerMapper({ tradeChannel: 'all_trades', hasPredictedFundingRate: true })
+      },
+      { use: () => new DeltaDerivativeTickerMapper({ tradeChannel: 'all_trades', hasPredictedFundingRate: false }) }
     ]),
     bookTickers: () => new DeltaBookTickerMapper()
   }
@@ -106,7 +116,7 @@ class DeltaBookChangeMapper implements Mapper<'delta', BookChange> {
 }
 
 class DeltaDerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
-  constructor(private readonly options: { tradeChannel: DeltaTrade['type'] }) {}
+  constructor(private readonly options: { tradeChannel: DeltaTrade['type']; hasPredictedFundingRate: boolean }) {}
 
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper({
     allowNonPositivePrice: allowsNonPositivePrice
@@ -126,7 +136,7 @@ class DeltaDerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
   }
 
   *map(message: DeltaTrade | DeltaMarkPrice | DeltaFundingRate, localTimestamp: Date): IterableIterator<DerivativeTicker> {
-    const symbol = message.symbol.replace('MARK:', '')
+    const symbol = message.symbol.replace(/^MARK:/, '')
     if (isSpot(symbol)) {
       return
     }
@@ -142,7 +152,9 @@ class DeltaDerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
     if (message.type === 'funding_rate') {
       // Delta publishes funding rates in percentage points; normalized rates are fractions.
       pendingTickerInfo.updateFundingRate(message.funding_rate, { scale: 100 })
-      pendingTickerInfo.updatePredictedFundingRate(message.predicted_funding_rate, { scale: 100 })
+      if (this.options.hasPredictedFundingRate) {
+        pendingTickerInfo.updatePredictedFundingRate(message.predicted_funding_rate, { scale: 100 })
+      }
 
       if (message.next_funding_realization !== undefined) {
         pendingTickerInfo.updateFundingTimestamp(fromMicroSecondsToDate(message.next_funding_realization))

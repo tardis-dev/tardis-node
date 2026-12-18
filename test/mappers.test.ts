@@ -5569,21 +5569,57 @@ describe('mappers', () => {
       snapshot(mappedMessages)
     }
 
-    // Spot pairs trade on the same feed but are not derivatives, so they yield a trade and no derivative ticker.
-    deltaMapper = createMapper('delta', new Date('2025-06-16T12:00:00.000Z'))
+    // BSVUSD_USDT is a 2020 USDT-settled perpetual, not a spot pair, so its funding still maps.
+    deltaMapper = createMapper('delta', new Date('2020-06-15T12:00:00.000Z'))
     snapshot(
       deltaMapper.map(
         {
-          buyer_role: 'taker',
-          price: '106889.5',
-          product_id: 8320,
-          seller_role: 'maker',
-          size: '0.000070',
-          symbol: 'BTC_USDT',
-          timestamp: 1750075206342525,
-          type: 'all_trades'
+          funding_rate: '-0.1198739495706981337898269400',
+          product_id: 60,
+          symbol: 'BSVUSD_USDT',
+          timestamp: 1592222404141389,
+          type: 'funding_rate'
         },
-        new Date('2025-06-16T12:00:07.0396263Z')
+        new Date('2020-06-15T12:00:04.2026821Z')
+      )
+    )
+
+    // From 2025-10-22 08:19 UTC predicted_funding_rate repeats funding_rate.
+    deltaMapper = createMapper('delta', new Date('2025-10-22T08:17:00.000Z'))
+    snapshot(
+      deltaMapper.map(
+        {
+          funding_interval: 28800,
+          funding_rate: 0.00302199,
+          funding_rate_8h: 0.00302199,
+          next_funding_realization: 1761148800000000,
+          predicted_funding_rate: 0.009317457647058824,
+          predicted_funding_rate_8h: 0.009317457647058824,
+          product_id: 139,
+          symbol: 'BTCUSDT',
+          timestamp: 1761121073710394,
+          type: 'funding_rate'
+        },
+        new Date('2025-10-22T08:17:53.8208356Z')
+      )
+    )
+
+    deltaMapper = createMapper('delta', new Date('2025-10-22T08:20:00.000Z'))
+    snapshot(
+      deltaMapper.map(
+        {
+          funding_interval: 28800,
+          funding_rate: 0.0032694557112970743,
+          funding_rate_8h: 0.0032694557112970743,
+          next_funding_realization: 1761148800000000,
+          predicted_funding_rate: 0.0032694557112970743,
+          predicted_funding_rate_8h: 0.0032694557112970743,
+          product_id: 139,
+          symbol: 'BTCUSDT',
+          timestamp: 1761121254457482,
+          type: 'funding_rate'
+        },
+        new Date('2025-10-22T08:20:54.5684757Z')
       )
     )
   })
