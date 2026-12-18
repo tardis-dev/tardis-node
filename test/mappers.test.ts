@@ -9913,6 +9913,73 @@ describe('mappers', () => {
       const mappedMessages = gateIOFuturesMapper.map(message, new Date('2020-07-01T00:00:01.2750543Z'))
       snapshot(mappedMessages)
     }
+
+    // Gate.io switched to current-period funding on 2022-08-08 08:00 UTC; afterwards funding_rate_indicative repeats funding_rate.
+    const beforeSwitchMapper = createMapper('gate-io-futures', new Date('2022-08-08T07:59:00Z'))
+    snapshot(
+      beforeSwitchMapper.map(
+        {
+          id: null,
+          time: 1659945540,
+          channel: 'futures.tickers',
+          event: 'update',
+          error: null,
+          result: [
+            {
+              contract: 'SOL_USDT',
+              last: '42.6508',
+              change_percentage: '6.78',
+              funding_rate: '0.0001',
+              mark_price: '42.6852',
+              index_price: '42.6852',
+              total_size: '90803',
+              volume_24h: '305753',
+              quanto_base_rate: '',
+              low_24h: '39.6705',
+              high_24h: '42.7585',
+              funding_rate_indicative: '-0.000147',
+              volume_24h_quote: '13040610',
+              volume_24h_settle: '13040610',
+              volume_24h_base: '305753'
+            }
+          ]
+        },
+        new Date('2022-08-08T07:59:00.3264161Z')
+      )
+    )
+
+    const afterSwitchMapper = createMapper('gate-io-futures', new Date('2022-08-08T08:00:00Z'))
+    snapshot(
+      afterSwitchMapper.map(
+        {
+          id: null,
+          time: 1659947400,
+          channel: 'futures.tickers',
+          event: 'update',
+          error: null,
+          result: [
+            {
+              contract: 'SOL_USDT',
+              last: '42.6795',
+              change_percentage: '7.18',
+              funding_rate: '-0.000075',
+              mark_price: '42.7312',
+              index_price: '42.7332',
+              total_size: '89903',
+              volume_24h: '310451',
+              quanto_base_rate: '',
+              low_24h: '39.6743',
+              high_24h: '42.76',
+              funding_rate_indicative: '-0.000075',
+              volume_24h_quote: '13249893',
+              volume_24h_settle: '13249893',
+              volume_24h_base: '310451'
+            }
+          ]
+        },
+        new Date('2022-08-08T08:30:00.3407993Z')
+      )
+    )
   })
 
   test('map gate-io-futures decimal size messages', () => {

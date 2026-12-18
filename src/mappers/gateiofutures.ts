@@ -5,6 +5,10 @@ import { exchangeMappers, mapper } from './registry.ts'
 
 // https://www.gate.io/docs/futures/ws/index.html
 
+// https://www.gate.com/announcements/article/27396
+// From 2022-08-08 08:00 UTC funding_rate_indicative repeats funding_rate, the predicted rate for the current period.
+const GATE_IO_FUTURES_CURRENT_PERIOD_FUNDING_DATE = new Date('2022-08-08T08:00:00.000Z')
+
 export const gateIOFuturesMappers = exchangeMappers({
   'gate-io-futures': {
     trades: () => new GateIOFuturesTradesMapper('gate-io-futures'),
@@ -12,7 +16,10 @@ export const gateIOFuturesMappers = exchangeMappers({
       { until: new Date('2026-10-21T00:00:00.000Z'), use: () => new GateIOFuturesBookChangeMapper('gate-io-futures') },
       { use: () => new GateIOFuturesOrderBookV2Mapper() }
     ]),
-    derivativeTickers: () => new GateIOFuturesDerivativeTickerMapper(),
+    derivativeTickers: mapper([
+      { until: GATE_IO_FUTURES_CURRENT_PERIOD_FUNDING_DATE, use: () => new GateIOFuturesDerivativeTickerMapper(true) },
+      { use: () => new GateIOFuturesDerivativeTickerMapper(false) }
+    ]),
     bookTickers: () => new GateIOFuturesBookTickerMapper('gate-io-futures'),
     liquidations: () => new GateIOFuturesLiquidationsMapper()
   }
@@ -180,6 +187,8 @@ class GateIOFuturesBookChangeMapper implements Mapper<'gate-io-futures', BookCha
 class GateIOFuturesDerivativeTickerMapper implements Mapper<'gate-io-futures', DerivativeTicker> {
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
 
+  constructor(private readonly _hasPredictedFundingRate: boolean) {}
+
   canHandle(message: GateIOFuturesTicker) {
     return message.channel === 'futures.tickers' && message.event === 'update'
   }
@@ -207,7 +216,9 @@ class GateIOFuturesDerivativeTickerMapper implements Mapper<'gate-io-futures', D
       const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(futuresTicker.contract, 'gate-io-futures')
 
       pendingTickerInfo.updateFundingRate(futuresTicker.funding_rate)
-      pendingTickerInfo.updatePredictedFundingRate(futuresTicker.funding_rate_indicative)
+      if (this._hasPredictedFundingRate) {
+        pendingTickerInfo.updatePredictedFundingRate(futuresTicker.funding_rate_indicative)
+      }
       if (futuresTicker.funding_next_apply !== undefined) {
         pendingTickerInfo.updateFundingTimestamp(new Date(futuresTicker.funding_next_apply * 1000))
       }

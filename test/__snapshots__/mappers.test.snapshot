@@ -11687,6 +11687,44 @@ exports[`mappers > map gate-io-futures messages 22`] = `
 []
 `;
 
+exports[`mappers > map gate-io-futures messages 23`] = `
+[
+  {
+    "type": "derivative_ticker",
+    "symbol": "SOL_USDT",
+    "exchange": "gate-io-futures",
+    "lastPrice": 42.6508,
+    "openInterest": 90803,
+    "fundingRate": 0.0001,
+    "fundingTimestamp": undefined,
+    "predictedFundingRate": -0.000147,
+    "indexPrice": 42.6852,
+    "markPrice": 42.6852,
+    "timestamp": "2022-08-08T07:59:00.000Z",
+    "localTimestamp": "2022-08-08T07:59:00.326Z"
+  }
+]
+`;
+
+exports[`mappers > map gate-io-futures messages 24`] = `
+[
+  {
+    "type": "derivative_ticker",
+    "symbol": "SOL_USDT",
+    "exchange": "gate-io-futures",
+    "lastPrice": 42.6795,
+    "openInterest": 89903,
+    "fundingRate": -0.000075,
+    "fundingTimestamp": undefined,
+    "predictedFundingRate": undefined,
+    "indexPrice": 42.7332,
+    "markPrice": 42.7312,
+    "timestamp": "2022-08-08T08:30:00.000Z",
+    "localTimestamp": "2022-08-08T08:30:00.340Z"
+  }
+]
+`;
+
 exports[`mappers > map gate-io-futures messages 3`] = `
 [
   {
