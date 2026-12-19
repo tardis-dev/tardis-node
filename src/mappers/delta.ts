@@ -169,9 +169,10 @@ class DeltaDerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
   }
 }
 
-// Spot pairs such as BTC_USDT trade on the same feed. Dated futures (BTCUSDT_24Jun) and 2020 USDT-settled perpetuals (BSVUSD_USDT) are not spot.
+// Spot pairs (BTC_USDT) trade on the same feed; Delta derivative symbols have longer names before "_" (BTCUSD_27Dec, BSVUSD_USDT).
+// Same rule as Tardis API instrument types.
 function isSpot(symbol: string) {
-  return /^[A-Z0-9]+(?<!USD)_(?:USDT|USDC|BTC)$/.test(symbol)
+  return symbol.includes('_') && symbol.split('_')[0].length <= 5
 }
 
 // Option combinations and interest rate swaps can have signed prices.
