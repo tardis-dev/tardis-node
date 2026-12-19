@@ -4,7 +4,7 @@ Use these rules to map exchange messages to [normalized types](../src/types.ts).
 
 ## General Rules
 
-- Map a field only when exchange documentation or recordings confirm it has the same meaning as the normalized field. Preserve identifiers exactly.
+- Map a field only when exchange documentation or recordings confirm it has the same meaning, unit and time horizon as the normalized field after conversion. Preserve identifiers exactly.
 - Use exchange event time for `timestamp`. Fall back to `localTimestamp` when needed and always preserve the original receipt time.
 - Select the feed version by date. Keep incompatible formats in separate mappers. Add fallbacks or conversions only for verified feed variants.
 - When combining channels, define which messages update state, which can emit rows and which supply the timestamp. Check for stale values and time regressions at startup and after reconnects.
@@ -20,10 +20,10 @@ Use these rules to map exchange messages to [normalized types](../src/types.ts).
 
 - **Trades** report the taker’s side. Invert maker-side flags. Skip initial trade history when incremental updates are available.
 - **Book changes** describe absolute amounts per price level. Zero removes a level. Verify what the sign means before converting signed amounts into nonnegative sizes. See [snapshot alignment](#book-snapshot-alignment).
-- **Book tickers** come from a verified native best bid and ask feed. Derive `quotes` from L2.
-- **Derivative tickers** track futures, perpetuals and combinations. Use the exchange’s price for the whole strategy. Keep quantities in exchange units. Express funding as a decimal per period. `fundingRate` applies at the next `fundingTimestamp`, and `predictedFundingRate` estimates the following period. See [cached state](EXCHANGE_NUMERIC_FIELDS.md#cached-state).
+- **Book tickers** come from a verified native best bid and ask feed. Use a generic ticker only if it is the only source. Emit repeated, one-sided and empty quotes as received. Derive `quotes` from L2.
+- **Derivative tickers** track futures, perpetuals and combinations. Single options belong in option summaries; keep them here only if the exchange has no option summary mapper. Use the exchange’s price for the whole strategy. Keep quantities in exchange units. Exclude spot pairs. `lastPrice` is the last trade price, never a mid or mark price. Express funding as a decimal per period. `fundingRate` applies at the next `fundingTimestamp`, and `predictedFundingRate` estimates the following period. See [cached state](EXCHANGE_NUMERIC_FIELDS.md#cached-state).
 - **Liquidations** report the side that closes the position. A buy closes a short and a sell closes a long.
-- **Option summaries** describe a single call or put with one strike and expiry. Prefer instrument metadata over symbol parsing. Preserve the exchange’s implied volatility units.
+- **Option summaries** describe a single call or put with one strike and expiry. Prefer instrument metadata over symbol parsing. Set `underlyingIndex` to `''` if the feed provides neither an identifier nor a documented naming rule. Preserve the exchange’s implied volatility units.
 
 ## Missing, Zero and Negative Values
 
