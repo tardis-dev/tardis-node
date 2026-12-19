@@ -1,8 +1,9 @@
 import { getRandomString, getJSON, postJSON, wait } from '../handy.ts'
 import { Filter } from '../types.ts'
-import { RealTimeFeedBase, type Sequence } from './realtimefeed.ts'
+import type { Sequence } from './realtimefeed.ts'
+import { KucoinFeedBase } from './kucoinbase.ts'
 
-export class KucoinRealTimeFeed extends RealTimeFeedBase {
+export class KucoinRealTimeFeed extends KucoinFeedBase {
   protected wssURL = ''
   private _httpURL = 'https://api.kucoin.com/api'
 
@@ -13,6 +14,7 @@ export class KucoinRealTimeFeed extends RealTimeFeedBase {
   }
 
   protected mapToSubscribeMessages(filters: Filter<string>[]): any[] {
+    this.trackSnapshots(filters, 'market/level2')
     return filters
       .filter((f) => f.channel !== 'market/level2Snapshot')
       .map((filter) => {
@@ -36,31 +38,24 @@ export class KucoinRealTimeFeed extends RealTimeFeedBase {
       return
     }
 
-    this.debug('requesting manual snapshots for: %s', depthSnapshotFilter.symbols)
-    for (let symbol of depthSnapshotFilter.symbols!) {
-      if (shouldCancel()) {
-        return
+    await wait(100)
+    await this.provideAlignedSnapshots(
+      depthSnapshotFilter.symbols!,
+      11,
+      (attempt) => 250 * attempt,
+      shouldCancel,
+      async (symbol) => {
+        const { data } = await getJSON<any>(`${this._httpURL}/v1/market/orderbook/level2_100?symbol=${symbol}`, { timeout: 10000 })
+
+        return {
+          type: 'message',
+          generated: true,
+          topic: `/market/level2Snapshot:${symbol}`,
+          subject: 'trade.l2Snapshot',
+          ...data
+        }
       }
-
-      const { data } = await getJSON<any>(`${this._httpURL}/v1/market/orderbook/level2_100?symbol=${symbol}`, {
-        timeout: 10000
-      })
-      if (shouldCancel()) {
-        return
-      }
-
-      const snapshot = {
-        type: 'message',
-        generated: true,
-        topic: `/market/level2Snapshot:${symbol}`,
-        subject: 'trade.l2Snapshot',
-        ...data
-      }
-
-      this.manualSnapshotsBuffer.push(snapshot)
-    }
-
-    this.debug('requested manual snapshots successfully for: %s ', depthSnapshotFilter.symbols)
+    )
   }
 
   protected messageIsError(message: any): boolean {
