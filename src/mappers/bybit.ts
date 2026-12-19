@@ -13,6 +13,18 @@ import { exchangeMappers, mapper } from './registry.ts'
 const BYBIT_V5_API_SWITCH_DATE = new Date('2023-04-05T00:00:00.000Z')
 const BYBIT_V5_API_ALL_LIQUIDATION_SUPPORT_DATE = new Date('2025-02-26T00:00:00.000Z')
 
+type QuoteSide = ReturnType<typeof asQuoteSideOrUndefined>
+
+function firstQuoteSide(levels: [string, string][]): QuoteSide {
+  for (const [price, amount] of levels) {
+    const side = asQuoteSideOrUndefined(price, amount)
+    if (side !== undefined) {
+      return side
+    }
+  }
+  return undefined
+}
+
 export const bybitMappers = exchangeMappers({
   bybit: {
     trades: mapper([
@@ -145,15 +157,9 @@ class BybitV5BookChangeMapper implements Mapper<'bybit' | 'bybit-spot' | 'bybit-
   }
 }
 
+// Bybit V5 orderbook.1 migrated from delta updates to snapshots-only in March 2025; keep snapshot state for historical replay.
 class BybitV5BookTickerMapper implements Mapper<'bybit' | 'bybit-spot', BookTicker> {
-  private _snapshots: {
-    [key: string]: {
-      askAmount: number | undefined
-      askPrice: number | undefined
-      bidPrice: number | undefined
-      bidAmount: number | undefined
-    }
-  } = {}
+  private readonly _snapshots = new Map<string, { ask: QuoteSide; bid: QuoteSide }>()
 
   constructor(protected readonly _exchange: Exchange) {}
 
@@ -175,43 +181,27 @@ class BybitV5BookTickerMapper implements Mapper<'bybit' | 'bybit-spot', BookTick
   }
 
   *map(message: BybitV5OrderBookMessage, localTimestamp: Date) {
-    const bestAsk = message.data.a.filter((ask) => ask[1] != '0')[0]
-    const bestBid = message.data.b.filter((bid) => bid[1] != '0')[0]
-
-    if (message.type === 'snapshot') {
-      this._snapshots[message.data.s] = {
-        askAmount: bestAsk !== undefined ? Number(bestAsk[1]) : undefined,
-        askPrice: bestAsk !== undefined ? Number(bestAsk[0]) : undefined,
-        bidPrice: bestBid !== undefined ? Number(bestBid[0]) : undefined,
-        bidAmount: bestBid !== undefined ? Number(bestBid[1]) : undefined
-      }
-    }
-
-    const matchingSnapshot = this._snapshots[message.data.s]
-    if (!matchingSnapshot) {
+    const previous = this._snapshots.get(message.data.s)
+    if (message.type !== 'snapshot' && previous === undefined) {
       return
     }
 
-    const bookTicker: BookTicker = {
-      type: 'book_ticker',
+    const ask = message.type === 'snapshot' || message.data.a.length > 0 ? firstQuoteSide(message.data.a) : previous!.ask
+    const bid = message.type === 'snapshot' || message.data.b.length > 0 ? firstQuoteSide(message.data.b) : previous!.bid
+
+    this._snapshots.set(message.data.s, { ask, bid })
+
+    yield {
+      type: 'book_ticker' as const,
       symbol: message.data.s,
       exchange: this._exchange,
-      askAmount: bestAsk !== undefined ? Number(bestAsk[1]) : matchingSnapshot.askAmount,
-      askPrice: bestAsk !== undefined ? Number(bestAsk[0]) : matchingSnapshot.askPrice,
-      bidPrice: bestBid !== undefined ? Number(bestBid[0]) : matchingSnapshot.bidPrice,
-      bidAmount: bestBid !== undefined ? Number(bestBid[1]) : matchingSnapshot.bidAmount,
+      askAmount: ask?.amount,
+      askPrice: ask?.price,
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
       timestamp: new Date(message.ts),
-      localTimestamp: localTimestamp
+      localTimestamp
     }
-
-    this._snapshots[message.data.s] = {
-      askAmount: bookTicker.askAmount,
-      askPrice: bookTicker.askPrice,
-      bidPrice: bookTicker.bidPrice,
-      bidAmount: bookTicker.bidAmount
-    }
-
-    yield bookTicker
   }
 }
 
@@ -404,6 +394,7 @@ class BybitV5OptionSummaryMapper implements Mapper<'bybit-options', OptionSummar
       rho: undefined,
 
       underlyingPrice: asPositiveNumberOrUndefined(message.data.underlyingPrice),
+      // Bybit V5 option tickers do not publish an underlying index identifier.
       underlyingIndex: '',
       timestamp: new Date(message.ts),
       localTimestamp: localTimestamp
