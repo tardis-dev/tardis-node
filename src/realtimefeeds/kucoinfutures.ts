@@ -1,7 +1,8 @@
 import { Writable } from 'stream'
 import { getJSON, getRandomString, ONE_SEC_IN_MS, postJSON, wait } from '../handy.ts'
 import { Filter } from '../types.ts'
-import { MultiConnectionRealTimeFeedBase, PoolingClientBase, RealTimeFeedBase, type Sequence } from './realtimefeed.ts'
+import { MultiConnectionRealTimeFeedBase, PoolingClientBase, type Sequence } from './realtimefeed.ts'
+import { KucoinFeedBase } from './kucoinbase.ts'
 
 const kucoinHttpOptions = {
   timeout: 10 * 1000,
@@ -35,7 +36,7 @@ export class KucoinFuturesRealTimeFeed extends MultiConnectionRealTimeFeedBase {
   }
 }
 
-export class KucoinFuturesSingleConnectionRealTimeFeed extends RealTimeFeedBase {
+export class KucoinFuturesSingleConnectionRealTimeFeed extends KucoinFeedBase {
   constructor(
     exchange: string,
     filters: Filter<string>[],
@@ -55,6 +56,7 @@ export class KucoinFuturesSingleConnectionRealTimeFeed extends RealTimeFeedBase 
   }
 
   protected mapToSubscribeMessages(filters: Filter<string>[]): any[] {
+    this.trackSnapshots(filters, 'contractMarket/level2')
     return filters
       .filter((f) => f.channel !== 'contractMarket/level2Snapshot')
       .map((filter) => {
@@ -83,29 +85,22 @@ export class KucoinFuturesSingleConnectionRealTimeFeed extends RealTimeFeedBase 
       return
     }
 
-    this.debug('requesting manual snapshots for: %s', depthSnapshotFilter.symbols)
-    for (let symbol of depthSnapshotFilter.symbols!) {
-      if (shouldCancel()) {
-        return
+    await this.provideAlignedSnapshots(
+      depthSnapshotFilter.symbols!,
+      10,
+      () => 100,
+      shouldCancel,
+      async (symbol) => {
+        const { data } = await getJSON<any>(`${this._httpURL}/v1/level2/snapshot?symbol=${symbol}`, kucoinHttpOptions)
+        return {
+          type: 'message',
+          generated: true,
+          topic: `/contractMarket/level2Snapshot:${symbol}`,
+          subject: 'level2Snapshot',
+          ...data
+        }
       }
-
-      const { data } = await getJSON<any>(`${this._httpURL}/v1/level2/snapshot?symbol=${symbol}`, kucoinHttpOptions)
-      if (shouldCancel()) {
-        return
-      }
-
-      const snapshot = {
-        type: 'message',
-        generated: true,
-        topic: `/contractMarket/level2Snapshot:${symbol}`,
-        subject: 'level2Snapshot',
-        ...data
-      }
-
-      this.manualSnapshotsBuffer.push(snapshot)
-    }
-
-    this.debug('requested manual snapshots successfully for: %s ', depthSnapshotFilter.symbols)
+    )
   }
 
   protected messageIsError(message: any): boolean {
