@@ -1601,7 +1601,19 @@ exports[`map bybit spot messages 12`] = `
 `;
 
 exports[`map bybit spot messages 13`] = `
-[]
+[
+  {
+    "type": "book_ticker",
+    "symbol": "ETHUSDT",
+    "exchange": "bybit-spot",
+    "askAmount": 5.06357,
+    "askPrice": 3539.22,
+    "bidPrice": 3539.21,
+    "bidAmount": 0.23809,
+    "timestamp": "2024-06-15T12:00:00.285Z",
+    "localTimestamp": "2024-06-15T12:00:00.321Z"
+  }
+]
 `;
 
 exports[`map bybit spot messages 14`] = `

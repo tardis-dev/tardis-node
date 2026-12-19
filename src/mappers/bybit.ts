@@ -146,7 +146,7 @@ class BybitV5BookChangeMapper implements Mapper<'bybit' | 'bybit-spot' | 'bybit-
 }
 
 class BybitV5BookTickerMapper implements Mapper<'bybit' | 'bybit-spot', BookTicker> {
-  private readonly _quotes = new Map<string, { ask: QuoteSide; bid: QuoteSide }>()
+  private readonly _quotes = new Map<string, { ask: QuoteSide; bid: QuoteSide; hasAsk: boolean; hasBid: boolean }>()
 
   constructor(protected readonly _exchange: Exchange) {}
 
@@ -170,19 +170,27 @@ class BybitV5BookTickerMapper implements Mapper<'bybit' | 'bybit-spot', BookTick
   *map(message: BybitV5OrderBookMessage, localTimestamp: Date) {
     // Until late March 2025 orderbook.1 sent deltas: an omitted side is unchanged and a "0" size removes the level.
     // Snapshots come only on subscribe (linear and inverse also after 3 s without changes), so a replay that starts later
-    // begins with the first delta carrying both sides.
+    // builds each side from deltas and emits once both are known.
     const { s: symbol, a: asks, b: bids } = message.data
-    const previous = this._quotes.get(symbol)
     const isSnapshot = message.type === 'snapshot'
-    const ask = isSnapshot || asks.length > 0 ? firstQuoteSide(asks) : previous?.ask
-    const bid = isSnapshot || bids.length > 0 ? firstQuoteSide(bids) : previous?.bid
-
-    if (isSnapshot === false && previous === undefined && (ask === undefined || bid === undefined)) {
+    let quote = this._quotes.get(symbol)
+    if (quote === undefined) {
+      quote = { ask: undefined, bid: undefined, hasAsk: false, hasBid: false }
+      this._quotes.set(symbol, quote)
+    }
+    if (isSnapshot || asks.length > 0) {
+      quote.ask = firstQuoteSide(asks)
+      quote.hasAsk = true
+    }
+    if (isSnapshot || bids.length > 0) {
+      quote.bid = firstQuoteSide(bids)
+      quote.hasBid = true
+    }
+    if (quote.hasAsk === false || quote.hasBid === false) {
       return
     }
 
-    this._quotes.set(symbol, { ask, bid })
-
+    const { ask, bid } = quote
     yield {
       type: 'book_ticker',
       symbol,
