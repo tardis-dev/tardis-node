@@ -5568,6 +5568,60 @@ describe('mappers', () => {
       const mappedMessages = deltaMapper.map(message, new Date('2023-04-01T00:00:00.000Z'))
       snapshot(mappedMessages)
     }
+
+    // BSVUSD_USDT is a 2020 USDT-settled perpetual, not a spot pair, so its funding still maps.
+    deltaMapper = createMapper('delta', new Date('2020-06-15T12:00:00.000Z'))
+    snapshot(
+      deltaMapper.map(
+        {
+          funding_rate: '-0.1198739495706981337898269400',
+          product_id: 60,
+          symbol: 'BSVUSD_USDT',
+          timestamp: 1592222404141389,
+          type: 'funding_rate'
+        },
+        new Date('2020-06-15T12:00:04.2026821Z')
+      )
+    )
+
+    // Since 2025-10-22 08:18:12 UTC predicted_funding_rate repeats funding_rate.
+    deltaMapper = createMapper('delta', new Date('2025-10-22T08:17:00.000Z'))
+    snapshot(
+      deltaMapper.map(
+        {
+          funding_interval: 28800,
+          funding_rate: 0.00302199,
+          funding_rate_8h: 0.00302199,
+          next_funding_realization: 1761148800000000,
+          predicted_funding_rate: 0.009317457647058824,
+          predicted_funding_rate_8h: 0.009317457647058824,
+          product_id: 139,
+          symbol: 'BTCUSDT',
+          timestamp: 1761121073710394,
+          type: 'funding_rate'
+        },
+        new Date('2025-10-22T08:17:53.8208356Z')
+      )
+    )
+
+    deltaMapper = createMapper('delta', new Date('2025-10-22T08:20:00.000Z'))
+    snapshot(
+      deltaMapper.map(
+        {
+          funding_interval: 28800,
+          funding_rate: 0.0032694557112970743,
+          funding_rate_8h: 0.0032694557112970743,
+          next_funding_realization: 1761148800000000,
+          predicted_funding_rate: 0.0032694557112970743,
+          predicted_funding_rate_8h: 0.0032694557112970743,
+          product_id: 139,
+          symbol: 'BTCUSDT',
+          timestamp: 1761121254457482,
+          type: 'funding_rate'
+        },
+        new Date('2025-10-22T08:20:54.5684757Z')
+      )
+    )
   })
 
   test('map cryptofacilities messages', () => {
