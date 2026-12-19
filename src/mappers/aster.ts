@@ -98,13 +98,11 @@ class AsterBookChangeMapper implements Mapper<'aster' | 'aster-futures', BookCha
   *map({ stream, data }: AsterMessage<AsterDepthData | AsterDepthSnapshotData>, localTimestamp: Date) {
     const symbol = stream.split('@')[0].toUpperCase()
 
-    if (this.symbolToDepthInfoMapping.get(symbol) === undefined) {
-      this.symbolToDepthInfoMapping.set(symbol, {
-        bufferedUpdates: new CircularBuffer<AsterDepthData>(2000)
-      })
+    let symbolDepthInfo = this.symbolToDepthInfoMapping.get(symbol)
+    if (symbolDepthInfo === undefined) {
+      symbolDepthInfo = { bufferedUpdates: new CircularBuffer<AsterDepthData>(2000) }
+      this.symbolToDepthInfoMapping.set(symbol, symbolDepthInfo)
     }
-
-    const symbolDepthInfo = this.symbolToDepthInfoMapping.get(symbol)!
 
     if (data.lastUpdateId !== undefined) {
       if (symbolDepthInfo.snapshotProcessed) {
@@ -117,7 +115,7 @@ class AsterBookChangeMapper implements Mapper<'aster' | 'aster-futures', BookCha
       const asksByPrice = new Map(data.asks.map((level) => [level[0], level]))
 
       for (const update of symbolDepthInfo.bufferedUpdates.items()) {
-        const bookChange = this.mapBookDepthUpdate(update, localTimestamp)
+        const bookChange = this.mapBookDepthUpdate(update, localTimestamp, symbolDepthInfo)
         if (bookChange !== undefined) {
           this.applyLevelUpdates(bidsByPrice, update.b)
           this.applyLevelUpdates(asksByPrice, update.a)
@@ -139,7 +137,7 @@ class AsterBookChangeMapper implements Mapper<'aster' | 'aster-futures', BookCha
 
       yield bookChange
     } else if (symbolDepthInfo.snapshotProcessed) {
-      const bookChange = this.mapBookDepthUpdate(data as AsterDepthData, localTimestamp)
+      const bookChange = this.mapBookDepthUpdate(data as AsterDepthData, localTimestamp, symbolDepthInfo)
       if (bookChange !== undefined) {
         yield bookChange
       }
@@ -148,8 +146,11 @@ class AsterBookChangeMapper implements Mapper<'aster' | 'aster-futures', BookCha
     }
   }
 
-  protected mapBookDepthUpdate(depthUpdateData: AsterDepthData, localTimestamp: Date): BookChange | undefined {
-    const depthContext = this.symbolToDepthInfoMapping.get(depthUpdateData.s)!
+  protected mapBookDepthUpdate(
+    depthUpdateData: AsterDepthData,
+    localTimestamp: Date,
+    depthContext: LocalDepthInfo
+  ): BookChange | undefined {
     const lastUpdateId = depthContext.lastUpdateId!
 
     if (this.isOutdatedDepthUpdate(depthUpdateData, lastUpdateId)) {

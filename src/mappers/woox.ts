@@ -246,13 +246,11 @@ class WooxV3BookChangeMapper implements Mapper<'woo-x', BookChange> {
       const symbol = message.data.s ?? message.topic.split('@')[1]
       const timestamp = message.data.ts ?? message.ts
 
-      if (this._symbolToDepthInfoMapping.get(symbol) === undefined) {
-        this._symbolToDepthInfoMapping.set(symbol, {
-          bufferedUpdates: []
-        })
+      let symbolDepthInfo = this._symbolToDepthInfoMapping.get(symbol)
+      if (symbolDepthInfo === undefined) {
+        symbolDepthInfo = { bufferedUpdates: [] }
+        this._symbolToDepthInfoMapping.set(symbol, symbolDepthInfo)
       }
-
-      const symbolDepthInfo = this._symbolToDepthInfoMapping.get(symbol)!
 
       yield {
         type: 'book_change',
@@ -280,13 +278,11 @@ class WooxV3BookChangeMapper implements Mapper<'woo-x', BookChange> {
 
     const symbol = message.data.s
 
-    if (this._symbolToDepthInfoMapping.get(symbol) === undefined) {
-      this._symbolToDepthInfoMapping.set(symbol, {
-        bufferedUpdates: []
-      })
+    let symbolDepthInfo = this._symbolToDepthInfoMapping.get(symbol)
+    if (symbolDepthInfo === undefined) {
+      symbolDepthInfo = { bufferedUpdates: [] }
+      this._symbolToDepthInfoMapping.set(symbol, symbolDepthInfo)
     }
-
-    const symbolDepthInfo = this._symbolToDepthInfoMapping.get(symbol)!
     const snapshotAlreadyProcessed = symbolDepthInfo.snapshotProcessed
 
     if (snapshotAlreadyProcessed) {

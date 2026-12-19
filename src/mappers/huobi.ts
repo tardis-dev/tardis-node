@@ -179,13 +179,11 @@ class HuobiMBPBookChangeMapper implements Mapper<'huobi', BookChange> {
   *map(message: HuobiMBPDataMessage | HuobiMBPSnapshot, localTimestamp: Date) {
     const symbol = (isSnapshot(message) ? message.rep : message.ch).split('.')[1].toUpperCase()
 
-    if (this.symbolToMBPInfoMapping.get(symbol) === undefined) {
-      this.symbolToMBPInfoMapping.set(symbol, {
-        bufferedUpdates: new CircularBuffer<HuobiMBPDataMessage>(20)
-      })
+    let mbpInfo = this.symbolToMBPInfoMapping.get(symbol)
+    if (mbpInfo === undefined) {
+      mbpInfo = { bufferedUpdates: new CircularBuffer<HuobiMBPDataMessage>(20) }
+      this.symbolToMBPInfoMapping.set(symbol, mbpInfo)
     }
-
-    const mbpInfo = this.symbolToMBPInfoMapping.get(symbol)!
     const snapshotAlreadyProcessed = mbpInfo.snapshotProcessed
 
     if (isSnapshot(message)) {

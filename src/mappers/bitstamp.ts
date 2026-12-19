@@ -132,13 +132,11 @@ class BitstampBookChangeMapper implements Mapper<'bitstamp', BookChange> {
 
   *map(message: BitstampDiffOrderBookSnapshot | BitstampDiffOrderBook, localTimestamp: Date): IterableIterator<BookChange> {
     const symbol = message.channel.slice(message.channel.lastIndexOf('_') + 1).toUpperCase()
-    if (this._symbolToDepthInfoMapping.get(symbol) === undefined) {
-      this._symbolToDepthInfoMapping.set(symbol, {
-        bufferedUpdates: []
-      })
+    let symbolDepthInfo = this._symbolToDepthInfoMapping.get(symbol)
+    if (symbolDepthInfo === undefined) {
+      symbolDepthInfo = { bufferedUpdates: [] }
+      this._symbolToDepthInfoMapping.set(symbol, symbolDepthInfo)
     }
-
-    const symbolDepthInfo = this._symbolToDepthInfoMapping.get(symbol)!
     const snapshotAlreadyProcessed = symbolDepthInfo.snapshotProcessed
 
     // first check if received message is snapshot and process it as such if it is

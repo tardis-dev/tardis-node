@@ -212,11 +212,13 @@ export class MexcFuturesBookChangeMapper implements Mapper<'mexc-futures', BookC
   }
 
   private getSymbolDepthInfo(symbol: string) {
-    if (this.symbolDepthInfo.get(symbol) === undefined) {
-      this.symbolDepthInfo.set(symbol, { updates: new CircularBuffer<MexcFuturesDepthUpdateMessage>(2000) })
+    let depthInfo = this.symbolDepthInfo.get(symbol)
+    if (depthInfo === undefined) {
+      depthInfo = { updates: new CircularBuffer<MexcFuturesDepthUpdateMessage>(2000) }
+      this.symbolDepthInfo.set(symbol, depthInfo)
     }
 
-    return this.symbolDepthInfo.get(symbol)!
+    return depthInfo
   }
 }
 

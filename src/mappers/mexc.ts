@@ -199,11 +199,13 @@ export class MexcBookChangeMapper implements Mapper<'mexc', BookChange> {
   }
 
   private getDepthInfoFor(symbol: string) {
-    if (this.symbolDepthInfo.get(symbol) === undefined) {
-      this.symbolDepthInfo.set(symbol, { updates: new CircularBuffer<MexcDepthUpdateMessage>(2000) })
+    let depthInfo = this.symbolDepthInfo.get(symbol)
+    if (depthInfo === undefined) {
+      depthInfo = { updates: new CircularBuffer<MexcDepthUpdateMessage>(2000) }
+      this.symbolDepthInfo.set(symbol, depthInfo)
     }
 
-    return this.symbolDepthInfo.get(symbol)!
+    return depthInfo
   }
 }
 
