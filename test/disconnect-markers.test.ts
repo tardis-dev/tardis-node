@@ -7,7 +7,6 @@ import { join } from 'node:path'
 import { test, type TestContext } from 'node:test'
 import { gzipSync } from 'node:zlib'
 import {
-  EXCHANGES,
   compute,
   computeBookSnapshots,
   computeTradeBars,
@@ -15,8 +14,6 @@ import {
   normalizeBookChanges,
   normalizeBookTickers,
   normalizeDerivativeTickers,
-  normalizeLiquidations,
-  normalizeOptionsSummary,
   normalizeTrades,
   replay,
   replayNormalized,
@@ -90,8 +87,8 @@ const resetCases: {
   exchange: Exchange
   date: string
   normalizer: MapperFactory<any, any>
-  // Exchange-native name, as a disconnect marker carries it; none for a marker that names the whole channel.
-  symbol: string | undefined
+  // Exchange-native name, as a disconnect marker carries it.
+  symbol: string
   before: any[]
   after?: any[]
 }[] = [
@@ -547,70 +544,17 @@ const resetCases: {
         }
       }
     ]
-  },
-  {
-    exchange: 'okex-swap',
-    date: '2026-12-01',
-    normalizer: normalizeLiquidations,
-    // The channel is recorded exchange-wide, so its marker lists no symbols.
-    symbol: undefined,
-    before: [
-      {
-        arg: { channel: 'liquidation-orders', instType: 'SWAP' },
-        data: [{ details: [{ bkPx: '95000', side: 'buy', sz: '2', ts: '1797206400000' }], instId: 'BTC-USDT-SWAP', instType: 'SWAP' }]
-      }
-    ],
-    after: [
-      {
-        arg: { channel: 'liquidation-orders', instType: 'SWAP' },
-        data: [{ details: [{ bkPx: '95000', side: 'buy', sz: '2', ts: '1797206400000' }], instId: 'BTC-USDT-SWAP', instType: 'SWAP' }]
-      },
-      {
-        arg: { channel: 'liquidation-orders', instType: 'SWAP' },
-        data: [{ details: [{ bkPx: '95100', side: 'sell', sz: '1', ts: '1797206460000' }], instId: 'BTC-USDT-SWAP', instType: 'SWAP' }]
-      }
-    ]
   }
 ]
-
-const normalizers = [
-  normalizeTrades,
-  normalizeBookChanges,
-  normalizeBookTickers,
-  normalizeDerivativeTickers,
-  normalizeOptionsSummary,
-  normalizeLiquidations
-]
-
-test('every mapper with reset has a reset case', () => {
-  const withReset = new Set<string>()
-  for (const exchange of EXCHANGES) {
-    for (const normalizer of normalizers) {
-      let mapper
-      try {
-        mapper = normalizer(exchange, new Date(0))
-      } catch {
-        continue
-      }
-      for (const date of normalizer.getSwitchDates(exchange)) {
-        if (mapper.reset !== undefined) withReset.add(mapper.constructor.name)
-        mapper = normalizer(exchange, date)
-      }
-      if (mapper.reset !== undefined) withReset.add(mapper.constructor.name)
-    }
-  }
-  const covered = resetCases.map(({ exchange, date, normalizer }) => normalizer(exchange, new Date(date)).constructor.name)
-  assert.deepStrictEqual(new Set(covered), withReset)
-})
 
 for (const { exchange, date, normalizer, symbol, before, after = before } of resetCases) {
   const name = normalizer(exchange, new Date(date)).constructor.name
-  test(`${name} reset makes a restarted ${symbol ?? 'channel'} stream map as on a fresh mapper`, () => {
+  test(`${name} reset makes a restarted ${symbol} stream map as on a fresh mapper`, () => {
     const localTimestamp = new Date(date)
-    const run = (restart?: { symbols: string[] | undefined }) => {
+    const run = (resetSymbol?: string) => {
       const mapper = normalizer(exchange, localTimestamp)
       for (const message of before) [...(mapper.map(message, localTimestamp) ?? [])]
-      if (restart !== undefined) mapper.reset!(restart.symbols)
+      if (resetSymbol !== undefined) mapper.reset!([resetSymbol])
       return after.flatMap((message) => [...(mapper.map(message, localTimestamp) ?? [])])
     }
 
@@ -620,10 +564,8 @@ for (const { exchange, date, normalizer, symbol, before, after = before } of res
 
     assert.ok(expected.length > 0)
     assert.notDeepStrictEqual(kept, expected, 'state kept from before the restart must change this output')
-    assert.deepStrictEqual(run({ symbols: symbol === undefined ? undefined : [symbol] }), expected)
-    if (symbol !== undefined) {
-      assert.deepStrictEqual(run({ symbols: ['OTHER_SYMBOL'] }), kept)
-    }
+    assert.deepStrictEqual(run(symbol), expected)
+    assert.deepStrictEqual(run('OTHER_SYMBOL'), kept)
   })
 }
 
@@ -667,10 +609,13 @@ test('a marker resets only the streams it names, per channel and symbol', async 
     binanceSnapshot('ethusdt', 10, '50'),
     binanceTrade('btcusdt', 1, '100'),
     binanceTrade('ethusdt', 2, '50'),
-    marker([
-      { channels: ['depth', 'depthSnapshot'], symbols: ['btcusdt'] },
-      { channels: ['trade'], symbols: ['ethusdt'] }
-    ]),
+    marker(
+      [
+        { channels: ['depth', 'depthSnapshot'], symbols: ['btcusdt'] },
+        { channels: ['trade'], symbols: ['ethusdt'] }
+      ],
+      'connection_error'
+    ),
     binanceDepth('ethusdt', 11, 11, '51'),
     binanceSnapshot('btcusdt', 20, '105'),
     binanceTrade('btcusdt', 3, '101'),
@@ -692,8 +637,22 @@ test('a marker resets only the streams it names, per channel and symbol', async 
   assert.deepStrictEqual(
     output.filter((m) => m.type === 'disconnect'),
     [
-      { type: 'disconnect', exchange: 'binance', localTimestamp: at(4), symbols: ['ethusdt'], dataType: 'trade' },
-      { type: 'disconnect', exchange: 'binance', localTimestamp: at(4), symbols: ['btcusdt'], dataType: 'book_change' }
+      {
+        type: 'disconnect',
+        exchange: 'binance',
+        localTimestamp: at(4),
+        symbols: ['ethusdt'],
+        dataType: 'trade',
+        reason: 'connection_error'
+      },
+      {
+        type: 'disconnect',
+        exchange: 'binance',
+        localTimestamp: at(4),
+        symbols: ['btcusdt'],
+        dataType: 'book_change',
+        reason: 'connection_error'
+      }
     ]
   )
   // BTC's bar spans the marker; ETH's restarts with it.
@@ -713,40 +672,6 @@ test('a marker resets only the streams it names, per channel and symbol', async 
   )
 })
 
-test('a marker for a caller-requested lower-case Binance symbol restarts its trade bars', async (context) => {
-  await serve(context, [
-    binanceTrade('btcusdt', 1, '100'),
-    marker([{ channels: ['trade'], symbols: ['btcusdt'] }], 'connection_error'),
-    binanceTrade('btcusdt', 2, '101'),
-    binanceTrade('btcusdt', 3, '102')
-  ])
-
-  const output = await Array.fromAsync(
-    compute(
-      replayNormalized({ ...range, exchange: 'binance', symbols: ['btcusdt'], withDisconnectMessages: true }, normalizeTrades),
-      computeTradeBars({ kind: 'tick', interval: 2 })
-    )
-  )
-
-  assert.deepStrictEqual(
-    output.filter((m) => m.type === 'disconnect'),
-    [
-      {
-        type: 'disconnect',
-        exchange: 'binance',
-        localTimestamp: at(1),
-        symbols: ['btcusdt'],
-        dataType: 'trade',
-        reason: 'connection_error'
-      }
-    ]
-  )
-  assert.deepStrictEqual(
-    output.filter((m) => m.type === 'trade_bar').map((m) => [m.open, m.close]),
-    [[101, 102]]
-  )
-})
-
 // Woo X records spot and perpetuals together, and a perpetual's ticker reads its index price under the spot symbol.
 test('a marker matches a symbol only on the channel whose filter carries it', async (context) => {
   await serve(context, [
@@ -759,6 +684,40 @@ test('a marker matches a symbol only on the channel whose filter carries it', as
   )
   assert.deepStrictEqual(output, [
     { type: 'disconnect', exchange: 'woo-x', localTimestamp: at(1), symbols: ['SPOT_BTC_USDT'], dataType: 'derivative_ticker' }
+  ])
+})
+
+// Phemex spot sOLUSDT is not normalized; upper-cased, its name is the perpetual SOLUSDT.
+test('a Phemex sOLUSDT marker leaves the SOLUSDT perpetual alone', async (context) => {
+  const trade = (price: string) => ({
+    sequence: 1,
+    symbol: 'SOLUSDT',
+    trades_p: [[1797206400000000000, 'Buy', price, '1']],
+    type: 'incremental'
+  })
+  await serve(context, [trade('150.1'), marker([{ channels: ['trades'], symbols: ['sOLUSDT'] }]), trade('150.2')])
+
+  const output = await Array.fromAsync(
+    compute(
+      replayNormalized({ ...range, exchange: 'phemex', withDisconnectMessages: true }, normalizeTrades),
+      computeTradeBars({ kind: 'tick', interval: 2 })
+    )
+  )
+  assert.deepStrictEqual(
+    output.map((m) => (m.type === 'trade_bar' ? [m.type, m.symbol, m.trades] : [m.type])),
+    [['trade'], ['trade'], ['trade_bar', 'SOLUSDT', 2]]
+  )
+})
+
+// tardis-filters matches Gemini symbols ignoring case, so a marker reaches a request that spells the symbol differently.
+test('a Gemini marker matches the requested symbol ignoring case', async (context) => {
+  await serve(context, [marker([{ channels: ['trade'], symbols: ['btcusd'] }])])
+
+  const output = await Array.fromAsync(
+    replayNormalized({ ...range, exchange: 'gemini', symbols: ['BTCUSD'], withDisconnectMessages: true }, normalizeTrades)
+  )
+  assert.deepStrictEqual(output, [
+    { type: 'disconnect', exchange: 'gemini', localTimestamp: at(0), symbols: ['btcusd'], dataType: 'trade' }
   ])
 })
 

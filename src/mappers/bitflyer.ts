@@ -1,6 +1,6 @@
-import { parseμs, upperCaseSymbols } from '../handy.ts'
+import { parseμs, resetSymbolState, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, Trade } from '../types.ts'
-import { Mapper, SymbolStateMap } from './mapper.ts'
+import { Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 export const bitflyerMappers = exchangeMappers({
@@ -56,10 +56,10 @@ const mapBookLevel = ({ price, size }: BitflyerBookLevel) => {
 }
 
 class BitflyerBookChangeMapper implements Mapper<'bitflyer', BookChange> {
-  private readonly _snapshotsInfo = new SymbolStateMap<boolean>()
+  private readonly _snapshotsInfo = new Map<string, boolean>()
 
   reset(symbols: readonly string[] | undefined) {
-    this._snapshotsInfo.reset(symbols)
+    resetSymbolState(this._snapshotsInfo, symbols)
   }
 
   canHandle(message: BitflyerExecutions | BitflyerBoard) {

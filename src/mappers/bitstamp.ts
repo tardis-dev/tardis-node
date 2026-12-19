@@ -1,6 +1,6 @@
-import { lowerCaseSymbols } from '../handy.ts'
+import { lowerCaseSymbols, resetSymbolState } from '../handy.ts'
 import { BookChange, DerivativeTicker, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper, SymbolStateMap } from './mapper.ts'
+import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 // https://www.bitstamp.net/websocket/v2/
@@ -105,10 +105,10 @@ class BitstampDerivativeTickerMapper implements Mapper<'bitstamp', DerivativeTic
 }
 
 class BitstampBookChangeMapper implements Mapper<'bitstamp', BookChange> {
-  private readonly _symbolToDepthInfoMapping = new SymbolStateMap<LocalDepthInfo>()
+  private readonly _symbolToDepthInfoMapping = new Map<string, LocalDepthInfo>()
 
   reset(symbols: readonly string[] | undefined) {
-    this._symbolToDepthInfoMapping.reset(symbols)
+    resetSymbolState(this._symbolToDepthInfoMapping, symbols)
   }
 
   canHandle(message: BitstampMessage) {

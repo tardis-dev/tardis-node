@@ -499,11 +499,6 @@ class OkexV5LiquidationsMapper implements Mapper<OKEX_EXCHANGES, Liquidation> {
   private _isFirstMessage = true
   constructor(private readonly _exchange: Exchange) {}
 
-  // The channel is exchange-wide: a restart sends its recent liquidations again, whichever symbols are named.
-  reset() {
-    this._isFirstMessage = true
-  }
-
   canHandle(message: any) {
     if (message.event !== undefined || message.arg === undefined) {
       return false

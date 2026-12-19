@@ -1,7 +1,7 @@
 import { debug } from '../debug.ts'
-import { CircularBuffer, upperCaseSymbols } from '../handy.ts'
+import { CircularBuffer, resetSymbolState, upperCaseSymbols } from '../handy.ts'
 import { BookChange, DerivativeTicker, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper, SymbolStateMap } from './mapper.ts'
+import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, isRealTime, mapper } from './registry.ts'
 
 import {
@@ -62,10 +62,10 @@ export class MexcFuturesTradesMapper implements Mapper<'mexc-futures', Trade> {
 }
 
 export class MexcFuturesBookChangeMapper implements Mapper<'mexc-futures', BookChange> {
-  private readonly symbolDepthInfo = new SymbolStateMap<MexcFuturesDepthInfo>()
+  private readonly symbolDepthInfo = new Map<string, MexcFuturesDepthInfo>()
 
   reset(symbols: readonly string[] | undefined) {
-    this.symbolDepthInfo.reset(symbols)
+    resetSymbolState(this.symbolDepthInfo, symbols)
   }
 
   private readonly ignoreBookSnapshotOverlapError: boolean

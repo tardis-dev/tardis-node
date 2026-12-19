@@ -1,7 +1,7 @@
 import { debug } from '../debug.ts'
-import { asQuoteSideOrUndefined, CircularBuffer, upperCaseSymbols } from '../handy.ts'
+import { asQuoteSideOrUndefined, CircularBuffer, resetSymbolState, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookPriceLevel, BookTicker, Trade } from '../types.ts'
-import { Mapper, SymbolStateMap } from './mapper.ts'
+import { Mapper } from './mapper.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
 
 export const mexcMappers = exchangeMappers({
@@ -43,10 +43,10 @@ export class MexcTradesMapper implements Mapper<'mexc', Trade> {
 export class MexcBookChangeMapper implements Mapper<'mexc', BookChange> {
   private readonly channel = 'spot@public.aggre.depth.v3.api.pb@10ms'
   private readonly snapshotChannel = 'spot@public.aggre.depth.snapshot.v3.api.pb@10ms'
-  private readonly symbolDepthInfo = new SymbolStateMap<MexcDepthInfo>()
+  private readonly symbolDepthInfo = new Map<string, MexcDepthInfo>()
 
   reset(symbols: readonly string[] | undefined) {
-    this.symbolDepthInfo.reset(symbols)
+    resetSymbolState(this.symbolDepthInfo, symbols)
   }
 
   private readonly ignoreBookSnapshotOverlapError: boolean

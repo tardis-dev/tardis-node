@@ -1,5 +1,6 @@
+import { resetSymbolState } from '../handy.ts'
 import { BookChange, BookPriceLevel, BookTicker, DerivativeTicker, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper, SymbolStateMap } from './mapper.ts'
+import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 const HYPERLIQUID_FAST_BOOK_SWITCH_DATE = new Date('2026-06-17T00:00:00.000Z')
@@ -126,10 +127,10 @@ class HyperliquidBookChangeMapper implements Mapper<'hyperliquid', BookChange> {
 }
 
 class HyperliquidL2BookChangeMapper implements Mapper<'hyperliquid', BookChange> {
-  private readonly _books = new SymbolStateMap<HyperliquidL2Book>()
+  private readonly _books = new Map<string, HyperliquidL2Book>()
 
   reset(symbols: readonly string[] | undefined) {
-    this._books.reset(symbols)
+    resetSymbolState(this._books, symbols)
   }
 
   canHandle(message: HyperliquidL2Message) {

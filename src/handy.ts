@@ -1203,3 +1203,18 @@ export const fromMicroSecondsToDate = (micros: number) => {
 export function onlyUnique(value: string, index: number, array: string[]) {
   return array.indexOf(value) === index
 }
+
+/** Forgets a mapper's per-symbol state for the given symbols, compared ignoring case; all of it when none are given. */
+export function resetSymbolState(state: Map<string, unknown> | Set<string>, symbols: readonly string[] | undefined) {
+  if (symbols === undefined) {
+    state.clear()
+    return
+  }
+
+  const resetSymbols = new Set(symbols.map((symbol) => symbol.toUpperCase()))
+  for (const key of state.keys()) {
+    if (resetSymbols.has(key.toUpperCase())) {
+      state.delete(key)
+    }
+  }
+}

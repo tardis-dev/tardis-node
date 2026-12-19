@@ -580,6 +580,10 @@ function matchDisconnectMarker(
         return { symbols: undefined }
       }
       for (const symbol of entry.symbols) {
+        // Phemex spot sOLUSDT is left out of normalized output, where its name would read as the perpetual SOLUSDT.
+        if (exchange === 'phemex' && symbol === 'sOLUSDT') {
+          continue
+        }
         if (!filter.symbols?.length || filter.symbols.some((filterSymbol) => sameSymbol(filterSymbol, symbol))) {
           symbols.add(symbol)
         }

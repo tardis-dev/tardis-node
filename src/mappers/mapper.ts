@@ -23,8 +23,8 @@ export type Mapper<T extends Exchange, U extends NormalizedData> = {
 
   /**
    * Forgets what the mapper remembers about the given symbols, so that for them it behaves as a freshly created mapper.
-   * `undefined` means every symbol. Replay calls it when a recorded disconnect marker restarts some of the mapper's
-   * streams: the symbols are the exchange-native names from the marker (as `getFilters` produces them), so compare them
+   * `undefined` means every symbol. Replay calls it when a recorded disconnect marker names a channel from
+   * `getFilters`: the symbols are the exchange-native names from the marker (as `getFilters` produces them), so compare them
    * ignoring case. Implement it only when remembered per-symbol state would misread a restarted stream.
    */
   reset?: (symbols: readonly string[] | undefined) => void
@@ -34,23 +34,6 @@ export type MapperFactory<T extends Exchange, U extends NormalizedData> = ((exch
   getLatest?: (exchange: T) => Mapper<T, U>
   getSwitchDates?: (exchange: T) => readonly Date[]
   dataType?: U['type']
-}
-
-/** Per-symbol mapper state that `Mapper.reset` can forget. Keys keep the mapper's own casing. */
-export class SymbolStateMap<T> extends Map<string, T> {
-  reset(symbols: readonly string[] | undefined) {
-    if (symbols === undefined) {
-      this.clear()
-      return
-    }
-
-    const resetSymbols = new Set(symbols.map((symbol) => symbol.toUpperCase()))
-    for (const key of this.keys()) {
-      if (resetSymbols.has(key.toUpperCase())) {
-        this.delete(key)
-      }
-    }
-  }
 }
 
 export class PendingTickerInfoHelper {

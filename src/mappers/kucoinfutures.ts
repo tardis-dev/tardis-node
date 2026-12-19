@@ -4,10 +4,11 @@ import {
   asPositiveNumberOrUndefined,
   asQuoteSideOrUndefined,
   CircularBuffer,
+  resetSymbolState,
   upperCaseSymbols
 } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper, SymbolStateMap } from './mapper.ts'
+import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
 
 export const kucoinFuturesMappers = exchangeMappers({
@@ -56,10 +57,10 @@ class KucoinFuturesTradesMapper implements Mapper<'kucoin-futures', Trade> {
 }
 
 class KucoinFuturesBookChangeMapper implements Mapper<'kucoin-futures', BookChange> {
-  protected readonly symbolToDepthInfoMapping = new SymbolStateMap<LocalDepthInfo>()
+  protected readonly symbolToDepthInfoMapping = new Map<string, LocalDepthInfo>()
 
   reset(symbols: readonly string[] | undefined) {
-    this.symbolToDepthInfoMapping.reset(symbols)
+    resetSymbolState(this.symbolToDepthInfoMapping, symbols)
   }
 
   private readonly ignoreBookSnapshotOverlapError: boolean

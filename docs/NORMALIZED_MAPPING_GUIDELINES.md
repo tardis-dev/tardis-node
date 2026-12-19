@@ -6,6 +6,7 @@ Use these rules to map exchange messages to [normalized types](../src/types.ts).
 
 - Map a field only when exchange documentation or recordings confirm it has the same meaning, unit and time horizon as the normalized field after conversion. Preserve identifiers exactly.
 - Use exchange event time for `timestamp`. Fall back to `localTimestamp` when needed and always preserve the original receipt time.
+- When the mapper keeps per-symbol state that would misread a stream restarted alone, implement `reset(symbols)` with `resetSymbolState`; see [historical disconnects](../ARCHITECTURE.md#historical-disconnects).
 - Select the feed version by date. Keep incompatible formats in separate mappers. Add fallbacks or conversions only for verified feed variants.
 - When combining channels, define which messages update state, which can emit rows and which supply the timestamp. Check for stale values and time regressions at startup and after reconnects.
 - For existing integrations, verify units, missing values and instrument coverage in the mapper and in recordings. CSV availability can differ from Node output. Document exceptions in the mapper.
@@ -52,4 +53,3 @@ When a message includes both option quotes and implied volatility (IV), omit bid
 - For separate snapshot and delta channels, request both. Buffer deltas until the snapshot arrives. Apply newer deltas in order, then emit one snapshot with the snapshot message’s `localTimestamp`. Never replay buffered deltas separately.
 - A delta-only feed needs a snapshot source before it can support `normalizeBookChanges`. Verify REST or generated snapshots against recordings. Use the deepest documented snapshot that overlaps the buffered deltas without causing rate limits or excessive retries.
 - Keep every valid level change, even if its timestamp is missing or invalid. Use the receipt time or last valid timestamp. Skip only updates superseded by a snapshot or verified to be unrelated to the book. Explain skips in the mapper. Avoid repeating the recorder’s sequence checks during replay.
-- When the mapper keeps per-symbol state that would misread a restarted stream, keep it in a `SymbolStateMap` and implement `reset(symbols)`; see [historical disconnects](../ARCHITECTURE.md#historical-disconnects).

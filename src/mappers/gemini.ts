@@ -1,6 +1,6 @@
-import { asQuoteSideOrUndefined, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
+import { asQuoteSideOrUndefined, fromMicroSecondsToDate, resetSymbolState, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, Trade } from '../types.ts'
-import { Mapper, SymbolStateMap } from './mapper.ts'
+import { Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 const GEMINI_V3_API_SWITCH_DATE = new Date('2026-07-24T00:00:00.000Z')
@@ -129,10 +129,10 @@ class GeminiV3TradesMapper implements Mapper<'gemini', Trade> {
 }
 
 class GeminiV3BookChangeMapper implements Mapper<'gemini', BookChange> {
-  private readonly symbolsWithSnapshot = new SymbolStateMap<true>()
+  private readonly symbolsWithSnapshot = new Set<string>()
 
   reset(symbols: readonly string[] | undefined) {
-    this.symbolsWithSnapshot.reset(symbols)
+    resetSymbolState(this.symbolsWithSnapshot, symbols)
   }
 
   canHandle(message: GeminiV3DepthUpdate) {
@@ -160,7 +160,7 @@ class GeminiV3BookChangeMapper implements Mapper<'gemini', BookChange> {
     // With snapshot=-1 Gemini sends a full book as the first depthUpdate per symbol on a new connection.
     // A historical replay started mid-connection cannot distinguish that snapshot from a delta using the payload alone.
     const isSnapshot = this.symbolsWithSnapshot.has(symbol) === false
-    this.symbolsWithSnapshot.set(symbol, true)
+    this.symbolsWithSnapshot.add(symbol)
     return isSnapshot
   }
 

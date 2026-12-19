@@ -3,11 +3,12 @@ import {
   asNumberOrUndefined,
   asPositiveNumberOrUndefined,
   asQuoteSideOrUndefined,
+  resetSymbolState,
   upperCaseSymbols
 } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { BybitSpotBookChangeMapper, BybitSpotBookTickerMapper, BybitSpotTradesMapper } from './bybitspot.ts'
-import { Mapper, PendingTickerInfoHelper, SymbolStateMap } from './mapper.ts'
+import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 const BYBIT_V5_API_SWITCH_DATE = new Date('2023-04-05T00:00:00.000Z')
@@ -146,17 +147,20 @@ class BybitV5BookChangeMapper implements Mapper<'bybit' | 'bybit-spot' | 'bybit-
 }
 
 class BybitV5BookTickerMapper implements Mapper<'bybit' | 'bybit-spot', BookTicker> {
-  private readonly _snapshots = new SymbolStateMap<{
-    askAmount: number | undefined
-    askPrice: number | undefined
-    bidPrice: number | undefined
-    bidAmount: number | undefined
-  }>()
+  private readonly _snapshots = new Map<
+    string,
+    {
+      askAmount: number | undefined
+      askPrice: number | undefined
+      bidPrice: number | undefined
+      bidAmount: number | undefined
+    }
+  >()
 
   constructor(protected readonly _exchange: Exchange) {}
 
   reset(symbols: readonly string[] | undefined) {
-    this._snapshots.reset(symbols)
+    resetSymbolState(this._snapshots, symbols)
   }
 
   canHandle(message: BybitV5OrderBookMessage) {
