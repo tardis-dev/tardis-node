@@ -5584,7 +5584,7 @@ describe('mappers', () => {
       )
     )
 
-    // From 2025-10-22 08:19 UTC predicted_funding_rate repeats funding_rate.
+    // Since 2025-10-22 08:18:12 UTC predicted_funding_rate repeats funding_rate.
     deltaMapper = createMapper('delta', new Date('2025-10-22T08:17:00.000Z'))
     snapshot(
       deltaMapper.map(
