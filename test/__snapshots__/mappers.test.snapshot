@@ -1596,6 +1596,46 @@ exports[`map bybit spot messages 11`] = `
 ]
 `;
 
+exports[`map bybit spot messages 12`] = `
+[]
+`;
+
+exports[`map bybit spot messages 13`] = `
+[]
+`;
+
+exports[`map bybit spot messages 14`] = `
+[
+  {
+    "type": "book_ticker",
+    "symbol": "ETHUSDT",
+    "exchange": "bybit-spot",
+    "askAmount": 3.02656,
+    "askPrice": 3539.22,
+    "bidPrice": 3539.21,
+    "bidAmount": 0.73809,
+    "timestamp": "2024-06-15T12:00:00.894Z",
+    "localTimestamp": "2024-06-15T12:00:00.938Z"
+  }
+]
+`;
+
+exports[`map bybit spot messages 15`] = `
+[
+  {
+    "type": "book_ticker",
+    "symbol": "ETHUSDT",
+    "exchange": "bybit-spot",
+    "askAmount": 2.85296,
+    "askPrice": 3539.22,
+    "bidPrice": 3539.21,
+    "bidAmount": 0.73809,
+    "timestamp": "2024-06-15T12:00:00.904Z",
+    "localTimestamp": "2024-06-15T12:00:00.951Z"
+  }
+]
+`;
+
 exports[`map bybit spot messages 2`] = `
 []
 `;

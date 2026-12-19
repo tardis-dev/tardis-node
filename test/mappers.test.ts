@@ -11135,6 +11135,55 @@ test('map bybit spot messages', () => {
     const mappedMessages = bybitSpotMapper.map(message, new Date('2023-04-05T00:00:59.4642130Z'))
     snapshot(mappedMessages)
   }
+
+  // A replay from 12:00 starts without a snapshot: the first delta with both sides starts the book ticker.
+  const midDayOrderBook1Messages: [string, unknown][] = [
+    [
+      '2024-06-15T12:00:00.3020083Z',
+      {
+        topic: 'orderbook.1.ETHUSDT',
+        ts: 1718452800265,
+        type: 'delta',
+        data: { s: 'ETHUSDT', b: [], a: [['3539.22', '5.06357']], u: 23719519, seq: 42235243765 },
+        cts: 1718452800260
+      }
+    ],
+    [
+      '2024-06-15T12:00:00.3217425Z',
+      {
+        topic: 'orderbook.1.ETHUSDT',
+        ts: 1718452800285,
+        type: 'delta',
+        data: { s: 'ETHUSDT', b: [['3539.21', '0.23809']], a: [], u: 23719520, seq: 42235243819 },
+        cts: 1718452800283
+      }
+    ],
+    [
+      '2024-06-15T12:00:00.9386530Z',
+      {
+        topic: 'orderbook.1.ETHUSDT',
+        ts: 1718452800894,
+        type: 'delta',
+        data: { s: 'ETHUSDT', b: [['3539.21', '0.73809']], a: [['3539.22', '3.02656']], u: 23719521, seq: 42235244374 },
+        cts: 1718452800888
+      }
+    ],
+    [
+      '2024-06-15T12:00:00.9513720Z',
+      {
+        topic: 'orderbook.1.ETHUSDT',
+        ts: 1718452800904,
+        type: 'delta',
+        data: { s: 'ETHUSDT', b: [], a: [['3539.22', '2.85296']], u: 23719522, seq: 42235244390 },
+        cts: 1718452800902
+      }
+    ]
+  ]
+  bybitSpotMapper = createMapper('bybit-spot', new Date('2024-06-15T12:00:00.000Z'))
+
+  for (const [localTimestamp, message] of midDayOrderBook1Messages) {
+    snapshot(bybitSpotMapper.map(message, new Date(localTimestamp)))
+  }
 })
 
 test('map crypto-com messages', () => {

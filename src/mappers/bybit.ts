@@ -146,14 +146,7 @@ class BybitV5BookChangeMapper implements Mapper<'bybit' | 'bybit-spot' | 'bybit-
 }
 
 class BybitV5BookTickerMapper implements Mapper<'bybit' | 'bybit-spot', BookTicker> {
-  private _snapshots: {
-    [key: string]: {
-      askAmount: number | undefined
-      askPrice: number | undefined
-      bidPrice: number | undefined
-      bidAmount: number | undefined
-    }
-  } = {}
+  private readonly _quotes = new Map<string, { ask: QuoteSide; bid: QuoteSide }>()
 
   constructor(protected readonly _exchange: Exchange) {}
 
@@ -175,44 +168,45 @@ class BybitV5BookTickerMapper implements Mapper<'bybit' | 'bybit-spot', BookTick
   }
 
   *map(message: BybitV5OrderBookMessage, localTimestamp: Date) {
-    const bestAsk = message.data.a.filter((ask) => ask[1] != '0')[0]
-    const bestBid = message.data.b.filter((bid) => bid[1] != '0')[0]
+    // Until late March 2025 orderbook.1 sent deltas: an omitted side is unchanged and a "0" size removes the level.
+    // Snapshots come only on subscribe (linear and inverse also after 3 s without changes), so a replay that starts later
+    // begins with the first delta carrying both sides.
+    const { s: symbol, a: asks, b: bids } = message.data
+    const previous = this._quotes.get(symbol)
+    const isSnapshot = message.type === 'snapshot'
+    const ask = isSnapshot || asks.length > 0 ? firstQuoteSide(asks) : previous?.ask
+    const bid = isSnapshot || bids.length > 0 ? firstQuoteSide(bids) : previous?.bid
 
-    if (message.type === 'snapshot') {
-      this._snapshots[message.data.s] = {
-        askAmount: bestAsk !== undefined ? Number(bestAsk[1]) : undefined,
-        askPrice: bestAsk !== undefined ? Number(bestAsk[0]) : undefined,
-        bidPrice: bestBid !== undefined ? Number(bestBid[0]) : undefined,
-        bidAmount: bestBid !== undefined ? Number(bestBid[1]) : undefined
-      }
-    }
-
-    const matchingSnapshot = this._snapshots[message.data.s]
-    if (!matchingSnapshot) {
+    if (isSnapshot === false && previous === undefined && (ask === undefined || bid === undefined)) {
       return
     }
 
-    const bookTicker: BookTicker = {
+    this._quotes.set(symbol, { ask, bid })
+
+    yield {
       type: 'book_ticker',
-      symbol: message.data.s,
+      symbol,
       exchange: this._exchange,
-      askAmount: bestAsk !== undefined ? Number(bestAsk[1]) : matchingSnapshot.askAmount,
-      askPrice: bestAsk !== undefined ? Number(bestAsk[0]) : matchingSnapshot.askPrice,
-      bidPrice: bestBid !== undefined ? Number(bestBid[0]) : matchingSnapshot.bidPrice,
-      bidAmount: bestBid !== undefined ? Number(bestBid[1]) : matchingSnapshot.bidAmount,
+      askAmount: ask?.amount,
+      askPrice: ask?.price,
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
       timestamp: new Date(message.ts),
-      localTimestamp: localTimestamp
-    }
-
-    this._snapshots[message.data.s] = {
-      askAmount: bookTicker.askAmount,
-      askPrice: bookTicker.askPrice,
-      bidPrice: bookTicker.bidPrice,
-      bidAmount: bookTicker.bidAmount
-    }
-
-    yield bookTicker
+      localTimestamp
+    } as const
   }
+}
+
+type QuoteSide = ReturnType<typeof asQuoteSideOrUndefined>
+
+function firstQuoteSide(levels: [string, string][]) {
+  for (const [price, amount] of levels) {
+    const side = asQuoteSideOrUndefined(price, amount)
+    if (side !== undefined) {
+      return side
+    }
+  }
+  return undefined
 }
 
 class BybitV5DerivativeTickerMapper implements Mapper<'bybit', DerivativeTicker> {
