@@ -123,27 +123,18 @@ export type Liquidation = {
   readonly localTimestamp: Date
 }
 
-export type DisconnectReason = 'connection_error' | 'sequence_gap' | 'scheduled_refresh'
-
-export type DisconnectScope = {
-  readonly channels: readonly string[]
-  readonly symbols?: readonly string[]
-}
-
-export type ScopedDisconnectMessage = {
-  readonly tardisType: 'disconnect'
-  readonly reason?: DisconnectReason | (string & {})
-  readonly scope: readonly DisconnectScope[]
-}
-
 export type Disconnect = {
   readonly type: 'disconnect'
   readonly exchange: Exchange
   readonly localTimestamp: Date
+  /**
+   * Restarted symbols, as the exchange-native names recorded in the disconnect marker (compare them with normalized
+   * `symbol` ignoring case); `undefined` means every symbol.
+   */
   readonly symbols: string[] | undefined
-  readonly reason?: ScopedDisconnectMessage['reason']
-  readonly scope?: readonly DisconnectScope[]
-  readonly dataTypes?: readonly NormalizedData['type'][]
+  /** Normalized data type whose stream restarted; `undefined` means every data type. */
+  readonly dataType?: string
+  readonly reason?: 'connection_error' | 'sequence_gap' | 'scheduled_refresh'
 }
 
 export type TradeBar = {

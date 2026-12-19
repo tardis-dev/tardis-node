@@ -1,7 +1,7 @@
 import { debug } from '../debug.ts'
 import { asPositiveNumberOrUndefined, asQuoteSideOrUndefined, CircularBuffer, fromMicroSecondsToDate, lowerCaseSymbols } from '../handy.ts'
-import { BookChange, BookTicker, DerivativeTicker, DisconnectScope, Exchange, FilterForExchange, Liquidation, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper, resetSymbolState } from './mapper.ts'
+import { BookChange, BookTicker, DerivativeTicker, Exchange, FilterForExchange, Liquidation, Trade } from '../types.ts'
+import { Mapper, PendingTickerInfoHelper, SymbolStateMap } from './mapper.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
 
 // https://github.com/binance-exchange/binance-official-api-docs/blob/master/web-socket-streams.md
@@ -104,12 +104,10 @@ class BinanceBookChangeMapper implements Mapper<
   'binance' | 'binance-jersey' | 'binance-us' | 'binance-futures' | 'binance-delivery',
   BookChange
 > {
-  protected readonly symbolToDepthInfoMapping: {
-    [key: string]: LocalDepthInfo
-  } = {}
+  protected readonly symbolToDepthInfoMapping = new SymbolStateMap<LocalDepthInfo>()
 
-  reset(scope: readonly DisconnectScope[]) {
-    resetSymbolState(this.symbolToDepthInfoMapping, scope)
+  reset(symbols: readonly string[] | undefined) {
+    this.symbolToDepthInfoMapping.reset(symbols)
   }
 
   constructor(
@@ -147,13 +145,13 @@ class BinanceBookChangeMapper implements Mapper<
   *map(message: BinanceResponse<BinanceDepthData | BinanceDepthSnapshotData>, localTimestamp: Date) {
     const symbol = message.stream.split('@')[0].toUpperCase()
 
-    if (this.symbolToDepthInfoMapping[symbol] === undefined) {
-      this.symbolToDepthInfoMapping[symbol] = {
+    if (this.symbolToDepthInfoMapping.get(symbol) === undefined) {
+      this.symbolToDepthInfoMapping.set(symbol, {
         bufferedUpdates: new CircularBuffer<BinanceDepthData>(2000)
-      }
+      })
     }
 
-    const symbolDepthInfo = this.symbolToDepthInfoMapping[symbol]
+    const symbolDepthInfo = this.symbolToDepthInfoMapping.get(symbol)!
     const snapshotAlreadyProcessed = symbolDepthInfo.snapshotProcessed
 
     // first check if received message is snapshot and process it as such if it is
@@ -211,7 +209,7 @@ class BinanceBookChangeMapper implements Mapper<
   protected mapBookDepthUpdate(binanceDepthUpdateData: BinanceDepthData, localTimestamp: Date): BookChange | undefined {
     // we can safely assume here that depthContext and lastUpdateId aren't null here as this is method only works
     // when we've already processed the snapshot
-    const depthContext = this.symbolToDepthInfoMapping[binanceDepthUpdateData.s]!
+    const depthContext = this.symbolToDepthInfoMapping.get(binanceDepthUpdateData.s)!
     const lastUpdateId = depthContext.lastUpdateId!
 
     // Drop any event where u is <= lastUpdateId in the snapshot
@@ -273,7 +271,7 @@ class BinanceFuturesBookChangeMapper extends BinanceBookChangeMapper implements 
   protected mapBookDepthUpdate(binanceDepthUpdateData: BinanceFuturesDepthData, localTimestamp: Date): BookChange | undefined {
     // we can safely assume here that depthContext and lastUpdateId aren't null here as this is method only works
     // when we've already processed the snapshot
-    const depthContext = this.symbolToDepthInfoMapping[binanceDepthUpdateData.s]!
+    const depthContext = this.symbolToDepthInfoMapping.get(binanceDepthUpdateData.s)!
     const lastUpdateId = depthContext.lastUpdateId!
 
     // based on https://binanceapitest.github.io/Binance-Futures-API-doc/wss/#how-to-manage-a-local-order-book-correctly

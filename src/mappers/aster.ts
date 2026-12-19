@@ -1,7 +1,7 @@
 import { debug } from '../debug.ts'
 import { asQuoteSideOrUndefined, CircularBuffer, lowerCaseSymbols } from '../handy.ts'
-import { BookChange, BookTicker, DerivativeTicker, DisconnectScope, Liquidation, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper, resetSymbolState } from './mapper.ts'
+import { BookChange, BookTicker, DerivativeTicker, Liquidation, Trade } from '../types.ts'
+import { Mapper, PendingTickerInfoHelper, SymbolStateMap } from './mapper.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
 
 export const asterMappers = exchangeMappers({
@@ -69,11 +69,12 @@ class AsterTradesMapper implements Mapper<'aster' | 'aster-futures', Trade> {
 }
 
 class AsterBookChangeMapper implements Mapper<'aster' | 'aster-futures', BookChange> {
-  protected readonly symbolToDepthInfoMapping: { [key: string]: LocalDepthInfo } = {}
+  protected readonly symbolToDepthInfoMapping = new SymbolStateMap<LocalDepthInfo>()
 
-  reset(scope: readonly DisconnectScope[]) {
-    resetSymbolState(this.symbolToDepthInfoMapping, scope)
+  reset(symbols: readonly string[] | undefined) {
+    this.symbolToDepthInfoMapping.reset(symbols)
   }
+
   protected readonly ignoreBookSnapshotOverlapError: boolean
 
   constructor(
@@ -97,13 +98,13 @@ class AsterBookChangeMapper implements Mapper<'aster' | 'aster-futures', BookCha
   *map({ stream, data }: AsterMessage<AsterDepthData | AsterDepthSnapshotData>, localTimestamp: Date) {
     const symbol = stream.split('@')[0].toUpperCase()
 
-    if (this.symbolToDepthInfoMapping[symbol] === undefined) {
-      this.symbolToDepthInfoMapping[symbol] = {
+    if (this.symbolToDepthInfoMapping.get(symbol) === undefined) {
+      this.symbolToDepthInfoMapping.set(symbol, {
         bufferedUpdates: new CircularBuffer<AsterDepthData>(2000)
-      }
+      })
     }
 
-    const symbolDepthInfo = this.symbolToDepthInfoMapping[symbol]
+    const symbolDepthInfo = this.symbolToDepthInfoMapping.get(symbol)!
 
     if (data.lastUpdateId !== undefined) {
       if (symbolDepthInfo.snapshotProcessed) {
@@ -148,7 +149,7 @@ class AsterBookChangeMapper implements Mapper<'aster' | 'aster-futures', BookCha
   }
 
   protected mapBookDepthUpdate(depthUpdateData: AsterDepthData, localTimestamp: Date): BookChange | undefined {
-    const depthContext = this.symbolToDepthInfoMapping[depthUpdateData.s]!
+    const depthContext = this.symbolToDepthInfoMapping.get(depthUpdateData.s)!
     const lastUpdateId = depthContext.lastUpdateId!
 
     if (this.isOutdatedDepthUpdate(depthUpdateData, lastUpdateId)) {

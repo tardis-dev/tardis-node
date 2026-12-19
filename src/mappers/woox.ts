@@ -1,6 +1,6 @@
 import { asPositiveNumberOrUndefined, asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
-import { BookChange, BookTicker, DerivativeTicker, DisconnectScope, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper, resetSymbolState } from './mapper.ts'
+import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
+import { Mapper, PendingTickerInfoHelper, SymbolStateMap } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 const WOOX_V3_SWITCH_DATE = new Date('2026-06-29T22:02:00.000Z')
@@ -208,10 +208,10 @@ class WooxBookChangeMapper implements Mapper<'woo-x', BookChange> {
 }
 
 class WooxV3BookChangeMapper implements Mapper<'woo-x', BookChange> {
-  private readonly _symbolToDepthInfoMapping: { [key: string]: WooxV3LocalDepthInfo } = {}
+  private readonly _symbolToDepthInfoMapping = new SymbolStateMap<WooxV3LocalDepthInfo>()
 
-  reset(scope: readonly DisconnectScope[]) {
-    resetSymbolState(this._symbolToDepthInfoMapping, scope)
+  reset(symbols: readonly string[] | undefined) {
+    this._symbolToDepthInfoMapping.reset(symbols)
   }
 
   canHandle(message: WooxV3OrderbookMessage | WooxV3OrderbookupdateMessage) {
@@ -246,13 +246,13 @@ class WooxV3BookChangeMapper implements Mapper<'woo-x', BookChange> {
       const symbol = message.data.s ?? message.topic.split('@')[1]
       const timestamp = message.data.ts ?? message.ts
 
-      if (this._symbolToDepthInfoMapping[symbol] === undefined) {
-        this._symbolToDepthInfoMapping[symbol] = {
+      if (this._symbolToDepthInfoMapping.get(symbol) === undefined) {
+        this._symbolToDepthInfoMapping.set(symbol, {
           bufferedUpdates: []
-        }
+        })
       }
 
-      const symbolDepthInfo = this._symbolToDepthInfoMapping[symbol]
+      const symbolDepthInfo = this._symbolToDepthInfoMapping.get(symbol)!
 
       yield {
         type: 'book_change',
@@ -280,13 +280,13 @@ class WooxV3BookChangeMapper implements Mapper<'woo-x', BookChange> {
 
     const symbol = message.data.s
 
-    if (this._symbolToDepthInfoMapping[symbol] === undefined) {
-      this._symbolToDepthInfoMapping[symbol] = {
+    if (this._symbolToDepthInfoMapping.get(symbol) === undefined) {
+      this._symbolToDepthInfoMapping.set(symbol, {
         bufferedUpdates: []
-      }
+      })
     }
 
-    const symbolDepthInfo = this._symbolToDepthInfoMapping[symbol]
+    const symbolDepthInfo = this._symbolToDepthInfoMapping.get(symbol)!
     const snapshotAlreadyProcessed = symbolDepthInfo.snapshotProcessed
 
     if (snapshotAlreadyProcessed) {

@@ -1,5 +1,5 @@
 import { upperCaseSymbols } from '../handy.ts'
-import type { BookChange, DerivativeTicker, DisconnectScope, Trade } from '../types.ts'
+import type { BookChange, DerivativeTicker, Trade } from '../types.ts'
 import { type Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { MexcFuturesBookChangeMapper, type MexcFuturesDepthLevel, type MexcFuturesDepthSnapshotMessage } from './mexcfutures.ts'
 import type { decodeMexcFuturesProtobufMessage } from '../realtimefeeds/mexcfuturesprotobuf.ts'
@@ -34,8 +34,8 @@ export class MexcFuturesProtobufTradesMapper implements Mapper<'mexc-futures', T
 export class MexcFuturesProtobufBookChangeMapper implements Mapper<'mexc-futures', BookChange> {
   private readonly bookMapper: MexcFuturesBookChangeMapper
 
-  reset(scope: readonly DisconnectScope[]) {
-    this.bookMapper.reset(scope)
+  reset(symbols: readonly string[] | undefined) {
+    this.bookMapper.reset(symbols)
   }
 
   constructor(options: { ignoreBookSnapshotOverlapError: boolean }) {

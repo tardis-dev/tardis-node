@@ -1141,13 +1141,13 @@ describe('compute disconnects', () => {
     )
   }
 
-  test('trades reset only the affected bar', () =>
-    check({ ...disconnect, scope: [{ channels: ['trades'], symbols: [eth.symbol] }], dataTypes: ['trade'] }, [btc, other], streams))
-  test('books reset only the affected named book', () =>
-    check({ ...disconnect, scope: [{ channels: ['books'], symbols: [eth.symbol] }], dataTypes: ['book_change'] }, streams, [btc, other]))
-  test('whole-channel gaps preserve other sources and exchanges', () =>
-    check({ ...disconnect, symbols: undefined, scope: [{ channels: ['books'] }], dataTypes: ['book_change'] }, streams, [other]))
-  test('custom scoped gaps without data types reset all sources for that symbol', () =>
-    check({ ...disconnect, scope: [{ channels: ['custom'], symbols: [eth.symbol] }] }, [btc, other], [btc, other]))
-  test('legacy gaps reset all streams on the exchange even when symbols are present', () => check(disconnect, [other], [other]))
+  // Disconnect symbols are exchange-native names, so casing differs from the normalized symbol.
+  test('trade gaps reset only the affected bar', () =>
+    check({ ...disconnect, symbols: ['eth-usdt'], dataType: 'trade' }, [btc, other], streams))
+  test('book gaps reset only the affected named book', () => check({ ...disconnect, dataType: 'book_change' }, streams, [btc, other]))
+  test('whole-channel gaps preserve other data types and exchanges', () =>
+    check({ ...disconnect, symbols: undefined, dataType: 'book_change' }, streams, [other]))
+  test('gaps without a data type reset every computable of the symbol', () => check(disconnect, [btc, other], [btc, other]))
+  test('gaps without symbols or a data type reset the exchange', () => check({ ...disconnect, symbols: undefined }, [other], [other]))
+  test('real-time gaps for all requested symbols reset the exchange', () => check({ ...disconnect, symbols: [] }, [other], [other]))
 })

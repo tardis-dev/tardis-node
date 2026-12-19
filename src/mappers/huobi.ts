@@ -6,18 +6,8 @@ import {
   CircularBuffer,
   upperCaseSymbols
 } from '../handy.ts'
-import {
-  BookChange,
-  BookTicker,
-  DerivativeTicker,
-  DisconnectScope,
-  Exchange,
-  FilterForExchange,
-  Liquidation,
-  OptionSummary,
-  Trade
-} from '../types.ts'
-import { Mapper, PendingTickerInfoHelper, resetSymbolState } from './mapper.ts'
+import { BookChange, BookTicker, DerivativeTicker, Exchange, FilterForExchange, Liquidation, OptionSummary, Trade } from '../types.ts'
+import { Mapper, PendingTickerInfoHelper, SymbolStateMap } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 // https://huobiapi.github.io/docs/spot/v1/en/#websocket-market-data
@@ -158,9 +148,11 @@ function isSnapshot(message: HuobiMBPDataMessage | HuobiMBPSnapshot): message is
 }
 
 class HuobiMBPBookChangeMapper implements Mapper<'huobi', BookChange> {
-  protected readonly symbolToMBPInfoMapping: {
-    [key: string]: MBPInfo
-  } = {}
+  protected readonly symbolToMBPInfoMapping = new SymbolStateMap<MBPInfo>()
+
+  reset(symbols: readonly string[] | undefined) {
+    this.symbolToMBPInfoMapping.reset(symbols)
+  }
 
   constructor(protected readonly _exchange: Exchange) {}
 
@@ -184,21 +176,16 @@ class HuobiMBPBookChangeMapper implements Mapper<'huobi', BookChange> {
     ]
   }
 
-  // Huobi spot mbp fetches a fresh snapshot on request, so pre-snapshot deltas after a scoped disconnect must buffer again.
-  reset(scope: readonly DisconnectScope[]) {
-    resetSymbolState(this.symbolToMBPInfoMapping, scope)
-  }
-
   *map(message: HuobiMBPDataMessage | HuobiMBPSnapshot, localTimestamp: Date) {
     const symbol = (isSnapshot(message) ? message.rep : message.ch).split('.')[1].toUpperCase()
 
-    if (this.symbolToMBPInfoMapping[symbol] === undefined) {
-      this.symbolToMBPInfoMapping[symbol] = {
+    if (this.symbolToMBPInfoMapping.get(symbol) === undefined) {
+      this.symbolToMBPInfoMapping.set(symbol, {
         bufferedUpdates: new CircularBuffer<HuobiMBPDataMessage>(20)
-      }
+      })
     }
 
-    const mbpInfo = this.symbolToMBPInfoMapping[symbol]
+    const mbpInfo = this.symbolToMBPInfoMapping.get(symbol)!
     const snapshotAlreadyProcessed = mbpInfo.snapshotProcessed
 
     if (isSnapshot(message)) {

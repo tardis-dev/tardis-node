@@ -58,9 +58,10 @@ export function compute<T extends ComputableFactory<any>[], U extends Normalized
 type ComputablesByDataType = { [dataType: string]: Computable<any>[] }
 
 type SymbolComputables = {
-  symbol: string
-  instances: Computable<any>[]
-  byType: ComputablesByDataType
+  // Kept apart from the map key, which can carry the message name.
+  readonly symbol: string
+  readonly computables: Computable<any>[]
+  readonly byDataType: ComputablesByDataType
 }
 
 class Computables {
@@ -78,43 +79,44 @@ class Computables {
     const symbolKey = message.name !== undefined ? `${message.symbol}:${message.name}` : message.symbol
     let entry = bySymbol.get(symbolKey)
     if (entry === undefined) {
-      const instances = this._factories.map((factory) => factory())
-      entry = { symbol: message.symbol, instances, byType: createComputablesMap(instances) }
+      entry = createSymbolComputables(
+        message.symbol,
+        this._factories.map((factory) => factory())
+      )
       bySymbol.set(symbolKey, entry)
     }
 
-    return entry.byType[message.type]
+    return entry.byDataType[message.type]
   }
 
-  reset({ exchange, scope, symbols, dataTypes }: Disconnect) {
-    if (scope === undefined || (symbols === undefined && dataTypes === undefined)) {
-      this._computables.delete(exchange)
+  // Resets the computables of the restarted symbols that consume the restarted data type; `undefined` means all.
+  reset({ exchange, symbols, dataType }: Disconnect) {
+    const bySymbol = this._computables.get(exchange)
+    if (bySymbol === undefined) {
       return
     }
 
-    const bySymbol = this._computables.get(exchange)
-    if (!bySymbol) return
-
-    // Keep the original symbol for named streams. Symbols themselves can contain ':'.
-    const affected = symbols && new Set(symbols)
+    // Real-time disconnects carry the requested symbols, where `[]` means all.
+    const resetSymbols = symbols?.length ? new Set(symbols.map((symbol) => symbol.toUpperCase())) : undefined
     for (const [key, entry] of bySymbol) {
-      if (affected && !affected.has(entry.symbol)) continue
-      if (dataTypes === undefined) {
+      if (resetSymbols !== undefined && !resetSymbols.has(entry.symbol.toUpperCase())) {
+        continue
+      }
+      if (dataType === undefined) {
         bySymbol.delete(key)
         continue
       }
 
-      // One instance may consume several types. Replace it once, in every source list.
-      let changed = false
-      entry.instances.forEach((instance, index) => {
-        if (instance.sourceDataTypes.some((type) => dataTypes.includes(type))) {
-          entry.instances[index] = this._factories[index]()
-          changed = true
-        }
-      })
-      if (changed) entry.byType = createComputablesMap(entry.instances)
+      const computables = entry.computables.map((computable, index) =>
+        computable.sourceDataTypes.includes(dataType) ? this._factories[index]() : computable
+      )
+      bySymbol.set(key, createSymbolComputables(entry.symbol, computables))
     }
   }
+}
+
+function createSymbolComputables(symbol: string, computables: Computable<any>[]): SymbolComputables {
+  return { symbol, computables, byDataType: createComputablesMap(computables) }
 }
 
 function createComputablesMap(computables: Computable<any>[]) {
