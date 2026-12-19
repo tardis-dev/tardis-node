@@ -5,7 +5,7 @@ import {
   type NumericInput,
   type NumericOptions
 } from '../handy.ts'
-import { DerivativeTicker, Exchange, FilterForExchange, NormalizedData } from '../types.ts'
+import { DerivativeTicker, DisconnectScope, Exchange, FilterForExchange, NormalizedData } from '../types.ts'
 
 export type Mapper<T extends Exchange, U extends NormalizedData> = {
   canHandle: (message: any) => boolean
@@ -20,11 +20,29 @@ export type Mapper<T extends Exchange, U extends NormalizedData> = {
    * channel-specific identifiers. Do not narrow them by instrument type; `map` decides output.
    */
   getFilters: (symbols?: string[]) => FilterForExchange[T][]
+
+  reset?: (scope: readonly DisconnectScope[]) => void
 }
 
 export type MapperFactory<T extends Exchange, U extends NormalizedData> = ((exchange: T, localTimestamp: Date) => Mapper<T, U>) & {
   getLatest?: (exchange: T) => Mapper<T, U>
   getSwitchDates?: (exchange: T) => readonly Date[]
+  dataType?: U['type']
+}
+
+export function resetSymbolState(state: Map<string, unknown> | Record<string, unknown>, scope: readonly DisconnectScope[]) {
+  for (const { symbols } of scope) {
+    if (symbols === undefined) {
+      if (state instanceof Map) state.clear()
+      else for (const key of Object.keys(state)) delete state[key]
+      return
+    }
+    for (const symbol of symbols) {
+      const key = symbol.toUpperCase()
+      if (state instanceof Map) state.delete(key)
+      else delete state[key]
+    }
+  }
 }
 
 export class PendingTickerInfoHelper {

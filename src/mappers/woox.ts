@@ -1,6 +1,6 @@
 import { asPositiveNumberOrUndefined, asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
-import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { BookChange, BookTicker, DerivativeTicker, DisconnectScope, Trade } from '../types.ts'
+import { Mapper, PendingTickerInfoHelper, resetSymbolState } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 const WOOX_V3_SWITCH_DATE = new Date('2026-06-29T22:02:00.000Z')
@@ -209,6 +209,10 @@ class WooxBookChangeMapper implements Mapper<'woo-x', BookChange> {
 
 class WooxV3BookChangeMapper implements Mapper<'woo-x', BookChange> {
   private readonly _symbolToDepthInfoMapping: { [key: string]: WooxV3LocalDepthInfo } = {}
+
+  reset(scope: readonly DisconnectScope[]) {
+    resetSymbolState(this._symbolToDepthInfoMapping, scope)
+  }
 
   canHandle(message: WooxV3OrderbookMessage | WooxV3OrderbookupdateMessage) {
     if (message.topic === undefined) {

@@ -1,6 +1,6 @@
 import { asQuoteSideOrUndefined, CircularBuffer, fromMicroSecondsToDate } from '../handy.ts'
-import { BookChange, BookTicker, DerivativeTicker, Liquidation, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { BookChange, BookTicker, DerivativeTicker, DisconnectScope, Liquidation, Trade } from '../types.ts'
+import { Mapper, PendingTickerInfoHelper, resetSymbolState } from './mapper.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
 
 export const backpackMappers = exchangeMappers({
@@ -39,6 +39,10 @@ class BackpackTradesMapper implements Mapper<'backpack', Trade> {
 
 class BackpackBookChangeMapper implements Mapper<'backpack', BookChange> {
   private readonly bookStates = new Map<string, BackpackBookState>()
+
+  reset(scope: readonly DisconnectScope[]) {
+    resetSymbolState(this.bookStates, scope)
+  }
 
   constructor(private readonly options: { validateSnapshotOverlap: boolean }) {}
 

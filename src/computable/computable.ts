@@ -21,8 +21,7 @@ async function* _compute<T extends ComputableFactory<any>[], U extends Normalize
       yield message as any
 
       if (message.type === 'disconnect') {
-        // reset all computables for given exchange if we've received disconnect for it
-        computablesBySymbol.reset(message.exchange)
+        computablesBySymbol.reset(message as Disconnect)
         continue
       }
 
@@ -58,8 +57,14 @@ export function compute<T extends ComputableFactory<any>[], U extends Normalized
 
 type ComputablesByDataType = { [dataType: string]: Computable<any>[] }
 
+type SymbolComputables = {
+  symbol: string
+  instances: Computable<any>[]
+  byType: ComputablesByDataType
+}
+
 class Computables {
-  private readonly _computables = new Map<Exchange, Map<string, ComputablesByDataType>>()
+  private readonly _computables = new Map<Exchange, Map<string, SymbolComputables>>()
 
   constructor(private readonly _factories: ComputableFactory<any>[]) {}
 
@@ -73,15 +78,42 @@ class Computables {
     const symbolKey = message.name !== undefined ? `${message.symbol}:${message.name}` : message.symbol
     let entry = bySymbol.get(symbolKey)
     if (entry === undefined) {
-      entry = createComputablesMap(this._factories.map((factory) => factory()))
+      const instances = this._factories.map((factory) => factory())
+      entry = { symbol: message.symbol, instances, byType: createComputablesMap(instances) }
       bySymbol.set(symbolKey, entry)
     }
 
-    return entry[message.type]
+    return entry.byType[message.type]
   }
 
-  reset(exchange: Exchange) {
-    this._computables.delete(exchange)
+  reset({ exchange, scope, symbols, dataTypes }: Disconnect) {
+    if (scope === undefined || (symbols === undefined && dataTypes === undefined)) {
+      this._computables.delete(exchange)
+      return
+    }
+
+    const bySymbol = this._computables.get(exchange)
+    if (!bySymbol) return
+
+    // Keep the original symbol for named streams. Symbols themselves can contain ':'.
+    const affected = symbols && new Set(symbols)
+    for (const [key, entry] of bySymbol) {
+      if (affected && !affected.has(entry.symbol)) continue
+      if (dataTypes === undefined) {
+        bySymbol.delete(key)
+        continue
+      }
+
+      // One instance may consume several types. Replace it once, in every source list.
+      let changed = false
+      entry.instances.forEach((instance, index) => {
+        if (instance.sourceDataTypes.some((type) => dataTypes.includes(type))) {
+          entry.instances[index] = this._factories[index]()
+          changed = true
+        }
+      })
+      if (changed) entry.byType = createComputablesMap(entry.instances)
+    }
   }
 }
 

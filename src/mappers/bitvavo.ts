@@ -1,6 +1,6 @@
 import { asPositiveNumberOrUndefined, CircularBuffer, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
-import { BookChange, BookTicker, Trade } from '../types.ts'
-import { Mapper } from './mapper.ts'
+import { BookChange, BookTicker, DisconnectScope, Trade } from '../types.ts'
+import { Mapper, resetSymbolState } from './mapper.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
 
 export const bitvavoMappers = exchangeMappers({
@@ -37,6 +37,10 @@ class BitvavoTradesMapper implements Mapper<'bitvavo', Trade> {
 
 class BitvavoBookChangeMapper implements Mapper<'bitvavo', BookChange> {
   private readonly depthInfoBySymbol = new Map<string, BitvavoDepthInfo>()
+
+  reset(scope: readonly DisconnectScope[]) {
+    resetSymbolState(this.depthInfoBySymbol, scope)
+  }
 
   constructor(private readonly options: { validateSnapshotOverlap: boolean }) {}
 

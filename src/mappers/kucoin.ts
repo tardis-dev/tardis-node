@@ -1,7 +1,7 @@
 import { debug } from '../debug.ts'
 import { asQuoteSideOrUndefined, CircularBuffer, upperCaseSymbols } from '../handy.ts'
-import { BookChange, Exchange, BookTicker, Trade, BookPriceLevel } from '../types.ts'
-import { Mapper } from './mapper.ts'
+import { BookChange, Exchange, BookTicker, DisconnectScope, Trade, BookPriceLevel } from '../types.ts'
+import { Mapper, resetSymbolState } from './mapper.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
 
 export const kucoinMappers = exchangeMappers({
@@ -55,6 +55,10 @@ class KucoinBookChangeMapper implements Mapper<'kucoin', BookChange> {
   protected readonly symbolToDepthInfoMapping: {
     [key: string]: LocalDepthInfo
   } = {}
+
+  reset(scope: readonly DisconnectScope[]) {
+    resetSymbolState(this.symbolToDepthInfoMapping, scope)
+  }
 
   constructor(
     protected readonly _exchange: Exchange,

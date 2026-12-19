@@ -6,8 +6,18 @@ import {
   CircularBuffer,
   upperCaseSymbols
 } from '../handy.ts'
-import { BookChange, BookTicker, DerivativeTicker, Exchange, FilterForExchange, Liquidation, OptionSummary, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import {
+  BookChange,
+  BookTicker,
+  DerivativeTicker,
+  DisconnectScope,
+  Exchange,
+  FilterForExchange,
+  Liquidation,
+  OptionSummary,
+  Trade
+} from '../types.ts'
+import { Mapper, PendingTickerInfoHelper, resetSymbolState } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 // https://huobiapi.github.io/docs/spot/v1/en/#websocket-market-data
@@ -172,6 +182,11 @@ class HuobiMBPBookChangeMapper implements Mapper<'huobi', BookChange> {
         symbols
       } as const
     ]
+  }
+
+  // Huobi spot mbp fetches a fresh snapshot on request, so pre-snapshot deltas after a scoped disconnect must buffer again.
+  reset(scope: readonly DisconnectScope[]) {
+    resetSymbolState(this.symbolToMBPInfoMapping, scope)
   }
 
   *map(message: HuobiMBPDataMessage | HuobiMBPSnapshot, localTimestamp: Date) {

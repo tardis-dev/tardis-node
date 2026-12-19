@@ -1,7 +1,7 @@
 import { debug } from '../debug.ts'
 import { asQuoteSideOrUndefined, CircularBuffer, lowerCaseSymbols } from '../handy.ts'
-import { BookChange, BookTicker, DerivativeTicker, Liquidation, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { BookChange, BookTicker, DerivativeTicker, DisconnectScope, Liquidation, Trade } from '../types.ts'
+import { Mapper, PendingTickerInfoHelper, resetSymbolState } from './mapper.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
 
 export const asterMappers = exchangeMappers({
@@ -70,6 +70,10 @@ class AsterTradesMapper implements Mapper<'aster' | 'aster-futures', Trade> {
 
 class AsterBookChangeMapper implements Mapper<'aster' | 'aster-futures', BookChange> {
   protected readonly symbolToDepthInfoMapping: { [key: string]: LocalDepthInfo } = {}
+
+  reset(scope: readonly DisconnectScope[]) {
+    resetSymbolState(this.symbolToDepthInfoMapping, scope)
+  }
   protected readonly ignoreBookSnapshotOverlapError: boolean
 
   constructor(

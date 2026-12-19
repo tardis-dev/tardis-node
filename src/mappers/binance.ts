@@ -1,7 +1,7 @@
 import { debug } from '../debug.ts'
 import { asPositiveNumberOrUndefined, asQuoteSideOrUndefined, CircularBuffer, fromMicroSecondsToDate, lowerCaseSymbols } from '../handy.ts'
-import { BookChange, BookTicker, DerivativeTicker, Exchange, FilterForExchange, Liquidation, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { BookChange, BookTicker, DerivativeTicker, DisconnectScope, Exchange, FilterForExchange, Liquidation, Trade } from '../types.ts'
+import { Mapper, PendingTickerInfoHelper, resetSymbolState } from './mapper.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
 
 // https://github.com/binance-exchange/binance-official-api-docs/blob/master/web-socket-streams.md
@@ -107,6 +107,10 @@ class BinanceBookChangeMapper implements Mapper<
   protected readonly symbolToDepthInfoMapping: {
     [key: string]: LocalDepthInfo
   } = {}
+
+  reset(scope: readonly DisconnectScope[]) {
+    resetSymbolState(this.symbolToDepthInfoMapping, scope)
+  }
 
   constructor(
     protected readonly exchange: Exchange,
