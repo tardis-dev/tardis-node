@@ -7,7 +7,7 @@ import {
   upperCaseSymbols
 } from '../handy.ts'
 import type { BookChange, BookTicker, DerivativeTicker, OptionSummary, Trade } from '../types.ts'
-import { type Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { type Mapper, PendingTickerInfoHelper, SymbolStateMap } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 export const deltaIndiaMappers = exchangeMappers({
@@ -45,7 +45,11 @@ class DeltaIndiaTradesMapper implements Mapper<'delta-india', Trade> {
 }
 
 class DeltaIndiaBookChangeMapper implements Mapper<'delta-india', BookChange> {
-  private readonly initialized = new Set<string>()
+  private readonly initialized = new SymbolStateMap<true>()
+
+  reset(symbols: readonly string[] | undefined) {
+    this.initialized.reset(symbols)
+  }
 
   canHandle(message: DeltaIndiaDepth) {
     return message.type === 'ob_updates' && (message.action === 'snapshot' || message.action === 'update')
@@ -57,7 +61,7 @@ class DeltaIndiaBookChangeMapper implements Mapper<'delta-india', BookChange> {
 
   *map(message: DeltaIndiaDepth, localTimestamp: Date): IterableIterator<BookChange> {
     if (message.action === 'snapshot') {
-      this.initialized.add(message.sy)
+      this.initialized.set(message.sy, true)
     }
 
     if (!this.initialized.has(message.sy)) {

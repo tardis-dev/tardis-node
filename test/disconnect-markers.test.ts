@@ -29,8 +29,9 @@ const range = { from: '2026-12-14T00:00:00Z', to: '2026-12-14T00:01:00Z' }
 const time = (second: number) => `2026-12-14T00:00:${String(second).padStart(2, '0')}.3020500Z`
 const at = (second: number) => Object.assign(new Date(time(second)), { μs: 50 })
 
-function marker(scope: { channels: string[]; symbols?: string[] }[], reason?: string) {
-  return { tardisType: 'disconnect', ...(reason && { reason }), scope }
+// Without a scope the marker restarts every stream.
+function marker(scope?: { channels: string[]; symbols?: string[] }[], reason?: string) {
+  return { tardisType: 'disconnect', ...(reason && { reason }), ...(scope && { scope }) }
 }
 
 // Serves the messages as one slice, one second apart; `undefined` is an empty line.
@@ -89,8 +90,8 @@ const resetCases: {
   exchange: Exchange
   date: string
   normalizer: MapperFactory<any, any>
-  // Exchange-native name, as a disconnect marker carries it.
-  symbol: string
+  // Exchange-native name, as a disconnect marker carries it; none for a marker that names the whole channel.
+  symbol: string | undefined
   before: any[]
   after?: any[]
 }[] = [
@@ -468,6 +469,107 @@ const resetCases: {
         data: { s: 'SPOT_BTC_USDT', ts: 105, prevTs: 100, bids: [['101', '1']], asks: [] }
       }
     ]
+  },
+  {
+    exchange: 'hyperliquid',
+    date: '2026-12-14',
+    normalizer: normalizeBookChanges,
+    symbol: 'kPEPE',
+    before: [
+      {
+        channel: 'l2',
+        data: { s: { coin: 'kPEPE', time: 1797206400000, levels: [[{ px: '0.0100', sz: '5', n: 1 }], [{ px: '0.0101', sz: '7', n: 2 }]] } }
+      }
+    ],
+    after: [
+      { channel: 'l2', data: { u: { c: 'kPEPE', t: 1797206401000, l: [[{ p: '0.0099', s: '3' }], []], r: [[0], []] } } },
+      {
+        channel: 'l2',
+        data: { s: { coin: 'kPEPE', time: 1797206402000, levels: [[{ px: '0.0099', sz: '3', n: 1 }], [{ px: '0.0101', sz: '7', n: 2 }]] } }
+      }
+    ]
+  },
+  {
+    exchange: 'bybit',
+    date: '2026-12-01',
+    normalizer: normalizeBookTickers,
+    symbol: 'BTCUSDT',
+    before: [
+      {
+        topic: 'orderbook.1.BTCUSDT',
+        type: 'snapshot',
+        ts: 1797206400000,
+        data: { s: 'BTCUSDT', b: [['100.1', '2']], a: [['100.2', '3']], u: 1, seq: 10 }
+      }
+    ],
+    after: [
+      { topic: 'orderbook.1.BTCUSDT', type: 'delta', ts: 1797206401000, data: { s: 'BTCUSDT', b: [['100.5', '1']], a: [], u: 2, seq: 11 } },
+      {
+        topic: 'orderbook.1.BTCUSDT',
+        type: 'snapshot',
+        ts: 1797206402000,
+        data: { s: 'BTCUSDT', b: [['100.5', '1']], a: [['100.6', '4']], u: 1, seq: 12 }
+      }
+    ]
+  },
+  {
+    exchange: 'delta-india',
+    date: '2026-12-01',
+    normalizer: normalizeBookChanges,
+    symbol: 'BTCUSD',
+    before: [{ type: 'ob_updates', action: 'snapshot', sy: 'BTCUSD', ts: 1797206400000000, a: [['100.5', '10']], b: [['100', '20']] }],
+    after: [
+      { type: 'ob_updates', action: 'update', sy: 'BTCUSD', ts: 1797206401000000, a: [], b: [['100', '0']] },
+      { type: 'ob_updates', action: 'snapshot', sy: 'BTCUSD', ts: 1797206402000000, a: [['101.5', '10']], b: [['101', '20']] }
+    ]
+  },
+  {
+    exchange: 'bitflyer',
+    date: '2026-12-01',
+    normalizer: normalizeBookChanges,
+    symbol: 'BTC_JPY',
+    before: [
+      {
+        method: 'channelMessage',
+        params: {
+          channel: 'lightning_board_snapshot_BTC_JPY',
+          message: { bids: [{ price: 100, size: 1 }], asks: [{ price: 101, size: 2 }] }
+        }
+      }
+    ],
+    after: [
+      { method: 'channelMessage', params: { channel: 'lightning_board_BTC_JPY', message: { bids: [{ price: 100, size: 0 }], asks: [] } } },
+      {
+        method: 'channelMessage',
+        params: {
+          channel: 'lightning_board_snapshot_BTC_JPY',
+          message: { bids: [{ price: 99, size: 1 }], asks: [{ price: 101, size: 2 }] }
+        }
+      }
+    ]
+  },
+  {
+    exchange: 'okex-swap',
+    date: '2026-12-01',
+    normalizer: normalizeLiquidations,
+    // The channel is recorded exchange-wide, so its marker lists no symbols.
+    symbol: undefined,
+    before: [
+      {
+        arg: { channel: 'liquidation-orders', instType: 'SWAP' },
+        data: [{ details: [{ bkPx: '95000', side: 'buy', sz: '2', ts: '1797206400000' }], instId: 'BTC-USDT-SWAP', instType: 'SWAP' }]
+      }
+    ],
+    after: [
+      {
+        arg: { channel: 'liquidation-orders', instType: 'SWAP' },
+        data: [{ details: [{ bkPx: '95000', side: 'buy', sz: '2', ts: '1797206400000' }], instId: 'BTC-USDT-SWAP', instType: 'SWAP' }]
+      },
+      {
+        arg: { channel: 'liquidation-orders', instType: 'SWAP' },
+        data: [{ details: [{ bkPx: '95100', side: 'sell', sz: '1', ts: '1797206460000' }], instId: 'BTC-USDT-SWAP', instType: 'SWAP' }]
+      }
+    ]
   }
 ]
 
@@ -503,12 +605,12 @@ test('every mapper with reset has a reset case', () => {
 
 for (const { exchange, date, normalizer, symbol, before, after = before } of resetCases) {
   const name = normalizer(exchange, new Date(date)).constructor.name
-  test(`${name} reset makes a restarted ${symbol} stream map as on a fresh mapper`, () => {
+  test(`${name} reset makes a restarted ${symbol ?? 'channel'} stream map as on a fresh mapper`, () => {
     const localTimestamp = new Date(date)
-    const run = (resetSymbol?: string) => {
+    const run = (restart?: { symbols: string[] | undefined }) => {
       const mapper = normalizer(exchange, localTimestamp)
       for (const message of before) [...(mapper.map(message, localTimestamp) ?? [])]
-      if (resetSymbol !== undefined) mapper.reset!([resetSymbol])
+      if (restart !== undefined) mapper.reset!(restart.symbols)
       return after.flatMap((message) => [...(mapper.map(message, localTimestamp) ?? [])])
     }
 
@@ -518,8 +620,10 @@ for (const { exchange, date, normalizer, symbol, before, after = before } of res
 
     assert.ok(expected.length > 0)
     assert.notDeepStrictEqual(kept, expected, 'state kept from before the restart must change this output')
-    assert.deepStrictEqual(run(symbol), expected)
-    assert.deepStrictEqual(run('OTHER_SYMBOL'), kept)
+    assert.deepStrictEqual(run({ symbols: symbol === undefined ? undefined : [symbol] }), expected)
+    if (symbol !== undefined) {
+      assert.deepStrictEqual(run({ symbols: ['OTHER_SYMBOL'] }), kept)
+    }
   })
 }
 
@@ -673,33 +777,45 @@ test('an empty line after a marker reports the marker time', async (context) => 
   )
 })
 
-test('a marker that restarts every stream replays as an empty line', async (context) => {
-  const messages = (restart: unknown) => [
-    binanceSnapshot('btcusdt', 10, '100'),
-    binanceTrade('btcusdt', 1, '100'),
-    restart,
-    binanceDepth('btcusdt', 21, 21, '106'),
-    binanceSnapshot('btcusdt', 20, '105'),
-    binanceTrade('btcusdt', 2, '101')
-  ]
+test('a marker without a scope replays as an empty line, and one naming whole channels restarts the same streams', async (context) => {
   const options = { ...range, exchange: 'binance' as const, symbols: ['btcusdt'], withDisconnectMessages: true }
-  const replayed = () => Array.fromAsync(replayNormalized(options, normalizeTrades, normalizeBookChanges))
+  const replayed = async (restart: unknown) => {
+    await serve(context, [
+      binanceSnapshot('btcusdt', 10, '100'),
+      binanceTrade('btcusdt', 1, '100'),
+      restart,
+      binanceDepth('btcusdt', 21, 21, '106'),
+      binanceSnapshot('btcusdt', 20, '105'),
+      binanceTrade('btcusdt', 2, '101')
+    ])
+    return Array.fromAsync(replayNormalized(options, normalizeTrades, normalizeBookChanges))
+  }
 
-  await serve(context, messages(undefined))
-  const emptyLine = await replayed()
-  await serve(context, messages(marker([{ channels: ['depth', 'depthSnapshot', 'trade'] }], 'scheduled_refresh')))
-  const wholeMarker = await replayed()
+  const emptyLine = await replayed(undefined)
+  assert.deepStrictEqual(
+    emptyLine.map((m) => m.type),
+    ['book_change', 'trade', 'disconnect', 'book_change', 'trade']
+  )
 
   assert.deepStrictEqual(
-    wholeMarker,
+    await replayed(marker(undefined, 'scheduled_refresh')),
     emptyLine.map((m) =>
       m.type === 'disconnect'
         ? { type: 'disconnect', exchange: 'binance', localTimestamp: at(2), symbols: undefined, reason: 'scheduled_refresh' }
         : m
     )
   )
+
+  const wholeChannels = await replayed(marker([{ channels: ['depth', 'depthSnapshot', 'trade'] }]))
   assert.deepStrictEqual(
-    emptyLine.map((m) => m.type),
-    ['book_change', 'trade', 'disconnect', 'book_change', 'trade']
+    wholeChannels.filter((m) => m.type !== 'disconnect'),
+    emptyLine.filter((m) => m.type !== 'disconnect')
+  )
+  assert.deepStrictEqual(
+    wholeChannels.filter((m) => m.type === 'disconnect'),
+    [
+      { type: 'disconnect', exchange: 'binance', localTimestamp: at(2), symbols: undefined, dataType: 'trade' },
+      { type: 'disconnect', exchange: 'binance', localTimestamp: at(2), symbols: undefined, dataType: 'book_change' }
+    ]
   )
 })

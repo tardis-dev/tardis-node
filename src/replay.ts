@@ -22,12 +22,14 @@ type ReplayNormalizedMessage<U extends readonly MapperFactory<any, any>[], Z ext
   : MapperOutput<U[number]>
 
 const DATE_MESSAGE_SPLIT_INDEX = 28
-const DISCONNECT_MARKER_PREFIX = Buffer.from('{"tardisType":"disconnect",')
+const DISCONNECT_MARKER_PREFIX = Buffer.from('{"tardisType":"disconnect"')
+// Exchange messages often start with `{"t` (topic, type, table, time), so one later byte keeps the comparison off ordinary lines.
+const DISCONNECT_MARKER_PROBE_INDEX = DISCONNECT_MARKER_PREFIX.indexOf('T')
 
 function isDisconnectMarker(line: Buffer) {
   const offset = DATE_MESSAGE_SPLIT_INDEX + 1
   return (
-    line[offset + 2] === DISCONNECT_MARKER_PREFIX[2] &&
+    line[offset + DISCONNECT_MARKER_PROBE_INDEX] === DISCONNECT_MARKER_PREFIX[DISCONNECT_MARKER_PROBE_INDEX] &&
     line.length >= offset + DISCONNECT_MARKER_PREFIX.length &&
     DISCONNECT_MARKER_PREFIX.compare(line, offset, offset + DISCONNECT_MARKER_PREFIX.length) === 0
   )
@@ -43,11 +45,12 @@ const GZIP_OPTIONS = {
 }
 
 type DecodedReplayMessage = { localTimestamp: Date; message: any }
-// A restart of the listed streams, as the recorder writes it. Channel and symbol names are the ones tardis-filters uses.
+// A restart of the streams in `scope`, as the recorder writes it; without a scope, of every stream.
+// Channel and symbol names are the ones tardis-filters uses.
 type DisconnectMarker = {
   tardisType: 'disconnect'
   reason?: Disconnect['reason']
-  scope: { channels: string[]; symbols?: string[] }[]
+  scope?: { channels: string[]; symbols?: string[] }[]
 }
 type DecodedDisconnectMarker = { localTimestamp: Date; marker: DisconnectMarker }
 type ReplayMessage = DecodedReplayMessage | { localTimestamp: Buffer; message: Buffer } | undefined
@@ -482,48 +485,46 @@ async function* normalizeReplayLineBatches(
 
       if ('marker' in decodedMessage) {
         // After an empty line every mapper starts fresh anyway.
-        if (activeMappers !== undefined) {
-          const { reason, scope } = decodedMessage.marker
-          const restarts = activeMappers.map((mapper) => matchDisconnectMarker(exchange, scope, mapper.getFilters(symbols ?? [])))
-
-          if (restarts.every((restart) => restart?.wholeMapper === true)) {
-            // A marker that restarts every stream is the same as an empty line.
-            activeMappers = undefined
-            if (withDisconnectMessages === true && previousLocalTimestamp !== undefined) {
-              const disconnect: Disconnect = { type: 'disconnect', exchange, localTimestamp, symbols: undefined, ...(reason && { reason }) }
-              yield disconnect as any
-            }
-          } else {
-            for (let mapperIndex = 0; mapperIndex < activeMappers.length; mapperIndex++) {
-              const restart = restarts[mapperIndex]
-              if (restart === undefined) {
-                continue
-              }
-
-              const normalizer = normalizers[mapperIndex]
-              if (restart.wholeMapper) {
-                activeMappers[mapperIndex] = normalizer(exchange, localTimestamp)
-              } else {
-                activeMappers[mapperIndex].reset?.(restart.symbols)
-              }
-
-              // A disconnect without a data type means every stream restarted, so only a normalizer that exposes one is reported.
-              if (withDisconnectMessages === true && normalizer.dataType !== undefined) {
-                const disconnect: Disconnect = {
-                  type: 'disconnect',
-                  exchange,
-                  localTimestamp,
-                  symbols: restart.symbols,
-                  dataType: normalizer.dataType,
-                  ...(reason && { reason })
-                }
-                yield disconnect as any
-              }
-            }
-          }
+        if (activeMappers === undefined) {
+          continue
         }
 
-        previousLocalTimestamp = localTimestamp
+        const { reason, scope } = decodedMessage.marker
+        if (scope === undefined) {
+          // A marker without a scope restarts every stream, as an empty line does.
+          activeMappers = undefined
+          previousLocalTimestamp = localTimestamp
+          if (withDisconnectMessages === true) {
+            const disconnect: Disconnect = { type: 'disconnect', exchange, localTimestamp, symbols: undefined, ...(reason && { reason }) }
+            yield disconnect as any
+          }
+          continue
+        }
+
+        for (let mapperIndex = 0; mapperIndex < activeMappers.length; mapperIndex++) {
+          const mapper = activeMappers[mapperIndex]
+          const restart = matchDisconnectMarker(exchange, scope, mapper.getFilters(symbols ?? []))
+          if (restart === undefined) {
+            continue
+          }
+
+          mapper.reset?.(restart.symbols)
+          previousLocalTimestamp = localTimestamp
+
+          // A disconnect without a data type means every stream restarted, so only a normalizer that exposes one is reported.
+          const { dataType } = normalizers[mapperIndex]
+          if (withDisconnectMessages === true && dataType !== undefined) {
+            const disconnect: Disconnect = {
+              type: 'disconnect',
+              exchange,
+              localTimestamp,
+              symbols: restart.symbols,
+              dataType,
+              ...(reason && { reason })
+            }
+            yield disconnect as any
+          }
+        }
         continue
       }
 
@@ -557,14 +558,17 @@ async function* normalizeReplayLineBatches(
   }
 }
 
-// Which of one mapper's streams a marker restarts, matched per scope entry and per filter as tardis-filters selects lines:
-// the entry names the filter's channel, and one of them lists no symbols or they share a symbol.
-function matchDisconnectMarker(exchange: Exchange, scope: DisconnectMarker['scope'], filters: FilterForExchange[Exchange][]) {
+// The symbols of one mapper's streams that a marker restarts (`undefined` for a whole channel), or nothing when it restarts none.
+// Matched per scope entry and per filter, as tardis-filters selects lines: the entry names the filter's channel, and one of
+// them lists no symbols or they share a symbol.
+function matchDisconnectMarker(
+  exchange: Exchange,
+  scope: NonNullable<DisconnectMarker['scope']>,
+  filters: FilterForExchange[Exchange][]
+): { symbols: string[] | undefined } | undefined {
   // tardis-filters compares Gemini symbols ignoring case and all others exactly.
   const ignoreSymbolCase = exchange === 'gemini'
   const sameSymbol = (a: string, b: string) => a === b || (ignoreSymbolCase && a.toUpperCase() === b.toUpperCase())
-  let matched = false
-  let wholeChannel = false
   const symbols = new Set<string>()
 
   for (const filter of filters) {
@@ -573,27 +577,17 @@ function matchDisconnectMarker(exchange: Exchange, scope: DisconnectMarker['scop
         continue
       }
       if (entry.symbols === undefined) {
-        matched = true
-        wholeChannel = true
-        continue
+        return { symbols: undefined }
       }
       for (const symbol of entry.symbols) {
         if (!filter.symbols?.length || filter.symbols.some((filterSymbol) => sameSymbol(filterSymbol, symbol))) {
-          matched = true
           symbols.add(symbol)
         }
       }
     }
   }
 
-  if (!matched) {
-    return
-  }
-
-  return {
-    wholeMapper: filters.every((filter) => scope.some((entry) => entry.symbols === undefined && entry.channels.includes(filter.channel))),
-    symbols: wholeChannel ? undefined : [...symbols]
-  }
+  return symbols.size > 0 ? { symbols: [...symbols] } : undefined
 }
 
 function getReplayNormalizedSegments<T extends Exchange>(exchange: T, normalizers: MapperFactory<T, any>[], fromDate: Date, toDate: Date) {

@@ -7,7 +7,7 @@ import {
 } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { BybitSpotBookChangeMapper, BybitSpotBookTickerMapper, BybitSpotTradesMapper } from './bybitspot.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { Mapper, PendingTickerInfoHelper, SymbolStateMap } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 const BYBIT_V5_API_SWITCH_DATE = new Date('2023-04-05T00:00:00.000Z')
@@ -146,16 +146,18 @@ class BybitV5BookChangeMapper implements Mapper<'bybit' | 'bybit-spot' | 'bybit-
 }
 
 class BybitV5BookTickerMapper implements Mapper<'bybit' | 'bybit-spot', BookTicker> {
-  private _snapshots: {
-    [key: string]: {
-      askAmount: number | undefined
-      askPrice: number | undefined
-      bidPrice: number | undefined
-      bidAmount: number | undefined
-    }
-  } = {}
+  private readonly _snapshots = new SymbolStateMap<{
+    askAmount: number | undefined
+    askPrice: number | undefined
+    bidPrice: number | undefined
+    bidAmount: number | undefined
+  }>()
 
   constructor(protected readonly _exchange: Exchange) {}
+
+  reset(symbols: readonly string[] | undefined) {
+    this._snapshots.reset(symbols)
+  }
 
   canHandle(message: BybitV5OrderBookMessage) {
     if (message.topic === undefined) {
@@ -179,15 +181,15 @@ class BybitV5BookTickerMapper implements Mapper<'bybit' | 'bybit-spot', BookTick
     const bestBid = message.data.b.filter((bid) => bid[1] != '0')[0]
 
     if (message.type === 'snapshot') {
-      this._snapshots[message.data.s] = {
+      this._snapshots.set(message.data.s, {
         askAmount: bestAsk !== undefined ? Number(bestAsk[1]) : undefined,
         askPrice: bestAsk !== undefined ? Number(bestAsk[0]) : undefined,
         bidPrice: bestBid !== undefined ? Number(bestBid[0]) : undefined,
         bidAmount: bestBid !== undefined ? Number(bestBid[1]) : undefined
-      }
+      })
     }
 
-    const matchingSnapshot = this._snapshots[message.data.s]
+    const matchingSnapshot = this._snapshots.get(message.data.s)
     if (!matchingSnapshot) {
       return
     }
@@ -204,12 +206,12 @@ class BybitV5BookTickerMapper implements Mapper<'bybit' | 'bybit-spot', BookTick
       localTimestamp: localTimestamp
     }
 
-    this._snapshots[message.data.s] = {
+    this._snapshots.set(message.data.s, {
       askAmount: bookTicker.askAmount,
       askPrice: bookTicker.askPrice,
       bidPrice: bookTicker.bidPrice,
       bidAmount: bookTicker.bidAmount
-    }
+    })
 
     yield bookTicker
   }

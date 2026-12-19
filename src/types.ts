@@ -129,7 +129,8 @@ export type Disconnect = {
   readonly localTimestamp: Date
   /**
    * Restarted symbols, as the exchange-native names recorded in the disconnect marker (compare them with normalized
-   * `symbol` ignoring case); `undefined` means every symbol.
+   * `symbol` ignoring case); `undefined` means every symbol. A stream that feeds another symbol's data, such as an index
+   * price, is listed under its own name.
    */
   readonly symbols: string[] | undefined
   /** Normalized data type whose stream restarted; `undefined` means every data type. */
