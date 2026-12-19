@@ -643,6 +643,21 @@ test('a marker for a caller-requested lower-case Binance symbol restarts its tra
   )
 })
 
+// Woo X records spot and perpetuals together, and a perpetual's ticker reads its index price under the spot symbol.
+test('a marker matches a symbol only on the channel whose filter carries it', async (context) => {
+  await serve(context, [
+    marker([{ channels: ['trade'], symbols: ['SPOT_BTC_USDT'] }]),
+    marker([{ channels: ['indexprice'], symbols: ['SPOT_BTC_USDT'] }])
+  ])
+
+  const output = await Array.fromAsync(
+    replayNormalized({ ...range, exchange: 'woo-x', symbols: ['PERP_BTC_USDT'], withDisconnectMessages: true }, normalizeDerivativeTickers)
+  )
+  assert.deepStrictEqual(output, [
+    { type: 'disconnect', exchange: 'woo-x', localTimestamp: at(1), symbols: ['SPOT_BTC_USDT'], dataType: 'derivative_ticker' }
+  ])
+})
+
 test('an empty line after a marker reports the marker time', async (context) => {
   await serve(context, [binanceTrade('btcusdt', 1, '100'), marker([{ channels: ['trade'], symbols: ['btcusdt'] }]), undefined])
 

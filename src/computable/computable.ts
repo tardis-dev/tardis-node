@@ -89,21 +89,22 @@ class Computables {
     return entry.byDataType[message.type]
   }
 
-  // Resets the computables of the restarted symbols that consume the restarted data type; `undefined` means all.
   reset({ exchange, symbols, dataType }: Disconnect) {
+    // Without a data type every stream of the exchange restarted: an empty line, or a real-time reconnect.
+    if (dataType === undefined) {
+      this._computables.delete(exchange)
+      return
+    }
+
     const bySymbol = this._computables.get(exchange)
     if (bySymbol === undefined) {
       return
     }
 
-    // Real-time disconnects carry the requested symbols, where `[]` means all.
-    const resetSymbols = symbols?.length ? new Set(symbols.map((symbol) => symbol.toUpperCase())) : undefined
+    // Only the restarted symbols' computables that consume the restarted data type start again.
+    const resetSymbols = symbols && new Set(symbols.map((symbol) => symbol.toUpperCase()))
     for (const [key, entry] of bySymbol) {
       if (resetSymbols !== undefined && !resetSymbols.has(entry.symbol.toUpperCase())) {
-        continue
-      }
-      if (dataType === undefined) {
-        bySymbol.delete(key)
         continue
       }
 

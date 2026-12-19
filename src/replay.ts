@@ -507,13 +507,14 @@ async function* normalizeReplayLineBatches(
                 activeMappers[mapperIndex].reset?.(restart.symbols)
               }
 
-              if (withDisconnectMessages === true) {
+              // A disconnect without a data type means every stream restarted, so only a normalizer that exposes one is reported.
+              if (withDisconnectMessages === true && normalizer.dataType !== undefined) {
                 const disconnect: Disconnect = {
                   type: 'disconnect',
                   exchange,
                   localTimestamp,
                   symbols: restart.symbols,
-                  ...(normalizer.dataType && { dataType: normalizer.dataType }),
+                  dataType: normalizer.dataType,
                   ...(reason && { reason })
                 }
                 yield disconnect as any

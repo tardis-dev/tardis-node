@@ -1147,7 +1147,6 @@ describe('compute disconnects', () => {
   test('book gaps reset only the affected named book', () => check({ ...disconnect, dataType: 'book_change' }, streams, [btc, other]))
   test('whole-channel gaps preserve other data types and exchanges', () =>
     check({ ...disconnect, symbols: undefined, dataType: 'book_change' }, streams, [other]))
-  test('gaps without a data type reset every computable of the symbol', () => check(disconnect, [btc, other], [btc, other]))
-  test('gaps without symbols or a data type reset the exchange', () => check({ ...disconnect, symbols: undefined }, [other], [other]))
-  test('real-time gaps for all requested symbols reset the exchange', () => check({ ...disconnect, symbols: [] }, [other], [other]))
+  // Real-time reconnects carry the requested symbols and no data type; they restart every stream, as an empty line does.
+  test('disconnects without a data type reset the exchange', () => check(disconnect, [other], [other]))
 })
