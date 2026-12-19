@@ -6,8 +6,19 @@ import {
   CircularBuffer,
   upperCaseSymbols
 } from '../handy.ts'
-import { BookChange, BookTicker, DerivativeTicker, Exchange, FilterForExchange, Liquidation, OptionSummary, Trade } from '../types.ts'
+import {
+  BookChange,
+  DisconnectScope,
+  BookTicker,
+  DerivativeTicker,
+  Exchange,
+  FilterForExchange,
+  Liquidation,
+  OptionSummary,
+  Trade
+} from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { resetBySymbol, resetChannel, resetTogether } from './reset.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 // https://huobiapi.github.io/docs/spot/v1/en/#websocket-market-data
@@ -154,6 +165,8 @@ class HuobiMBPBookChangeMapper implements Mapper<'huobi', BookChange> {
 
   constructor(protected readonly _exchange: Exchange) {}
 
+  readonly reset = resetBySymbol(this.symbolToMBPInfoMapping)
+
   canHandle(message: any) {
     const channel = message.ch || message.rep
     if (channel === undefined) {
@@ -289,6 +302,8 @@ class HuobiDerivativeTickerMapper implements Mapper<'huobi-dm' | 'huobi-dm-swap'
 
   constructor(private readonly _exchange: Exchange) {}
 
+  readonly reset = this.pendingTickerInfoHelper.reset
+
   canHandle(message: any) {
     if (message.ch !== undefined) {
       return message.ch.includes('.basis.') || message.ch.endsWith('.open_interest')
@@ -373,6 +388,17 @@ class HuobiLiquidationsMapper implements Mapper<'huobi-dm' | 'huobi-dm-swap' | '
 
   constructor(private readonly _exchange: Exchange) {}
 
+  reset(scope: readonly DisconnectScope[]) {
+    for (const { channels, symbols } of scope) {
+      if (!channels.includes('contract_info')) continue
+      if (!symbols) return this._contractCodeToSymbolMap.clear()
+      const bases = new Set(symbols)
+      for (const [code, alias] of this._contractCodeToSymbolMap) {
+        if (bases.has(alias.split('_')[0])) this._contractCodeToSymbolMap.delete(code)
+      }
+    }
+  }
+
   canHandle(message: HuobiLiquidationOrder | HuobiContractInfo) {
     if (message.op !== 'notify') {
       return false
@@ -456,6 +482,8 @@ class HuobiLiquidationsMapper implements Mapper<'huobi-dm' | 'huobi-dm-swap' | '
 class HuobiOptionsSummaryMapper implements Mapper<'huobi-dm-options', OptionSummary> {
   private readonly _indexPrices = new Map<string, number>()
   private readonly _openInterest = new Map<string, number>()
+
+  readonly reset = resetTogether(resetChannel(this._indexPrices, 'option_index'), resetChannel(this._openInterest, 'open_interest'))
 
   canHandle(message: HuobiOpenInterestDataMessage | HuobiOptionsIndexMessage | HuobiOptionsMarketIndexMessage) {
     if (message.ch === undefined) {

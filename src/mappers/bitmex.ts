@@ -1,6 +1,7 @@
 import { asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookPriceLevel, BookTicker, DerivativeTicker, FilterForExchange, Liquidation, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { resetBySymbol } from './reset.ts'
 import { exchangeMappers } from './registry.ts'
 
 // https://www.bitmex.com/app/wsAPI
@@ -51,7 +52,9 @@ const bitmexTradesMapper: Mapper<'bitmex', Trade> = {
 }
 
 class BitmexBookChangeMapper implements Mapper<'bitmex', BookChange> {
-  private readonly _idToPriceLevelMap: Map<number, number> = new Map()
+  private readonly _pricesBySymbol = new Map<string, Map<number, number>>()
+
+  readonly reset = resetBySymbol(this._pricesBySymbol)
 
   canHandle(message: BitmexDataMessage) {
     return message.table === 'orderBookL2'
@@ -109,6 +112,11 @@ class BitmexBookChangeMapper implements Mapper<'bitmex', BookChange> {
     }
 
     for (let symbol in bitmexBookMessagesGrouppedBySymbol) {
+      let prices = this._pricesBySymbol.get(symbol)
+      if (!prices) {
+        prices = new Map()
+        this._pricesBySymbol.set(symbol, prices)
+      }
       const bids: BookPriceLevel[] = []
       const asks: BookPriceLevel[] = []
       let latestBitmexTimestamp: Date | undefined = undefined
@@ -129,9 +137,9 @@ class BitmexBookChangeMapper implements Mapper<'bitmex', BookChange> {
         if (item.price !== undefined) {
           // store the mapping from id to price level if price is specified
           // only partials and inserts have price set
-          this._idToPriceLevelMap.set(item.id, item.price)
+          prices.set(item.id, item.price)
         }
-        const price = this._idToPriceLevelMap.get(item.id)
+        const price = prices.get(item.id)
         const amount = item.size || 0 // delete messages do not have size specified
         // if we still don't have a price it means that there was an update before partial message - let's skip it
         if (price === undefined) {
@@ -145,7 +153,7 @@ class BitmexBookChangeMapper implements Mapper<'bitmex', BookChange> {
         }
         // remove meta info for deleted level
         if (bitmexOrderBookL2Message.action === 'delete') {
-          this._idToPriceLevelMap.delete(item.id)
+          prices.delete(item.id)
         }
       }
 
@@ -171,6 +179,8 @@ class BitmexBookChangeMapper implements Mapper<'bitmex', BookChange> {
 
 class BitmexDerivativeTickerMapper implements Mapper<'bitmex', DerivativeTicker> {
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+
+  readonly reset = this.pendingTickerInfoHelper.reset
 
   canHandle(message: BitmexDataMessage) {
     return message.table === 'instrument'

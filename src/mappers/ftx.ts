@@ -118,6 +118,8 @@ class FTXDerivativeTickerMapper implements Mapper<'ftx', DerivativeTicker> {
 
   constructor(private readonly _exchange: Exchange) {}
 
+  readonly reset = this.pendingTickerInfoHelper.reset
+
   canHandle(message: FTXInstrument) {
     if (message.data == undefined) {
       return false

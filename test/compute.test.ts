@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test'
 import { assert, snapshot } from './assertions.ts'
 import { compute, computeBookSnapshots, computeTradeBars } from '../dist/index.js'
-import type { BookChange, Trade } from '../dist/index.js'
+import type { BookChange, Trade, Disconnect } from '../dist/index.js'
 
 const createBookChange = (bids: BookChange['bids'], asks: BookChange['asks'], isSnapshot = false): BookChange => ({
   type: 'book_change',
@@ -1098,4 +1098,56 @@ describe('compute(messages, types)', () => {
     assert.strictEqual(computedSnapshots[0].depth, 1)
     assert.strictEqual(computedSnapshots[0].bids.length, 1)
   })
+})
+
+describe('compute disconnects', () => {
+  const localTimestamp = new Date('2026-12-14T00:00:00Z')
+  const eth = { exchange: 'okex', symbol: 'ETH-USDT' } as const
+  const btc = { exchange: 'okex', symbol: 'BTC-USDT' } as const
+  const other = { exchange: 'coinbase', symbol: 'ETH-USDT' } as const
+  const streams = [eth, btc, other]
+  const disconnect: Disconnect = { type: 'disconnect', exchange: 'okex', localTimestamp, symbols: [eth.symbol] }
+
+  async function check(marker: Disconnect, bars: typeof streams, books: typeof streams) {
+    async function* feed(): AsyncIterableIterator<Trade | BookChange | Disconnect> {
+      for (const isSnapshot of [true, false]) {
+        if (!isSnapshot) yield marker
+        for (const stream of streams) {
+          const base = { ...stream, timestamp: localTimestamp, localTimestamp }
+          yield { ...base, type: 'trade', price: 100, amount: 2, id: undefined, side: 'buy' }
+          const book: BookChange & { name: string } = {
+            ...base,
+            type: 'book_change',
+            name: 'level2',
+            isSnapshot,
+            bids: [{ price: 100, amount: isSnapshot ? 1 : 2 }],
+            asks: []
+          }
+          yield book
+        }
+      }
+    }
+    const output = await Array.fromAsync(
+      compute(feed(), computeTradeBars({ kind: 'tick', interval: 2 }), computeBookSnapshots({ depth: 1, interval: 0 }))
+    )
+    const after = output.slice(output.indexOf(marker) + 1)
+    assert.deepStrictEqual(
+      after.filter((m) => m.type === 'trade_bar').map(({ exchange, symbol }) => ({ exchange, symbol })),
+      bars
+    )
+    assert.deepStrictEqual(
+      after.filter((m) => m.type === 'book_snapshot').map(({ exchange, symbol }) => ({ exchange, symbol })),
+      books
+    )
+  }
+
+  test('trades reset only the affected bar', () =>
+    check({ ...disconnect, scope: [{ channels: ['trades'], symbols: [eth.symbol] }], dataTypes: ['trade'] }, [btc, other], streams))
+  test('books reset only the affected named book', () =>
+    check({ ...disconnect, scope: [{ channels: ['books'], symbols: [eth.symbol] }], dataTypes: ['book_change'] }, streams, [btc, other]))
+  test('whole-channel gaps preserve other sources and exchanges', () =>
+    check({ ...disconnect, symbols: undefined, scope: [{ channels: ['books'] }], dataTypes: ['book_change'] }, streams, [other]))
+  test('custom scoped gaps without data types reset all sources for that symbol', () =>
+    check({ ...disconnect, scope: [{ channels: ['custom'], symbols: [eth.symbol] }] }, [btc, other], [btc, other]))
+  test('legacy gaps reset all streams on the exchange even when symbols are present', () => check(disconnect, [other], [other]))
 })

@@ -1,6 +1,7 @@
 import { parseμs, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookPriceLevel, BookTicker, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
+import { resetBySymbol } from './reset.ts'
 import { exchangeMappers } from './registry.ts'
 
 // https://docs.pro.coinbase.com/#websocket-feed
@@ -74,6 +75,8 @@ const validAmountsOnly = (level: BookPriceLevel) => {
 
 class CoinbaseBookChangMapper implements Mapper<'coinbase', BookChange> {
   private readonly _symbolLastTimestampMap = new Map<string, Date>()
+
+  readonly reset = resetBySymbol(this._symbolLastTimestampMap)
 
   canHandle(message: CoinbaseTrade | CoinbaseLevel2Snapshot | CoinbaseLevel2Update) {
     return message.type === 'l2update' || message.type === 'snapshot'

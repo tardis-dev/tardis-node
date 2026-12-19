@@ -10,9 +10,10 @@ import { EXCHANGES, EXCHANGE_CHANNELS_INFO } from './consts.ts'
 import { debug } from './debug.ts'
 import { addDays, createNormalizedSymbolFilter, getFilters, parseAsUTCDate } from './handy.ts'
 import { Mapper, MapperFactory, normalizeBookChanges } from './mappers/index.ts'
+import { bitfinexPair, deltaContract } from './mappers/reset.ts'
 import { getOptions } from './options.ts'
 import { getMessageParser } from './parsemessage.ts'
-import { Disconnect, Exchange, FilterForExchange } from './types.ts'
+import { Disconnect, DisconnectScope, Exchange, FilterForExchange, ScopedDisconnectMessage } from './types.ts'
 import { WorkerJobPayload, WorkerMessage, WorkerSignal } from './worker.ts'
 import { createZstdDecompressor } from './zstd.ts'
 
@@ -22,6 +23,17 @@ type ReplayNormalizedMessage<U extends readonly MapperFactory<any, any>[], Z ext
   : MapperOutput<U[number]>
 
 const DATE_MESSAGE_SPLIT_INDEX = 28
+const DISCONNECT_PREFIX = Buffer.from('{"tardisType":"disconnect",')
+
+function isScopedDisconnect(line: Buffer) {
+  const offset = DATE_MESSAGE_SPLIT_INDEX + 1
+  return (
+    line[offset + 2] === DISCONNECT_PREFIX[2] &&
+    line.length >= offset + DISCONNECT_PREFIX.length &&
+    DISCONNECT_PREFIX.compare(line, offset, offset + DISCONNECT_PREFIX.length) === 0
+  )
+}
+
 const CHUNK_SIZE = 256 * 1024
 // Keep decompression lenient for partial gzip responses.
 // See https://github.com/request/request/pull/2492 and https://github.com/node-fetch/node-fetch/pull/239.
@@ -32,6 +44,7 @@ const GZIP_OPTIONS = {
 }
 
 type DecodedReplayMessage = { localTimestamp: Date; message: any }
+type DecodedDisconnect = { localTimestamp: Date; disconnect: ScopedDisconnectMessage }
 type ReplayMessage = DecodedReplayMessage | { localTimestamp: Buffer; message: Buffer } | undefined
 
 export async function* replay<T extends Exchange, U extends boolean = false, Z extends boolean = false>({
@@ -65,6 +78,8 @@ export async function* replay<T extends Exchange, U extends boolean = false, Z e
     for (let i = 0; i < bufferLines.length; i++) {
       const bufferLine = bufferLines[i]
       if (bufferLine.length > 0) {
+        const scopedDisconnect = isScopedDisconnect(bufferLine)
+        if (scopedDisconnect && withDisconnects !== true) continue
         lastMessageWasUndefined = false
         if (skipDecoding === true) {
           messages.push({
@@ -72,7 +87,8 @@ export async function* replay<T extends Exchange, U extends boolean = false, Z e
             message: bufferLine.slice(DATE_MESSAGE_SPLIT_INDEX + 1)
           })
         } else {
-          const message = parseMessage(bufferLine.toString('utf8', DATE_MESSAGE_SPLIT_INDEX + 1))
+          const json = bufferLine.toString('utf8', DATE_MESSAGE_SPLIT_INDEX + 1)
+          const message = scopedDisconnect ? JSON.parse(json) : parseMessage(json)
           const localTimestamp = parseReplayTimestamp(bufferLine)
           if (withMicroseconds) {
             localTimestamp.μs = parseReplayMicroseconds(bufferLine)
@@ -360,7 +376,7 @@ export function replayNormalized<T extends Exchange, U extends MapperFactory<T, 
       waitWhenDataNotYetAvailable
     })
 
-    return normalizeReplayLineBatches(exchange, undefined, lineBatches, initialMappers, createMappersAt, withDisconnectMessages, filter)
+    return normalizeReplayLineBatches(exchange, symbols, lineBatches, initialMappers, normalizers, withDisconnectMessages, filter)
   }
 
   return replayNormalizedSegments()
@@ -384,10 +400,10 @@ export function replayNormalized<T extends Exchange, U extends MapperFactory<T, 
 
       yield* normalizeReplayLineBatches(
         exchange,
-        undefined,
+        symbols,
         segmentLineBatches,
         segmentMappers,
-        createMappersAt,
+        normalizers,
         withDisconnectMessages,
         segmentFilter
       )
@@ -400,12 +416,20 @@ async function* normalizeReplayLineBatches(
   symbols: string[] | undefined,
   lineBatches: AsyncIterableIterator<Buffer[]>,
   initialMappers: Mapper<any, any>[],
-  createMappersAt: (localTimestamp: Date) => Mapper<any, any>[],
+  normalizers: MapperFactory<any, any>[],
   withDisconnectMessages: boolean | undefined,
   filter?: (symbol: string) => boolean
 ) {
   // This intentionally keeps mapper calls lazy. Custom normalizers must not process later raw messages before the consumer asks for them.
   const parseMessage = getMessageParser(exchange)
+  // Some channels are keyed by an underlying rather than the emitted contract.
+  const seenSymbols = normalizers.map(({ dataType }) =>
+    withDisconnectMessages &&
+    !filter &&
+    (dataType === 'derivative_ticker' || dataType === 'option_summary' || (exchange === 'huobi-dm' && dataType === 'liquidation'))
+      ? new Set<string>()
+      : undefined
+  )
   let previousLocalTimestamp: Date | undefined
   let activeMappers: Mapper<any, any>[] | undefined = initialMappers
   if (activeMappers.length === 0) {
@@ -413,7 +437,7 @@ async function* normalizeReplayLineBatches(
   }
 
   for await (const bufferLines of lineBatches) {
-    const decodedMessages: (DecodedReplayMessage | undefined)[] = []
+    const decodedMessages: (DecodedReplayMessage | DecodedDisconnect | undefined)[] = []
     let decodingFailed = false
     let decodingError: unknown
     try {
@@ -422,10 +446,14 @@ async function* normalizeReplayLineBatches(
         if (bufferLine.length === 0) {
           decodedMessages.push(undefined)
         } else {
-          const message = parseMessage(bufferLine.toString('utf8', DATE_MESSAGE_SPLIT_INDEX + 1))
+          const json = bufferLine.toString('utf8', DATE_MESSAGE_SPLIT_INDEX + 1)
           const localTimestamp = parseReplayTimestamp(bufferLine)
           localTimestamp.μs = parseReplayMicroseconds(bufferLine)
-          decodedMessages.push({ localTimestamp, message })
+          if (isScopedDisconnect(bufferLine)) {
+            decodedMessages.push({ localTimestamp, disconnect: JSON.parse(json) })
+          } else {
+            decodedMessages.push({ localTimestamp, message: parseMessage(json) })
+          }
         }
       }
     } catch (error) {
@@ -441,23 +469,40 @@ async function* normalizeReplayLineBatches(
         }
 
         activeMappers = undefined
+        for (const seen of seenSymbols) seen?.clear()
         if (withDisconnectMessages === true && previousLocalTimestamp !== undefined) {
           const disconnect: Disconnect = {
             type: 'disconnect',
             exchange,
             localTimestamp: previousLocalTimestamp,
-            symbols
+            symbols: undefined
           }
           yield disconnect as any
         }
         continue
       }
 
-      const { localTimestamp, message } = decodedMessage
+      const { localTimestamp } = decodedMessage
 
       if (activeMappers === undefined) {
-        activeMappers = createMappersAt(localTimestamp)
+        activeMappers = normalizers.map((normalizer) => normalizer(exchange, localTimestamp))
       }
+      if ('disconnect' in decodedMessage) {
+        const disconnects = resetScopedMappers(
+          exchange,
+          localTimestamp,
+          decodedMessage.disconnect,
+          activeMappers,
+          normalizers,
+          symbols,
+          seenSymbols
+        )
+        if (withDisconnectMessages) {
+          for (const disconnect of disconnects) yield disconnect
+        }
+        continue
+      }
+      const { message } = decodedMessage
       previousLocalTimestamp = localTimestamp
 
       for (let mapperIndex = 0; mapperIndex < activeMappers.length; mapperIndex++) {
@@ -470,6 +515,7 @@ async function* normalizeReplayLineBatches(
 
           for (const normalizedMessage of mappedMessages) {
             if (filter === undefined || filter(normalizedMessage.symbol)) {
+              seenSymbols[mapperIndex]?.add(normalizedMessage.symbol)
               yield normalizedMessage
             }
           }
@@ -481,6 +527,134 @@ async function* normalizeReplayLineBatches(
       throw decodingError
     }
   }
+}
+
+function disconnectSymbol(exchange: Exchange, symbol: string) {
+  if (exchange === 'bitfinex' || exchange === 'bitfinex-derivatives') return bitfinexPair(symbol).toUpperCase()
+  if (exchange === 'delta' || exchange === 'delta-india') return deltaContract(symbol).toUpperCase()
+  if (exchange === 'coinflex') return symbol
+  return symbol.toUpperCase()
+}
+
+// Reverse the mapper's own channel-specific filters so one index can affect several contracts.
+function contractsByFilterSymbol(exchange: Exchange, mapper: Mapper<any, any>, channels: string[], candidates: Iterable<string>) {
+  const contracts = new Map<string, string[]>()
+  for (const candidate of candidates) {
+    for (const filter of mapper.getFilters([candidate])) {
+      if (!channels.includes(filter.channel)) continue
+      for (const id of filter.symbols?.length ? filter.symbols : [candidate]) {
+        const key = disconnectSymbol(exchange, id)
+        const symbols = contracts.get(key) ?? []
+        symbols.push(disconnectSymbol(exchange, candidate))
+        contracts.set(key, symbols)
+      }
+    }
+  }
+  return contracts
+}
+
+function resetScopedMappers(
+  exchange: Exchange,
+  localTimestamp: Date,
+  marker: ScopedDisconnectMessage,
+  mappers: Mapper<any, any>[],
+  normalizers: MapperFactory<any, any>[],
+  requested: string[] = [],
+  seenSymbols: (Set<string> | undefined)[]
+): Disconnect[] {
+  if (!Array.isArray(marker.scope)) return []
+  const entries: readonly DisconnectScope[] = marker.scope
+
+  type DisconnectGroup = {
+    symbols: string[] | undefined
+    dataTypes: Set<string> | undefined
+    matched: { channels: Set<string>; symbols: Set<string> }[]
+  }
+  const groups = new Map<string, DisconnectGroup>()
+
+  for (const [i, mapper] of mappers.entries()) {
+    const filters = mapper.getFilters(requested)
+    const scope: DisconnectScope[] = []
+    const affected = new Set<string>()
+    let wholeChannel = false
+    const matchedEntries: { index: number; channels: string[]; rawSymbols: string[] | undefined }[] = []
+
+    for (const [j, entry] of entries.entries()) {
+      if (!Array.isArray(entry?.channels)) continue
+      const channels = entry.channels.filter((channel) => filters.some((filter) => filter.channel === channel))
+      if (!channels.length) continue
+
+      const candidates = requested.length ? requested : seenSymbols[i]
+      const contracts = entry.symbols && candidates ? contractsByFilterSymbol(exchange, mapper, channels, candidates) : undefined
+      const rawSymbols = entry.symbols?.filter((raw) => {
+        const symbol = disconnectSymbol(exchange, raw)
+        const matches = contracts?.get(symbol)
+        if (matches) {
+          for (const match of matches) affected.add(match)
+        } else if (requested.length) {
+          return false
+        } else {
+          affected.add(exchange === 'woo-x' && channels.includes('indexprice') ? symbol.replace('SPOT_', 'PERP_') : symbol)
+        }
+        return true
+      })
+      if (rawSymbols?.length === 0) continue
+      if (rawSymbols === undefined) wholeChannel = true
+      matchedEntries.push({ index: j, channels, rawSymbols })
+      scope.push(rawSymbols ? { channels, symbols: rawSymbols } : { channels })
+    }
+    if (!scope.length) continue
+
+    const normalizer = normalizers[i]
+    if (mapper.reset) {
+      mapper.reset(scope)
+    } else {
+      mappers[i] = normalizer(exchange, localTimestamp)
+      if (!normalizer.dataType) wholeChannel = true
+    }
+
+    const groupSymbols = wholeChannel ? undefined : [...affected]
+    const sortedKey = groupSymbols ? [...groupSymbols].sort().join('\0') : '*'
+    const groupKey = `${normalizer.dataType ? 'typed' : 'custom'}:${sortedKey}`
+    let group = groups.get(groupKey)
+    if (!group) {
+      group = {
+        symbols: groupSymbols,
+        dataTypes: normalizer.dataType ? new Set<string>() : undefined,
+        matched: entries.map(() => ({ channels: new Set<string>(), symbols: new Set<string>() }))
+      }
+      groups.set(groupKey, group)
+    }
+    if (normalizer.dataType) group.dataTypes!.add(normalizer.dataType)
+    for (const { index, channels, rawSymbols } of matchedEntries) {
+      for (const channel of channels) group.matched[index].channels.add(channel)
+      for (const symbol of rawSymbols ?? []) group.matched[index].symbols.add(symbol)
+    }
+  }
+
+  const reason = typeof marker.reason === 'string' ? marker.reason : undefined
+  const disconnects: Disconnect[] = []
+  for (const group of groups.values()) {
+    const scope: DisconnectScope[] = []
+    for (const [i, entry] of entries.entries()) {
+      if (!Array.isArray(entry?.channels)) continue
+      const channels = entry.channels.filter((channel) => group.matched[i].channels.has(channel))
+      if (channels.length === 0) continue
+      const symbols = entry.symbols?.filter((symbol) => group.matched[i].symbols.has(symbol))
+      scope.push(symbols ? { channels, symbols } : { channels })
+    }
+    if (!scope.length) continue
+    disconnects.push({
+      type: 'disconnect',
+      exchange,
+      localTimestamp,
+      symbols: group.symbols,
+      scope,
+      ...(reason !== undefined && { reason }),
+      ...(group.dataTypes?.size && { dataTypes: [...group.dataTypes] })
+    })
+  }
+  return disconnects
 }
 
 function getReplayNormalizedSegments<T extends Exchange>(exchange: T, normalizers: MapperFactory<T, any>[], fromDate: Date, toDate: Date) {

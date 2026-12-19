@@ -1,6 +1,7 @@
 import { upperCaseSymbols } from '../handy.ts'
 import { BookChange, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
+import { resetChannelIds } from './reset.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 const POLONIEX_V2_API_SWITCH_DATE = new Date('2022-08-02T00:00:00.000Z')
@@ -94,6 +95,8 @@ class PoloniexV2BookChangeMapper implements Mapper<'poloniex', BookChange> {
 class PoloniexTradesMapper implements Mapper<'poloniex', Trade> {
   private readonly _channelIdToSymbolMap: Map<number, string> = new Map()
 
+  readonly reset = resetChannelIds(this._channelIdToSymbolMap)
+
   canHandle(message: PoloniexPriceAggreatedMessage) {
     if (Array.isArray(message) === false) {
       return false
@@ -169,6 +172,8 @@ const mapBookLevel = (level: PoloniexBookUpdate) => {
 
 class PoloniexBookChangeMapper implements Mapper<'poloniex', BookChange> {
   private readonly _channelIdToSymbolMap: Map<number, string> = new Map()
+
+  readonly reset = resetChannelIds(this._channelIdToSymbolMap)
 
   canHandle(message: PoloniexPriceAggreatedMessage) {
     if (Array.isArray(message) === false) {

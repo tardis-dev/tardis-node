@@ -58,6 +58,7 @@ type Normalizer<M extends MapperCollection, U extends NormalizedData> = (<T exte
   exchange: T,
   localTimestamp: Date
 ) => Mapper<T, U>) & {
+  dataType: U['type']
   getLatest: <T extends keyof M & Exchange>(exchange: T) => Mapper<T, U>
   getSwitchDates: (exchange: keyof M & Exchange) => readonly Date[]
 }
@@ -115,29 +116,42 @@ const registeredMappers = mergeExchangeMappers(
   whitebitMappers
 )
 
-export const normalizeTrades = createNormalizer<typeof registeredMappers.trades, Trade>('normalizeTrades', registeredMappers.trades)
+export const normalizeTrades = createNormalizer<typeof registeredMappers.trades, Trade>(
+  'normalizeTrades',
+  'trade',
+  registeredMappers.trades
+)
 export const normalizeBookChanges = createNormalizer<typeof registeredMappers.bookChanges, BookChange>(
   'normalizeBookChanges',
+  'book_change',
   registeredMappers.bookChanges
 )
 export const normalizeDerivativeTickers = createNormalizer<typeof registeredMappers.derivativeTickers, DerivativeTicker>(
   'normalizeDerivativeTickers',
+  'derivative_ticker',
   registeredMappers.derivativeTickers
 )
 export const normalizeOptionsSummary = createNormalizer<typeof registeredMappers.optionsSummary, OptionSummary>(
   'normalizeOptionsSummary',
+  'option_summary',
   registeredMappers.optionsSummary
 )
 export const normalizeLiquidations = createNormalizer<typeof registeredMappers.liquidations, Liquidation>(
   'normalizeLiquidations',
+  'liquidation',
   registeredMappers.liquidations
 )
 export const normalizeBookTickers = createNormalizer<typeof registeredMappers.bookTickers, BookTicker>(
   'normalizeBookTickers',
+  'book_ticker',
   registeredMappers.bookTickers
 )
 
-function createNormalizer<M extends MapperCollection, U extends NormalizedData>(name: string, mappers: M): Normalizer<M, U> {
+function createNormalizer<M extends MapperCollection, U extends NormalizedData>(
+  name: string,
+  dataType: U['type'],
+  mappers: M
+): Normalizer<M, U> {
   const normalize = (<T extends keyof M & Exchange>(exchange: T, localTimestamp: Date) => {
     const createMapper = mappers[exchange]
 
@@ -148,6 +162,7 @@ function createNormalizer<M extends MapperCollection, U extends NormalizedData>(
     return createMapper(localTimestamp) as Mapper<T, U>
   }) as Normalizer<M, U>
 
+  normalize.dataType = dataType
   normalize.getLatest = <T extends keyof M & Exchange>(exchange: T) => {
     if (mappers[exchange] === undefined) {
       throw new Error(`${name}: ${exchange} not supported`)

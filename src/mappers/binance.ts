@@ -2,6 +2,7 @@ import { debug } from '../debug.ts'
 import { asPositiveNumberOrUndefined, asQuoteSideOrUndefined, CircularBuffer, fromMicroSecondsToDate, lowerCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, FilterForExchange, Liquidation, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { resetBySymbol, resetWithIndex } from './reset.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
 
 // https://github.com/binance-exchange/binance-official-api-docs/blob/master/web-socket-streams.md
@@ -116,6 +117,8 @@ class BinanceBookChangeMapper implements Mapper<
   }
 
   protected readonly ignoreBookSnapshotOverlapError: boolean
+
+  readonly reset = resetBySymbol(this.symbolToDepthInfoMapping)
 
   canHandle(message: BinanceResponse<any>) {
     if (message.stream === undefined) {
@@ -320,6 +323,8 @@ class BinanceFuturesDerivativeTickerMapper implements Mapper<'binance-futures' |
   private readonly _indexPrices = new Map<string, number>()
 
   constructor(protected readonly exchange: Exchange) {}
+
+  readonly reset = resetWithIndex(this.pendingTickerInfoHelper, this._indexPrices, 'indexPrice', (symbol) => symbol.split('_')[0])
 
   canHandle(message: BinanceResponse<any>) {
     if (message.stream === undefined) {

@@ -1,6 +1,7 @@
 import { asPositiveNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, DerivativeTicker, Liquidation, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { resetChannel, resetTogether } from './reset.ts'
 import { exchangeMappers } from './registry.ts'
 
 export const dydxV4Mappers = exchangeMappers({
@@ -113,6 +114,8 @@ class DydxV4DerivativeTickerMapper implements Mapper<'dydx-v4', DerivativeTicker
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
   // Oracle prices also cover price-only markets such as USDT-USD, so a price waits here until its market appears in a snapshot, trading update or trade.
   private readonly _unconfirmedOraclePrices = new Map<string, number>()
+
+  readonly reset = resetTogether(this.pendingTickerInfoHelper.reset, resetChannel(this._unconfirmedOraclePrices, 'v4_markets'))
 
   canHandle(message: DydxMarketsSnapshot | DyDxMarketsUpdate | DyDxTrade) {
     return message.channel === 'v4_markets' || (message.channel === 'v4_trades' && message.type === 'channel_data')

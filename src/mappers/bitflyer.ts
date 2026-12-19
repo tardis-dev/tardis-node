@@ -1,6 +1,7 @@
 import { parseμs, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
+import { resetBySymbol } from './reset.ts'
 import { exchangeMappers } from './registry.ts'
 
 export const bitflyerMappers = exchangeMappers({
@@ -57,6 +58,8 @@ const mapBookLevel = ({ price, size }: BitflyerBookLevel) => {
 
 class BitflyerBookChangeMapper implements Mapper<'bitflyer', BookChange> {
   private readonly _snapshotsInfo: Map<string, boolean> = new Map()
+
+  readonly reset = resetBySymbol(this._snapshotsInfo)
 
   canHandle(message: BitflyerExecutions | BitflyerBoard) {
     return message.params?.channel.startsWith('lightning_board') === true

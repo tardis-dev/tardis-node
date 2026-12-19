@@ -8,6 +8,7 @@ import {
 } from '../handy.ts'
 import { BookChange, BookTicker, OptionSummary, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
+import { resetChannel, resetTogether } from './reset.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 const BINANCE_EUROPEAN_OPTIONS_V2_API_SWITCH_DATE = new Date('2025-12-17T00:00:00.000Z')
@@ -180,6 +181,11 @@ class BinanceEuropeanOptionSummaryMapper implements Mapper<'binance-european-opt
   private readonly _indexPrices = new Map<string, number>()
   private readonly _openInterests = new Map<string, number>()
 
+  readonly reset = resetTogether(
+    resetChannel(this._indexPrices, 'index'),
+    resetChannel(this._openInterests, 'openInterest', (symbol) => symbol.split('-')[0])
+  )
+
   canHandle(message: BinanceResponse<any>) {
     if (message.stream === undefined) {
       return false
@@ -287,6 +293,11 @@ class BinanceEuropeanOptionSummaryMapper implements Mapper<'binance-european-opt
 class BinanceEuropeanOptionSummaryMapperV2 implements Mapper<'binance-european-options', OptionSummary> {
   private readonly _lastPrices = new Map<string, number>()
   private readonly _openInterests = new Map<string, number>()
+
+  readonly reset = resetTogether(
+    resetChannel(this._lastPrices, 'optionTicker'),
+    resetChannel(this._openInterests, 'optionOpenInterest', (symbol) => symbol.split('-')[0] + 'USDT')
+  )
 
   canHandle(message: BinanceResponse<any>) {
     if (message.stream === undefined) {

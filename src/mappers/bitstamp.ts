@@ -1,6 +1,7 @@
 import { lowerCaseSymbols } from '../handy.ts'
 import { BookChange, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { resetBySymbol } from './reset.ts'
 import { exchangeMappers } from './registry.ts'
 
 // https://www.bitstamp.net/websocket/v2/
@@ -57,6 +58,8 @@ const bitstampTradesMapper: Mapper<'bitstamp', Trade> = {
 class BitstampDerivativeTickerMapper implements Mapper<'bitstamp', DerivativeTicker> {
   private readonly _pendingTickerInfoHelper = new PendingTickerInfoHelper()
 
+  readonly reset = this._pendingTickerInfoHelper.reset
+
   canHandle(message: BitstampMessage) {
     if (message.data === undefined) {
       return false
@@ -106,6 +109,8 @@ class BitstampDerivativeTickerMapper implements Mapper<'bitstamp', DerivativeTic
 
 class BitstampBookChangeMapper implements Mapper<'bitstamp', BookChange> {
   private readonly _symbolToDepthInfoMapping: { [key: string]: LocalDepthInfo } = {}
+
+  readonly reset = resetBySymbol(this._symbolToDepthInfoMapping)
 
   canHandle(message: BitstampMessage) {
     if (message.data === undefined) {

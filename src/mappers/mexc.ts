@@ -2,6 +2,7 @@ import { debug } from '../debug.ts'
 import { asQuoteSideOrUndefined, CircularBuffer, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookPriceLevel, BookTicker, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
+import { resetBySymbol } from './reset.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
 
 export const mexcMappers = exchangeMappers({
@@ -49,6 +50,8 @@ export class MexcBookChangeMapper implements Mapper<'mexc', BookChange> {
   constructor({ ignoreBookSnapshotOverlapError }: { ignoreBookSnapshotOverlapError: boolean }) {
     this.ignoreBookSnapshotOverlapError = ignoreBookSnapshotOverlapError
   }
+
+  readonly reset = resetBySymbol(this.symbolDepthInfo)
 
   canHandle(message: MexcDepthSnapshotMessage | MexcDepthUpdateMessage) {
     return message.generated === true

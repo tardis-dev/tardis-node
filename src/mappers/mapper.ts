@@ -5,9 +5,13 @@ import {
   type NumericInput,
   type NumericOptions
 } from '../handy.ts'
-import { DerivativeTicker, Exchange, FilterForExchange, NormalizedData } from '../types.ts'
+import { DerivativeTicker, DisconnectScope, Exchange, FilterForExchange, NormalizedData } from '../types.ts'
+import { resetBySymbol } from './reset.ts'
 
 export type Mapper<T extends Exchange, U extends NormalizedData> = {
+  /** Invalidate only the matching raw channels and symbols during historical replay. */
+  reset?: (scope: readonly DisconnectScope[]) => void
+
   canHandle: (message: any) => boolean
 
   map(message: any, localTimestamp: Date): IterableIterator<U> | undefined
@@ -23,12 +27,15 @@ export type Mapper<T extends Exchange, U extends NormalizedData> = {
 }
 
 export type MapperFactory<T extends Exchange, U extends NormalizedData> = ((exchange: T, localTimestamp: Date) => Mapper<T, U>) & {
+  dataType?: U['type']
   getLatest?: (exchange: T) => Mapper<T, U>
   getSwitchDates?: (exchange: T) => readonly Date[]
 }
 
 export class PendingTickerInfoHelper {
   private readonly _pendingTickers: Map<string, PendingDerivativeTickerInfo> = new Map()
+
+  readonly reset = resetBySymbol(this._pendingTickers)
 
   // The price rule is fixed when a symbol first enters this mapper's cache.
   constructor(private readonly _options?: { allowNonPositivePrice: (symbol: string) => boolean }) {}

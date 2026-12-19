@@ -2,6 +2,7 @@ import { debug } from '../debug.ts'
 import { asQuoteSideOrUndefined, CircularBuffer, lowerCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { resetBySymbol } from './reset.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
 
 export const asterMappers = exchangeMappers({
@@ -78,6 +79,8 @@ class AsterBookChangeMapper implements Mapper<'aster' | 'aster-futures', BookCha
   ) {
     this.ignoreBookSnapshotOverlapError = ignoreBookSnapshotOverlapError
   }
+
+  readonly reset = resetBySymbol(this.symbolToDepthInfoMapping)
 
   canHandle(message: AsterMessage<any>) {
     return message.stream?.includes('@depth') === true
@@ -260,6 +263,8 @@ class AsterFuturesBookChangeMapper extends AsterBookChangeMapper {
 
 class AsterFuturesDerivativeTickerMapper implements Mapper<'aster-futures', DerivativeTicker> {
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+
+  readonly reset = this.pendingTickerInfoHelper.reset
 
   canHandle(message: AsterMessage<any>) {
     return (

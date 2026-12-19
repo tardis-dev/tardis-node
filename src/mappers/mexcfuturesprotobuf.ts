@@ -1,5 +1,5 @@
 import { upperCaseSymbols } from '../handy.ts'
-import type { BookChange, DerivativeTicker, Trade } from '../types.ts'
+import type { BookChange, DisconnectScope, DerivativeTicker, Trade } from '../types.ts'
 import { type Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { MexcFuturesBookChangeMapper, type MexcFuturesDepthLevel, type MexcFuturesDepthSnapshotMessage } from './mexcfutures.ts'
 import type { decodeMexcFuturesProtobufMessage } from '../realtimefeeds/mexcfuturesprotobuf.ts'
@@ -38,6 +38,8 @@ export class MexcFuturesProtobufBookChangeMapper implements Mapper<'mexc-futures
     // JSON and Protobuf share the same REST snapshot and batched depth synchronization contract.
     this.bookMapper = new MexcFuturesBookChangeMapper(options)
   }
+
+  readonly reset = (scope: readonly DisconnectScope[]) => this.bookMapper.reset(scope)
 
   canHandle(message: { channel: string }) {
     return message.channel === 'push.depth' || message.channel === 'push.depth.snapshot'
@@ -90,6 +92,8 @@ export class MexcFuturesProtobufBookChangeMapper implements Mapper<'mexc-futures
 
 export class MexcFuturesProtobufDerivativeTickerMapper implements Mapper<'mexc-futures', DerivativeTicker> {
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+
+  readonly reset = this.pendingTickerInfoHelper.reset
 
   canHandle(message: MexcFuturesProtobufMessage) {
     return message.channel === 'push.ticker' || message.channel === 'push.funding.rate'

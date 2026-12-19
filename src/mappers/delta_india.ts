@@ -8,6 +8,7 @@ import {
 } from '../handy.ts'
 import type { BookChange, BookTicker, DerivativeTicker, OptionSummary, Trade } from '../types.ts'
 import { type Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { resetBySymbol, resetWithSymbols, deltaContract } from './reset.ts'
 import { exchangeMappers } from './registry.ts'
 
 export const deltaIndiaMappers = exchangeMappers({
@@ -46,6 +47,8 @@ class DeltaIndiaTradesMapper implements Mapper<'delta-india', Trade> {
 
 class DeltaIndiaBookChangeMapper implements Mapper<'delta-india', BookChange> {
   private readonly initialized = new Set<string>()
+
+  readonly reset = resetBySymbol(this.initialized)
 
   canHandle(message: DeltaIndiaDepth) {
     return message.type === 'ob_updates' && (message.action === 'snapshot' || message.action === 'update')
@@ -110,6 +113,8 @@ class DeltaIndiaBookTickerMapper implements Mapper<'delta-india', BookTicker> {
 
 class DeltaIndiaDerivativeTickerMapper implements Mapper<'delta-india', DerivativeTicker> {
   private readonly pending = new PendingTickerInfoHelper()
+
+  readonly reset = resetWithSymbols(this.pending.reset, deltaContract)
 
   canHandle(message: DeltaIndiaTicker | DeltaIndiaPrice | DeltaIndiaFunding) {
     return message.type === 'ticker' || message.type === 'mark_price' || message.type === 'funding_rate'

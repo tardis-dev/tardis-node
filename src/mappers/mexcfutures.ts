@@ -2,6 +2,7 @@ import { debug } from '../debug.ts'
 import { CircularBuffer, upperCaseSymbols } from '../handy.ts'
 import { BookChange, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { resetBySymbol } from './reset.ts'
 import { exchangeMappers, isRealTime, mapper } from './registry.ts'
 
 import {
@@ -68,6 +69,8 @@ export class MexcFuturesBookChangeMapper implements Mapper<'mexc-futures', BookC
   constructor({ ignoreBookSnapshotOverlapError }: { ignoreBookSnapshotOverlapError: boolean }) {
     this.ignoreBookSnapshotOverlapError = ignoreBookSnapshotOverlapError
   }
+
+  readonly reset = resetBySymbol(this.symbolDepthInfo)
 
   canHandle(message: MexcFuturesDepthMessage) {
     return message.channel === 'push.depth' || message.channel === 'push.depth.snapshot'
@@ -217,6 +220,8 @@ export class MexcFuturesBookChangeMapper implements Mapper<'mexc-futures', BookC
 
 export class MexcFuturesDerivativeTickerMapper implements Mapper<'mexc-futures', DerivativeTicker> {
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+
+  readonly reset = this.pendingTickerInfoHelper.reset
 
   canHandle(message: MexcFuturesTickerMessage | MexcFuturesFundingRateMessage) {
     return message.channel === 'push.ticker' || message.channel === 'push.funding.rate'

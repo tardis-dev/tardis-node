@@ -1,6 +1,7 @@
 import { asPositiveNumberOrUndefined, asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { resetBySymbol, resetWithIndex } from './reset.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 const WOOX_V3_SWITCH_DATE = new Date('2026-06-29T22:02:00.000Z')
@@ -99,6 +100,8 @@ const wooxV3TradesMapper: Mapper<'woo-x', Trade> = {
 
 class WooxBookChangeMapper implements Mapper<'woo-x', BookChange> {
   private readonly _symbolToDepthInfoMapping: { [key: string]: LocalDepthInfo } = {}
+
+  readonly reset = resetBySymbol(this._symbolToDepthInfoMapping)
 
   canHandle(message: WooxOrderbookMessage | WooxOrderbookupdateMessage) {
     if ('id' in message) {
@@ -209,6 +212,8 @@ class WooxBookChangeMapper implements Mapper<'woo-x', BookChange> {
 
 class WooxV3BookChangeMapper implements Mapper<'woo-x', BookChange> {
   private readonly _symbolToDepthInfoMapping: { [key: string]: WooxV3LocalDepthInfo } = {}
+
+  readonly reset = resetBySymbol(this._symbolToDepthInfoMapping)
 
   canHandle(message: WooxV3OrderbookMessage | WooxV3OrderbookupdateMessage) {
     if (message.topic === undefined) {
@@ -330,9 +335,15 @@ class WooxV3BookChangeMapper implements Mapper<'woo-x', BookChange> {
   }
 }
 
+function wooxIndexSymbol(symbol: string) {
+  return symbol.replace('PERP_', 'SPOT_')
+}
+
 class WooxDerivativeTickerMapper implements Mapper<'woo-x', DerivativeTicker> {
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
   private readonly _indexPrices = new Map<string, number>()
+
+  readonly reset = resetWithIndex(this.pendingTickerInfoHelper, this._indexPrices, 'indexprice', wooxIndexSymbol, wooxIndexSymbol)
 
   canHandle(message: WooxTradeMessage | WooxEstFundingRate | WooxMarkPrice | WooxIndexPrice | WooxOpenInterest) {
     if (message.topic === undefined) {
@@ -371,7 +382,7 @@ class WooxDerivativeTickerMapper implements Mapper<'woo-x', DerivativeTicker> {
       },
       {
         channel: 'indexprice',
-        symbols: symbols.map((s) => s.replace('PERP_', 'SPOT_'))
+        symbols: symbols.map(wooxIndexSymbol)
       }
     ]
   }
@@ -421,6 +432,8 @@ class WooxV3DerivativeTickerMapper implements Mapper<'woo-x', DerivativeTicker> 
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
   private readonly _indexPrices = new Map<string, number>()
 
+  readonly reset = resetWithIndex(this.pendingTickerInfoHelper, this._indexPrices, 'indexprice', wooxIndexSymbol, wooxIndexSymbol)
+
   canHandle(message: WooxV3TradeMessage | WooxV3EstFundingRate | WooxV3MarkPrice | WooxV3IndexPrice | WooxV3OpenInterest) {
     if (message.topic === undefined) {
       return false
@@ -458,7 +471,7 @@ class WooxV3DerivativeTickerMapper implements Mapper<'woo-x', DerivativeTicker> 
       },
       {
         channel: 'indexprice',
-        symbols: symbols.map((s) => s.replace('PERP_', 'SPOT_'))
+        symbols: symbols.map(wooxIndexSymbol)
       }
     ]
   }

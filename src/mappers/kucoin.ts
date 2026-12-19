@@ -2,6 +2,7 @@ import { debug } from '../debug.ts'
 import { asQuoteSideOrUndefined, CircularBuffer, upperCaseSymbols } from '../handy.ts'
 import { BookChange, Exchange, BookTicker, Trade, BookPriceLevel } from '../types.ts'
 import { Mapper } from './mapper.ts'
+import { resetBySymbol } from './reset.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
 
 export const kucoinMappers = exchangeMappers({
@@ -64,6 +65,8 @@ class KucoinBookChangeMapper implements Mapper<'kucoin', BookChange> {
   }
 
   private readonly ignoreBookSnapshotOverlapError: boolean
+
+  readonly reset = resetBySymbol(this.symbolToDepthInfoMapping)
 
   canHandle(message: KucoinLevel2SnapshotMessage | KucoinLevel2UpdateMessage) {
     return message.type === 'message' && message.topic.startsWith('/market/level2')

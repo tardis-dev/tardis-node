@@ -1,6 +1,7 @@
 import { asPositiveNumberOrUndefined, asQuoteSideOrUndefined, nextUTCHour, upperCaseSymbols } from '../handy.ts'
 import { BookChange, Exchange, BookTicker, Trade, DerivativeTicker } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { resetWithIndex } from './reset.ts'
 import { exchangeMappers } from './registry.ts'
 
 export const cryptoComMappers = exchangeMappers({
@@ -136,6 +137,14 @@ class CryptoComDerivativeTickerMapper implements Mapper<'crypto-com', Derivative
   private readonly _indexPrices = new Map<string, number>()
 
   constructor(protected readonly exchange: Exchange) {}
+
+  readonly reset = resetWithIndex(
+    this.pendingTickerInfoHelper,
+    this._indexPrices,
+    'index',
+    (symbol) => symbol.split('-')[0] + '-INDEX',
+    (symbol) => symbol + '-INDEX'
+  )
 
   canHandle(
     message:

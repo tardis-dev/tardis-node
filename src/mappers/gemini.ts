@@ -1,6 +1,7 @@
 import { asQuoteSideOrUndefined, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
+import { resetBySymbol } from './reset.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 const GEMINI_V3_API_SWITCH_DATE = new Date('2026-07-24T00:00:00.000Z')
@@ -130,6 +131,8 @@ class GeminiV3TradesMapper implements Mapper<'gemini', Trade> {
 
 class GeminiV3BookChangeMapper implements Mapper<'gemini', BookChange> {
   private readonly symbolsWithSnapshot = new Set<string>()
+
+  readonly reset = resetBySymbol(this.symbolsWithSnapshot)
 
   canHandle(message: GeminiV3DepthUpdate) {
     return message.e === 'depthUpdate'

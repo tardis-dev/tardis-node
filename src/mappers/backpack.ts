@@ -1,6 +1,7 @@
 import { asQuoteSideOrUndefined, CircularBuffer, fromMicroSecondsToDate } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { resetBySymbol } from './reset.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
 
 export const backpackMappers = exchangeMappers({
@@ -41,6 +42,8 @@ class BackpackBookChangeMapper implements Mapper<'backpack', BookChange> {
   private readonly bookStates = new Map<string, BackpackBookState>()
 
   constructor(private readonly options: { validateSnapshotOverlap: boolean }) {}
+
+  readonly reset = resetBySymbol(this.bookStates)
 
   canHandle(message: BackpackMessage<unknown>) {
     return message.stream?.startsWith('depth.') === true || message.stream?.startsWith('depthSnapshot.') === true
@@ -177,6 +180,8 @@ class BackpackBookTickerMapper implements Mapper<'backpack', BookTicker> {
 
 class BackpackDerivativeTickerMapper implements Mapper<'backpack', DerivativeTicker> {
   private readonly pending = new PendingTickerInfoHelper()
+
+  readonly reset = this.pending.reset
 
   canHandle(message: BackpackMessage<unknown>) {
     return /^(markPrice|openInterest|ticker)\./.test(message.stream)

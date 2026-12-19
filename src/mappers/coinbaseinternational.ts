@@ -166,6 +166,8 @@ const coinbaseInternationalBookTickerMapper: Mapper<'coinbase-international', Bo
 class CoinbaseInternationalDerivativeTickerMapper implements Mapper<'coinbase-international', DerivativeTicker> {
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
 
+  readonly reset = this.pendingTickerInfoHelper.reset
+
   canHandle(message: CoinbaseInternationalTradeMessage | CoinbaseInternationalRiskMessage | CoinbaseInternationalFundingMessage) {
     if (message.channel === 'MATCH' && message.type === 'UPDATE') {
       return true

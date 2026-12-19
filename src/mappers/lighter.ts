@@ -187,6 +187,8 @@ class LighterDerivativeTickerMapper<T extends LighterExchange> implements Mapper
 
   constructor(private readonly exchange: T) {}
 
+  readonly reset = this.pendingTickerInfoHelper.reset
+
   canHandle(message: LighterMarketStatsMessage) {
     return message.type === 'update/market_stats' || message.type === 'subscribed/market_stats'
   }

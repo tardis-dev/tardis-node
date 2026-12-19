@@ -1,6 +1,7 @@
 import { asNonNegativeNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { resetBySymbol } from './reset.ts'
 import { exchangeMappers } from './registry.ts'
 
 // https://docs.deribit.com/v2/#subscriptions
@@ -77,6 +78,8 @@ const mapBookLevel = (level: DeribitBookLevel) => {
 class DeribitBookChangeMapper implements Mapper<'deribit', BookChange> {
   private readonly _snapshotChangeIds = new Map<string, number>()
 
+  readonly reset = resetBySymbol(this._snapshotChangeIds)
+
   readonly canHandle = bookChannel.canHandle
   readonly getFilters = bookChannel.getFilters;
 
@@ -115,6 +118,8 @@ class DeribitDerivativeTickerMapper implements Mapper<'deribit', DerivativeTicke
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper({
     allowNonPositivePrice: isCombo
   })
+
+  readonly reset = this.pendingTickerInfoHelper.reset
 
   readonly getFilters = tickerChannel.getFilters
 

@@ -1,6 +1,7 @@
 import { asQuoteSideOrUndefined, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { resetWithSymbols, deltaContract } from './reset.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 const DELTA_V2_API_SWITCH_DATE = new Date('2020-10-14T00:00:00.000Z')
@@ -111,6 +112,8 @@ class DeltaDerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper({
     allowNonPositivePrice: allowsNonPositivePrice
   })
+
+  readonly reset = resetWithSymbols(this.pendingTickerInfoHelper.reset, deltaContract)
 
   canHandle(message: DeltaTrade | DeltaMarkPrice | DeltaFundingRate) {
     return message.type === this.options.tradeChannel || message.type === 'funding_rate' || message.type === 'mark_price'

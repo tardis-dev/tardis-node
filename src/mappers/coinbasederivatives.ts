@@ -1,6 +1,7 @@
 import { asNumberOrUndefined, parseISODateWithMicroseconds, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { resetBySymbol } from './reset.ts'
 import { exchangeMappers } from './registry.ts'
 
 export const coinbaseDerivativesMappers = exchangeMappers({
@@ -15,6 +16,8 @@ export const coinbaseDerivativesMappers = exchangeMappers({
 class CoinbaseDerivativesTradesMapper implements Mapper<'coinbase-derivatives', Trade> {
   // Besides the subscribe snapshot, Coinbase resends recent-trade snapshots mid-connection, each followed by an update with the preceding older trades.
   private readonly _snapshotTradeIds = new Map<string, number>()
+
+  readonly reset = resetBySymbol(this._snapshotTradeIds)
 
   canHandle(message: CoinbaseDerivativesTrade) {
     return message.channel === 'market_trades'
@@ -125,6 +128,8 @@ class CoinbaseDerivativesBookTickerMapper implements Mapper<'coinbase-derivative
 
 class CoinbaseDerivativesTickerMapper implements Mapper<'coinbase-derivatives', DerivativeTicker> {
   private readonly pending = new PendingTickerInfoHelper()
+
+  readonly reset = this.pending.reset
 
   canHandle(message: CoinbaseDerivativesProducts | CoinbaseDerivativesTicker) {
     return message.channel === 'products' || message.channel === 'ticker'

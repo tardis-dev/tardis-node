@@ -1,6 +1,7 @@
 import { asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
-import { BookChange, BookTicker, DerivativeTicker, Exchange, FilterForExchange, Liquidation, Trade } from '../types.ts'
+import { BookChange, DisconnectScope, BookTicker, DerivativeTicker, Exchange, FilterForExchange, Liquidation, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { bitfinexPair, resetWithSymbols, resetChannelIds, resetTogether } from './reset.ts'
 import { exchangeMappers } from './registry.ts'
 
 // https://docs.bitfinex.com/v2/docs/ws-general
@@ -24,6 +25,8 @@ class BitfinexTradesMapper implements Mapper<'bitfinex' | 'bitfinex-derivatives'
   private readonly _channelIdToSymbolMap: Map<number, string> = new Map()
 
   constructor(private readonly _exchange: Exchange) {}
+
+  readonly reset = resetWithSymbols(resetChannelIds(this._channelIdToSymbolMap), bitfinexPair)
 
   canHandle(message: BitfinexMessage) {
     // non sub messages are provided as arrays
@@ -100,6 +103,8 @@ class BitfinexBookChangeMapper implements Mapper<'bitfinex' | 'bitfinex-derivati
   private readonly _channelIdToSymbolMap: Map<number, string> = new Map()
 
   constructor(private readonly _exchange: Exchange) {}
+
+  readonly reset = resetWithSymbols(resetChannelIds(this._channelIdToSymbolMap), bitfinexPair)
 
   canHandle(message: BitfinexMessage) {
     // non sub messages are provided as arrays
@@ -182,6 +187,11 @@ class BitfinexBookChangeMapper implements Mapper<'bitfinex' | 'bitfinex-derivati
 class BitfinexDerivativeTickerMapper implements Mapper<'bitfinex-derivatives', DerivativeTicker> {
   private readonly _channelIdToSymbolMap: Map<number, string> = new Map()
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+
+  readonly reset = resetWithSymbols(
+    resetTogether(resetChannelIds(this._channelIdToSymbolMap), this.pendingTickerInfoHelper.reset),
+    bitfinexPair
+  )
 
   canHandle(message: BitfinexMessage) {
     // non sub messages are provided as arrays
@@ -267,6 +277,10 @@ class BitfinexLiquidationsMapper implements Mapper<'bitfinex-derivatives', Liqui
 
   constructor(private readonly _exchange: Exchange) {}
 
+  reset(scope: readonly DisconnectScope[]) {
+    if (scope.some((entry) => entry.symbols === undefined)) this._liquidationsChannelId = undefined
+  }
+
   canHandle(message: BitfinexMessage) {
     // non sub messages are provided as arrays
     if (Array.isArray(message)) {
@@ -341,6 +355,8 @@ class BitfinexBookTickerMapper implements Mapper<'bitfinex' | 'bitfinex-derivati
   private readonly _channelIdToSymbolMap: Map<number, string> = new Map()
 
   constructor(private readonly _exchange: Exchange) {}
+
+  readonly reset = resetWithSymbols(resetChannelIds(this._channelIdToSymbolMap), bitfinexPair)
 
   canHandle(message: BitfinexMessage) {
     // non sub messages are provided as arrays

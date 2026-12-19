@@ -2,6 +2,7 @@ import { debug } from '../debug.ts'
 import { asQuoteSideOrUndefined, CircularBuffer, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, Exchange, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
+import { resetBySymbol } from './reset.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 const GATE_IO_V4_API_SWITCH_DATE = new Date('2023-04-29T00:00:00.000Z')
@@ -90,6 +91,8 @@ class GateIOV4BookChangeMapper implements Mapper<'gate-io', BookChange> {
   }
 
   protected readonly ignoreBookSnapshotOverlapError: boolean
+
+  readonly reset = resetBySymbol(this.symbolToDepthInfoMapping)
 
   canHandle(message: GateV4OrderBookUpdate | Gatev4OrderBookSnapshot) {
     if (message.channel === undefined) {
@@ -334,6 +337,8 @@ class GateIOTradesMapper implements Mapper<'gate-io', Trade> {
   private readonly _seenSymbols = new Set<string>()
 
   constructor(private readonly _exchange: Exchange) {}
+
+  readonly reset = resetBySymbol(this._seenSymbols)
 
   canHandle(message: any) {
     return message.method === 'trades.update'

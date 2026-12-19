@@ -127,6 +127,8 @@ class BingxBookTickerMapper implements Mapper<BingxExchange, BookTicker> {
 class BingxDerivativeTickerMapper {
   private readonly _pendingTickers = new PendingTickerInfoHelper()
 
+  readonly reset = this._pendingTickers.reset
+
   canHandle(message: BingxMessage<unknown>) {
     return /@(markPrice|ticker|premiumIndex|openInterest)$/.test(message.dataType)
   }

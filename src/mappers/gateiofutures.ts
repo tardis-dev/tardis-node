@@ -180,6 +180,8 @@ class GateIOFuturesBookChangeMapper implements Mapper<'gate-io-futures', BookCha
 class GateIOFuturesDerivativeTickerMapper implements Mapper<'gate-io-futures', DerivativeTicker> {
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
 
+  readonly reset = this.pendingTickerInfoHelper.reset
+
   canHandle(message: GateIOFuturesTicker) {
     return message.channel === 'futures.tickers' && message.event === 'update'
   }

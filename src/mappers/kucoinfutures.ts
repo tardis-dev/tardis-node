@@ -8,6 +8,7 @@ import {
 } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { resetBySymbol, resetChannel, resetTogether } from './reset.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
 
 export const kucoinFuturesMappers = exchangeMappers({
@@ -65,6 +66,8 @@ class KucoinFuturesBookChangeMapper implements Mapper<'kucoin-futures', BookChan
   constructor({ ignoreBookSnapshotOverlapError }: { ignoreBookSnapshotOverlapError: boolean }) {
     this.ignoreBookSnapshotOverlapError = ignoreBookSnapshotOverlapError
   }
+
+  readonly reset = resetBySymbol(this.symbolToDepthInfoMapping)
 
   canHandle(message: KucoinFuturesLevel2SnapshotMessage | KucoinFuturesLevel2UpdateMessage) {
     return message.type === 'message' && message.topic.startsWith('/contractMarket/level2')
@@ -290,6 +293,12 @@ class KucoinFuturesDerivativeTickerMapper implements Mapper<'kucoin-futures', De
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
   private readonly _lastPrices = new Map<string, number>()
   private readonly _openInterests = new Map<string, number>()
+
+  readonly reset = resetTogether(
+    this.pendingTickerInfoHelper.reset,
+    resetChannel(this._lastPrices, 'contractMarket/execution'),
+    resetChannel(this._openInterests, 'contract/details')
+  )
 
   canHandle(message: KucoinFuturesTickerMessage) {
     return (

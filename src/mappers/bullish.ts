@@ -1,6 +1,7 @@
 import { asNonNegativeNumberOrUndefined, asNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined } from '../handy.ts'
 import { BookChange, BookPriceLevel, BookTicker, DerivativeTicker, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { resetChannel, resetWithIndex } from './reset.ts'
 import { exchangeMappers } from './registry.ts'
 
 export const bullishMappers = exchangeMappers({
@@ -135,6 +136,8 @@ class BullishDerivativeTickerMapper implements Mapper<'bullish', DerivativeTicke
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
   private readonly indexPrices = new Map<string, { price: number; timestamp: Date }>()
 
+  readonly reset = resetWithIndex(this.pendingTickerInfoHelper, this.indexPrices, 'V1TAIndexPrice', (symbol) => symbol.split('-')[0])
+
   canHandle(message: BullishMessage): message is BullishDerivativeTickerMessage | BullishIndexPriceMessage {
     if (message.dataType === 'V1TAIndexPrice' && (message.type === 'snapshot' || message.type === 'update')) {
       return true
@@ -195,6 +198,8 @@ class BullishDerivativeTickerMapper implements Mapper<'bullish', DerivativeTicke
 
 class BullishOptionSummaryMapper implements Mapper<'bullish', OptionSummary> {
   private readonly indexPrices = new Map<string, { price: number; timestamp: Date }>()
+
+  readonly reset = resetChannel(this.indexPrices, 'V1TAIndexPrice')
 
   canHandle(message: BullishMessage): message is BullishOptionTickerMessage | BullishIndexPriceMessage {
     if (message.dataType === 'V1TAIndexPrice' && (message.type === 'snapshot' || message.type === 'update')) {

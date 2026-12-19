@@ -90,6 +90,8 @@ class CoinflexDerivativeTickerMapper implements Mapper<'coinflex', DerivativeTic
     allowNonPositivePrice: (symbol) => /-(REPO|SPR|Rate)-/.test(symbol)
   })
 
+  readonly reset = this.pendingTickerInfoHelper.reset
+
   canHandle(message: CoinflexTickerMessage) {
     return message.table === 'ticker'
   }

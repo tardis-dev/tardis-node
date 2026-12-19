@@ -8,6 +8,7 @@ import {
 import { BookChange, BookTicker, DerivativeTicker, Exchange, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { BybitSpotBookChangeMapper, BybitSpotBookTickerMapper, BybitSpotTradesMapper } from './bybitspot.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { resetBySymbol } from './reset.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 const BYBIT_V5_API_SWITCH_DATE = new Date('2023-04-05T00:00:00.000Z')
@@ -157,6 +158,8 @@ class BybitV5BookTickerMapper implements Mapper<'bybit' | 'bybit-spot', BookTick
 
   constructor(protected readonly _exchange: Exchange) {}
 
+  readonly reset = resetBySymbol(this._snapshots)
+
   canHandle(message: BybitV5OrderBookMessage) {
     if (message.topic === undefined) {
       return false
@@ -217,6 +220,8 @@ class BybitV5BookTickerMapper implements Mapper<'bybit' | 'bybit-spot', BookTick
 
 class BybitV5DerivativeTickerMapper implements Mapper<'bybit', DerivativeTicker> {
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+
+  readonly reset = this.pendingTickerInfoHelper.reset
 
   canHandle(message: BybitV5DerivTickerMessage) {
     if (message.topic === undefined) {
@@ -537,6 +542,8 @@ class BybitBookChangeMapper implements Mapper<'bybit', BookChange> {
 
 class BybitDerivativeTickerMapper implements Mapper<'bybit', DerivativeTicker> {
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+
+  readonly reset = this.pendingTickerInfoHelper.reset
 
   canHandle(message: BybitDataMessage) {
     if (message.topic === undefined) {

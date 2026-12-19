@@ -6,8 +6,9 @@ import {
   upperCaseSymbols
 } from '../handy.ts'
 import { getOkexOptionsFamilyOrIndex, getOkexOptionsUnderlyingIndex } from '../okexsymbols.ts'
-import { BookChange, BookTicker, DerivativeTicker, Exchange, Liquidation, OptionSummary, Trade } from '../types.ts'
+import { BookChange, DisconnectScope, BookTicker, DerivativeTicker, Exchange, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { resetChannel, resetTogether, resetWithIndex } from './reset.ts'
 import { OkexSpreadsBookChangeMapper, OkexSpreadsBookTickerMapper, OkexSpreadsTradesMapper } from './okexspreads.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
@@ -393,6 +394,10 @@ class OkexV5DerivativeTickerMapper implements Mapper<'okex-futures' | 'okex-swap
     private readonly _options: { useLegacyUSDCIndex: boolean }
   ) {}
 
+  readonly reset = resetWithIndex(this.pendingTickerInfoHelper, this._indexPrices, 'index-tickers', (symbol) =>
+    this._getIndexSymbol(symbol)
+  )
+
   canHandle(message: any) {
     const channels = this._exchange === 'okex-futures' ? this._futuresChannels : this._swapChannels
 
@@ -499,6 +504,12 @@ class OkexV5LiquidationsMapper implements Mapper<OKEX_EXCHANGES, Liquidation> {
   private _isFirstMessage = true
   constructor(private readonly _exchange: Exchange) {}
 
+  reset(scope: readonly DisconnectScope[]) {
+    if (scope.some(({ channels, symbols }) => !symbols && channels.includes('liquidation-orders'))) {
+      this._isFirstMessage = true
+    }
+  }
+
   canHandle(message: any) {
     if (message.event !== undefined || message.arg === undefined) {
       return false
@@ -573,6 +584,13 @@ class OkexV5OptionSummaryMapper implements Mapper<'okex-options', OptionSummary>
 
   private readonly _tickers = new Map<string, OkexV5TickerMessage['data'][0]>()
   private readonly expiration_regex = /(\d{2})(\d{2})(\d{2})/
+
+  readonly reset = resetTogether(
+    resetChannel(this._indexPrices, 'index-tickers'),
+    resetChannel(this._openInterests, 'open-interest'),
+    resetChannel(this._markPrices, 'mark-price'),
+    resetChannel(this._tickers, 'tickers')
+  )
 
   canHandle(message: any) {
     if (message.event !== undefined || message.arg === undefined) {
@@ -1000,6 +1018,8 @@ class OkexDerivativeTickerMapper implements Mapper<'okex-futures' | 'okex-swap',
 
   constructor(private readonly _exchange: Exchange) {}
 
+  readonly reset = this.pendingTickerInfoHelper.reset
+
   canHandle(message: OkexDataMessage) {
     const channels = this._exchange === 'okex-futures' ? this._futuresChannels : this._swapChannels
 
@@ -1054,6 +1074,8 @@ class OkexDerivativeTickerMapper implements Mapper<'okex-futures' | 'okex-swap',
 class OkexOptionSummaryMapper implements Mapper<'okex-options', OptionSummary> {
   private readonly _indexPrices = new Map<string, number>()
   private readonly expiration_regex = /(\d{2})(\d{2})(\d{2})/
+
+  readonly reset = resetChannel(this._indexPrices, 'index/ticker')
 
   canHandle(message: OkexDataMessage) {
     return message.table === 'index/ticker' || message.table === 'option/summary'

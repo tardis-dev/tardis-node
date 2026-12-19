@@ -1,6 +1,7 @@
 import { upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookPriceLevel, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { resetBySymbol } from './reset.ts'
 import { exchangeMappers } from './registry.ts'
 
 export const dydxMappers = exchangeMappers({
@@ -47,6 +48,8 @@ class DydxTradesMapper implements Mapper<'dydx', Trade> {
 class DydxBookChangeMapper implements Mapper<'dydx', BookChange> {
   private _bidsOffsets: { [key: string]: { [key: string]: number | undefined } } = {}
   private _asksOffsets: { [key: string]: { [key: string]: number | undefined } } = {}
+
+  readonly reset = resetBySymbol(this._bidsOffsets, this._asksOffsets)
 
   canHandle(message: DyDxOrderbookSnapshot | DyDxOrderBookUpdate) {
     return message.channel === 'v3_orderbook'
@@ -159,6 +162,8 @@ class DydxBookChangeMapper implements Mapper<'dydx', BookChange> {
 
 class DydxDerivativeTickerMapper implements Mapper<'dydx', DerivativeTicker> {
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+
+  readonly reset = this.pendingTickerInfoHelper.reset
 
   canHandle(message: DydxMarketsSnapshot | DyDxMarketsUpdate | DyDxTrade) {
     return message.channel === 'v3_markets' || (message.channel === 'v3_trades' && message.type === 'channel_data')
