@@ -45,12 +45,11 @@ const GZIP_OPTIONS = {
 }
 
 type DecodedReplayMessage = { localTimestamp: Date; message: any }
-// A restart of the streams in `scope`, as the recorder writes it; without a scope, of every stream.
-// Channel and symbol names are the ones tardis-filters uses.
+// A restart of the streams in `scope`, as the recorder writes it. Channel and symbol names are the ones tardis-filters uses.
 type DisconnectMarker = {
   tardisType: 'disconnect'
   reason?: Disconnect['reason']
-  scope?: { channels: string[]; symbols?: string[] }[]
+  scope: { channels: string[]; symbols?: string[] }[]
 }
 type DecodedDisconnectMarker = { localTimestamp: Date; marker: DisconnectMarker }
 type ReplayMessage = DecodedReplayMessage | { localTimestamp: Buffer; message: Buffer } | undefined
@@ -490,17 +489,6 @@ async function* normalizeReplayLineBatches(
         }
 
         const { reason, scope } = decodedMessage.marker
-        if (scope === undefined) {
-          // A marker without a scope restarts every stream, as an empty line does.
-          activeMappers = undefined
-          previousLocalTimestamp = localTimestamp
-          if (withDisconnectMessages === true) {
-            const disconnect: Disconnect = { type: 'disconnect', exchange, localTimestamp, symbols: undefined, ...(reason && { reason }) }
-            yield disconnect as any
-          }
-          continue
-        }
-
         for (let mapperIndex = 0; mapperIndex < activeMappers.length; mapperIndex++) {
           const mapper = activeMappers[mapperIndex]
           const restart = matchDisconnectMarker(exchange, scope, mapper.getFilters(symbols ?? []))
@@ -563,7 +551,7 @@ async function* normalizeReplayLineBatches(
 // them lists no symbols or they share a symbol.
 function matchDisconnectMarker(
   exchange: Exchange,
-  scope: NonNullable<DisconnectMarker['scope']>,
+  scope: DisconnectMarker['scope'],
   filters: FilterForExchange[Exchange][]
 ): { symbols: string[] | undefined } | undefined {
   // tardis-filters compares Gemini symbols ignoring case and all others exactly.

@@ -26,9 +26,8 @@ const range = { from: '2026-12-14T00:00:00Z', to: '2026-12-14T00:01:00Z' }
 const time = (second: number) => `2026-12-14T00:00:${String(second).padStart(2, '0')}.3020500Z`
 const at = (second: number) => Object.assign(new Date(time(second)), { μs: 50 })
 
-// Without a scope the marker restarts every stream.
-function marker(scope?: { channels: string[]; symbols?: string[] }[], reason?: string) {
-  return { tardisType: 'disconnect', ...(reason && { reason }), ...(scope && { scope }) }
+function marker(scope: { channels: string[]; symbols?: string[] }[], reason?: string) {
+  return { tardisType: 'disconnect', ...(reason && { reason }), scope }
 }
 
 // Serves the messages as one slice, one second apart; `undefined` is an empty line.
@@ -736,7 +735,7 @@ test('an empty line after a marker reports the marker time', async (context) => 
   )
 })
 
-test('a marker without a scope replays as an empty line, and one naming whole channels restarts the same streams', async (context) => {
+test('a marker naming whole channels restarts the same streams as an empty line', async (context) => {
   const options = { ...range, exchange: 'binance' as const, symbols: ['btcusdt'], withDisconnectMessages: true }
   const replayed = async (restart: unknown) => {
     await serve(context, [
@@ -754,15 +753,6 @@ test('a marker without a scope replays as an empty line, and one naming whole ch
   assert.deepStrictEqual(
     emptyLine.map((m) => m.type),
     ['book_change', 'trade', 'disconnect', 'book_change', 'trade']
-  )
-
-  assert.deepStrictEqual(
-    await replayed(marker(undefined, 'scheduled_refresh')),
-    emptyLine.map((m) =>
-      m.type === 'disconnect'
-        ? { type: 'disconnect', exchange: 'binance', localTimestamp: at(2), symbols: undefined, reason: 'scheduled_refresh' }
-        : m
-    )
   )
 
   const wholeChannels = await replayed(marker([{ channels: ['depth', 'depthSnapshot', 'trade'] }]))
