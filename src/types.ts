@@ -135,7 +135,8 @@ export type Disconnect = {
   readonly symbols: string[] | undefined
   /** Normalized data type whose stream restarted; `undefined` means every data type. */
   readonly dataType?: string
-  readonly reason?: 'connection_error' | 'sequence_gap' | 'scheduled_refresh'
+  /** Why the streams restarted, as recorded in the marker; the recorder may add values. */
+  readonly reason?: 'connection_error' | 'sequence_gap' | 'scheduled_refresh' | (string & {})
 }
 
 export type TradeBar = {
