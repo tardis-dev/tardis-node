@@ -10,6 +10,7 @@ import { EXCHANGES, EXCHANGE_CHANNELS_INFO } from './consts.ts'
 import { debug } from './debug.ts'
 import { addDays, createNormalizedSymbolFilter, getFilters, parseAsUTCDate } from './handy.ts'
 import { Mapper, MapperFactory, normalizeBookChanges } from './mappers/index.ts'
+import { isExcludedFromNormalizedOutput as isExcludedPhemexSymbol } from './mappers/phemex.ts'
 import { getOptions } from './options.ts'
 import { getMessageParser } from './parsemessage.ts'
 import { Disconnect, Exchange, FilterForExchange } from './types.ts'
@@ -470,13 +471,7 @@ async function* normalizeReplayLineBatches(
 
         activeMappers = undefined
         if (withDisconnectMessages === true && previousLocalTimestamp !== undefined) {
-          const disconnect: Disconnect = {
-            type: 'disconnect',
-            exchange,
-            localTimestamp: previousLocalTimestamp,
-            symbols: undefined
-          }
-          yield disconnect as any
+          yield { type: 'disconnect', exchange, localTimestamp: previousLocalTimestamp, symbols: undefined } satisfies Disconnect
         }
         continue
       }
@@ -486,13 +481,10 @@ async function* normalizeReplayLineBatches(
       if ('marker' in decodedMessage) {
         const { reason, scope } = decodedMessage.marker
         if (scope === undefined) {
-          // A marker without a scope restarts every stream, as an empty line does. Each one is reported, also when no data
-          // came since the previous one.
+          // Every stream restarted, as on an empty line, but each such marker is reported.
           activeMappers = undefined
-          previousLocalTimestamp = localTimestamp
           if (withDisconnectMessages === true) {
-            const disconnect: Disconnect = { type: 'disconnect', exchange, localTimestamp, symbols: undefined, ...(reason && { reason }) }
-            yield disconnect as any
+            yield { type: 'disconnect', exchange, localTimestamp, symbols: undefined, ...(reason && { reason }) } satisfies Disconnect
           }
           continue
         }
@@ -502,8 +494,7 @@ async function* normalizeReplayLineBatches(
           continue
         }
 
-        for (let mapperIndex = 0; mapperIndex < activeMappers.length; mapperIndex++) {
-          const mapper = activeMappers[mapperIndex]
+        for (const [mapperIndex, mapper] of activeMappers.entries()) {
           const restart = matchDisconnectMarker(exchange, scope, mapper.getFilters(symbols ?? []))
           if (restart === undefined) {
             continue
@@ -515,15 +506,14 @@ async function* normalizeReplayLineBatches(
           // A disconnect without a data type means every stream restarted, so only a normalizer that exposes one is reported.
           const { dataType } = normalizers[mapperIndex]
           if (withDisconnectMessages === true && dataType !== undefined) {
-            const disconnect: Disconnect = {
+            yield {
               type: 'disconnect',
               exchange,
               localTimestamp,
               symbols: restart.symbols,
               dataType,
               ...(reason && { reason })
-            }
-            yield disconnect as any
+            } satisfies Disconnect
           }
         }
         continue
@@ -581,8 +571,7 @@ function matchDisconnectMarker(
         return { symbols: undefined }
       }
       for (const symbol of entry.symbols) {
-        // Phemex spot sOLUSDT is left out of normalized output, where its name would read as the perpetual SOLUSDT.
-        if (exchange === 'phemex' && symbol === 'sOLUSDT') {
+        if (exchange === 'phemex' && isExcludedPhemexSymbol(symbol)) {
           continue
         }
         if (!filter.symbols?.length || filter.symbols.some((filterSymbol) => sameSymbol(filterSymbol, symbol))) {

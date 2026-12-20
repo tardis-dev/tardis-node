@@ -71,7 +71,7 @@ function getQtyScale(symbol: string, localTimestamp: Date) {
   return 1
 }
 
-function isExcludedFromNormalizedOutput(symbol: string) {
+export function isExcludedFromNormalizedOutput(symbol: string) {
   // Matches tardis-api metadata: Phemex spot OL/USDT uses sOLUSDT, which collides with SOLUSDT when normalized.
   return symbol === 'sOLUSDT'
 }

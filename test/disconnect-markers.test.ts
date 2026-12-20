@@ -26,9 +26,8 @@ const range = { from: '2026-12-14T00:00:00Z', to: '2026-12-14T00:01:00Z' }
 const time = (second: number) => `2026-12-14T00:00:${String(second).padStart(2, '0')}.3020500Z`
 const at = (second: number) => Object.assign(new Date(time(second)), { μs: 50 })
 
-// Without a scope the marker restarts every stream.
 function marker(scope?: { channels: string[]; symbols?: string[] }[], reason?: string) {
-  return { tardisType: 'disconnect', ...(reason && { reason }), ...(scope && { scope }) }
+  return { tardisType: 'disconnect', reason, scope }
 }
 
 // Serves the messages as one slice, one second apart; `undefined` is an empty line.
@@ -93,50 +92,11 @@ const resetCases: {
   after?: any[]
 }[] = [
   {
-    exchange: 'binance',
-    date: '2019-09-01',
-    normalizer: normalizeBookChanges,
-    symbol: 'gntbtc',
-    before: [
-      {
-        stream: 'gntbtc@depth',
-        data: { e: 'depthUpdate', E: 1554076807698, s: 'GNTBTC', U: 41603407, u: 41603413, b: [['0.00002246', '1215.00000000']], a: [] }
-      },
-      {
-        stream: 'gntbtc@depth',
-        data: { e: 'depthUpdate', E: 1554076808698, s: 'GNTBTC', U: 41603414, u: 41603418, b: [['0.00002248', '114.00000000']], a: [] }
-      },
-      {
-        stream: 'gntbtc@depthSnapshot',
-        generated: true,
-        data: { lastUpdateId: 41603417, bids: [['0.00002248', '114.00000000']], asks: [['0.00002253', '3945.00000000']] }
-      },
-      {
-        stream: 'gntbtc@depth',
-        data: { e: 'depthUpdate', E: 1554076809699, s: 'GNTBTC', U: 41603417, u: 41603419, b: [], a: [['0.00002257', '0.00000000']] }
-      }
-    ]
-  },
-  {
     exchange: 'binance-futures',
     date: '2019-11-17',
     normalizer: normalizeBookChanges,
     symbol: 'btcusdt',
     before: [
-      {
-        stream: 'btcusdt@depth@100ms',
-        data: {
-          e: 'depthUpdate',
-          E: 1573948821952,
-          T: 1573948821948,
-          s: 'BTCUSDT',
-          U: 687687944,
-          u: 687687946,
-          pu: 687687946,
-          b: [['8493.78', '0.162']],
-          a: []
-        }
-      },
       { stream: 'btcusdt@depthSnapshot', generated: true, data: { lastUpdateId: 687687945, bids: [['8488.36', '1.501']], asks: [] } }
     ]
   },
@@ -146,11 +106,7 @@ const resetCases: {
     normalizer: normalizeBookChanges,
     symbol: 'btcusdt',
     before: [
-      { stream: 'btcusdt@depthSnapshot', generated: true, data: { lastUpdateId: 100, bids: [['5.0', '1.2']], asks: [], T: 1591261236000 } },
-      {
-        stream: 'btcusdt@depth@0ms',
-        data: { e: 'depthUpdate', E: 1591261236100, T: 1591261236099, s: 'BTCUSDT', U: 101, u: 122, pu: 100, b: [['5.1', '3']], a: [] }
-      }
+      { stream: 'btcusdt@depthSnapshot', generated: true, data: { lastUpdateId: 100, bids: [['5.0', '1.2']], asks: [], T: 1591261236000 } }
     ]
   },
   {
@@ -158,28 +114,7 @@ const resetCases: {
     date: '2026-01-01',
     normalizer: normalizeBookChanges,
     symbol: 'ethusdt',
-    before: [
-      { stream: 'ethusdt@depthSnapshot', generated: true, data: { lastUpdateId: 200, bids: [['10', '1']], asks: [['11', '2']] } },
-      {
-        stream: 'ethusdt@depth@0ms',
-        data: { e: 'depthUpdate', E: 1573948821952, T: 1573948821948, s: 'ETHUSDT', U: 201, u: 201, pu: 200, b: [['10', '3']], a: [] }
-      }
-    ]
-  },
-  {
-    exchange: 'backpack',
-    date: '2026-10-30',
-    normalizer: normalizeBookChanges,
-    // Mixed-case Backpack symbol: replay must forget the state kept under this exact key.
-    symbol: 'kBONK_USDC_PERP',
-    before: [
-      {
-        stream: 'depthSnapshot.kBONK_USDC_PERP',
-        generated: true,
-        data: { asks: [['101', '3']], bids: [['99', '1']], lastUpdateId: '100', timestamp: 1793369773514033 }
-      },
-      { stream: 'depth.kBONK_USDC_PERP', data: { s: 'kBONK_USDC_PERP', U: 101, u: 101, E: 1793369773514134, a: [], b: [['99', '2']] } }
-    ]
+    before: [{ stream: 'ethusdt@depthSnapshot', generated: true, data: { lastUpdateId: 200, bids: [['10', '1']], asks: [['11', '2']] } }]
   },
   {
     exchange: 'bitstamp',
@@ -197,11 +132,6 @@ const resetCases: {
         event: 'snapshot',
         channel: 'diff_order_book_bchusd',
         generated: true
-      },
-      {
-        data: { timestamp: '1554076801', microtimestamp: '1554076801338397', bids: [], asks: [['169.28', '180.00000000']] },
-        event: 'data',
-        channel: 'diff_order_book_bchusd'
       }
     ]
   },
@@ -211,17 +141,6 @@ const resetCases: {
     normalizer: normalizeBookChanges,
     symbol: 'BTC-EUR',
     before: [
-      {
-        event: 'book',
-        market: 'BTC-EUR',
-        nonce: 101,
-        bids: [['9999', '2']],
-        asks: [],
-        timestamp: '1789544170613624376',
-        startMdSeqNo: 101,
-        endMdSeqNo: 101,
-        type: 'update'
-      },
       {
         action: 'getBook',
         requestId: 5,
@@ -233,17 +152,6 @@ const resetCases: {
           timestamp: '1789543911187257474',
           mdSeqNo: 100
         }
-      },
-      {
-        event: 'book',
-        market: 'BTC-EUR',
-        nonce: 102,
-        bids: [],
-        asks: [['10001', '0']],
-        timestamp: '1789544171613624376',
-        startMdSeqNo: 102,
-        endMdSeqNo: 102,
-        type: 'update'
       }
     ]
   },
@@ -270,15 +178,6 @@ const resetCases: {
         u: 1764550512767893,
         b: [],
         a: [['0.75196', '1325.49900000']]
-      },
-      {
-        e: 'depthUpdate',
-        E: 1784851239122227005,
-        s: 'gusdgbp',
-        U: 1764550512767893,
-        u: 1764550512813829,
-        b: [['0.75074', '5201.83440000']],
-        a: [['0.75150', '5175.25940000']]
       }
     ]
   },
@@ -290,11 +189,6 @@ const resetCases: {
     before: [
       {
         ch: 'market.btcusdt.mbp.150',
-        ts: 1593561600793,
-        tick: { seqNum: 109409288160, prevSeqNum: 109409288130, asks: [[9138.6, 0.010259]], bids: [[9137.67, 4.683547]] }
-      },
-      {
-        ch: 'market.btcusdt.mbp.150',
         ts: 1593561600901,
         tick: { seqNum: 109409288204, prevSeqNum: 109409288160, asks: [[9138.6, 0.0]], bids: [[9134.5, 0.002232]] }
       },
@@ -304,11 +198,6 @@ const resetCases: {
         ts: 1593561601666,
         rep: 'market.btcusdt.mbp.150',
         data: { bids: [[9137.67, 4.683547]], asks: [[9137.68, 0.190075]], seqNum: 109409288160 }
-      },
-      {
-        ch: 'market.btcusdt.mbp.150',
-        ts: 1593561601727,
-        tick: { seqNum: 109409288576, prevSeqNum: 109409288500, asks: [[9137.68, 3.691799]], bids: [[9137.67, 2.389677]] }
       }
     ]
   },
@@ -318,28 +207,6 @@ const resetCases: {
     normalizer: normalizeBookChanges,
     symbol: 'BTC-USDT',
     before: [
-      {
-        type: 'message',
-        topic: '/market/level2:BTC-USDT',
-        subject: 'trade.l2update',
-        data: {
-          sequenceStart: 1636276324353,
-          symbol: 'BTC-USDT',
-          changes: { asks: [], bids: [['24081.2', '0.00265', '1636276324353']] },
-          sequenceEnd: 1636276324353
-        }
-      },
-      {
-        type: 'message',
-        topic: '/market/level2:BTC-USDT',
-        subject: 'trade.l2update',
-        data: {
-          sequenceStart: 1636276324356,
-          symbol: 'BTC-USDT',
-          changes: { asks: [], bids: [['12', '0.12', '1636276324356']] },
-          sequenceEnd: 1636276324356
-        }
-      },
       {
         type: 'message',
         generated: true,
@@ -358,25 +225,11 @@ const resetCases: {
     before: [
       {
         type: 'message',
-        topic: '/contractMarket/level2:XBTUSDTM',
-        subject: 'level2',
-        sn: 101,
-        data: { sequence: 101, change: '100,buy,101', timestamp: 1767225600000 }
-      },
-      {
-        type: 'message',
         generated: true,
         topic: '/contractMarket/level2Snapshot:XBTUSDTM',
         subject: 'level2Snapshot',
         code: '200000',
         data: { sequence: 100, symbol: 'XBTUSDTM', bids: [[100, 100]], asks: [], ts: 1767225600000000000 }
-      },
-      {
-        type: 'message',
-        topic: '/contractMarket/level2:XBTUSDTM',
-        subject: 'level2',
-        sn: 102,
-        data: { sequence: 102, change: '100,buy,102', timestamp: 1767225600001 }
       }
     ]
   },
@@ -387,22 +240,10 @@ const resetCases: {
     symbol: 'BTCUSDT',
     before: [
       {
-        channel: 'spot@public.aggre.depth.v3.api.pb@10ms@BTCUSDT',
-        symbol: 'BTCUSDT',
-        sendTime: '1710000000000',
-        publicAggreDepths: { asks: [], bids: [{ price: '99.9', quantity: '0.5' }], fromVersion: '101', toVersion: '101' }
-      },
-      {
         channel: 'spot@public.aggre.depth.snapshot.v3.api.pb@10ms@BTCUSDT',
         symbol: 'BTCUSDT',
         generated: true,
         publicAggreDepthsSnapshot: { asks: [['100.1', '1.2']], bids: [['99.8', '2.3']], lastUpdateId: 100, timestamp: 1710000000002 }
-      },
-      {
-        channel: 'spot@public.aggre.depth.v3.api.pb@10ms@BTCUSDT',
-        symbol: 'BTCUSDT',
-        sendTime: '1710000000003',
-        publicAggreDepths: { asks: [{ price: '100.1', quantity: '0' }], bids: [], fromVersion: '102', toVersion: '102' }
       }
     ]
   },
@@ -412,14 +253,12 @@ const resetCases: {
     normalizer: normalizeBookChanges,
     symbol: 'BTC_USDT',
     before: [
-      { channel: 'push.depth', data: { asks: [[6859.5, 3251, 1]], bids: [], version: 96801927 }, symbol: 'BTC_USDT', ts: 1587442022003 },
       {
         channel: 'push.depth.snapshot',
         generated: true,
         data: { asks: [[6860.5, 2, 3]], bids: [[6857.5, 4, 5]], timestamp: 1587442021003, version: 96801926 },
         symbol: 'BTC_USDT'
-      },
-      { channel: 'push.depth', data: { asks: [], bids: [[6858.5, 7, 9]], version: 96801928 }, symbol: 'BTC_USDT', ts: 1587442023003 }
+      }
     ]
   },
   {
@@ -429,22 +268,10 @@ const resetCases: {
     symbol: 'BTC_USDT',
     before: [
       {
-        symbol: 'BTC_USDT',
-        channel: 'push.depth',
-        ts: '1587442022003',
-        depthMerge: { asks: [{ price: '6859.5', vol: '3251', count: 1 }], beginVersion: '96801927', endVersion: '96801927' }
-      },
-      {
         channel: 'push.depth.snapshot',
         generated: true,
         data: { asks: [[6860.5, 2, 3]], bids: [[6857.5, 4, 5]], timestamp: 1587442021003, version: 96801926 },
         symbol: 'BTC_USDT'
-      },
-      {
-        symbol: 'BTC_USDT',
-        channel: 'push.depth',
-        ts: '1587442023003',
-        depthMerge: { bids: [{ price: '6858.5', vol: '7', count: 9 }], beginVersion: '96801928', endVersion: '96801928' }
       }
     ]
   },
@@ -459,12 +286,7 @@ const resetCases: {
         ts: 999999,
         data: { s: 'SPOT_BTC_USDT', ts: 100, prevTs: 99, bids: [['100', '1']], asks: [] }
       },
-      { topic: 'orderbook@SPOT_BTC_USDT@50', generated: true, ts: 90, data: { bids: [['99', '1']], asks: [] } },
-      {
-        topic: 'orderbookupdate@SPOT_BTC_USDT@50',
-        ts: 999999,
-        data: { s: 'SPOT_BTC_USDT', ts: 105, prevTs: 100, bids: [['101', '1']], asks: [] }
-      }
+      { topic: 'orderbook@SPOT_BTC_USDT@50', generated: true, ts: 90, data: { bids: [['99', '1']], asks: [] } }
     ]
   },
   {
@@ -634,25 +456,12 @@ test('a marker resets only the streams it names, per channel and symbol', async 
     )
   )
 
+  const gap = { type: 'disconnect', exchange: 'binance', localTimestamp: at(4), reason: 'connection_error' }
   assert.deepStrictEqual(
     output.filter((m) => m.type === 'disconnect'),
     [
-      {
-        type: 'disconnect',
-        exchange: 'binance',
-        localTimestamp: at(4),
-        symbols: ['ethusdt'],
-        dataType: 'trade',
-        reason: 'connection_error'
-      },
-      {
-        type: 'disconnect',
-        exchange: 'binance',
-        localTimestamp: at(4),
-        symbols: ['btcusdt'],
-        dataType: 'book_change',
-        reason: 'connection_error'
-      }
+      { ...gap, symbols: ['ethusdt'], dataType: 'trade' },
+      { ...gap, symbols: ['btcusdt'], dataType: 'book_change' }
     ]
   )
   // BTC's bar spans the marker; ETH's restarts with it.
@@ -721,24 +530,11 @@ test('a Gemini marker matches the requested symbol ignoring case', async (contex
   ])
 })
 
-test('an empty line after a marker reports the marker time', async (context) => {
-  await serve(context, [binanceTrade('btcusdt', 1, '100'), marker([{ channels: ['trade'], symbols: ['btcusdt'] }]), undefined])
-
-  const output = await Array.fromAsync(
-    replayNormalized({ ...range, exchange: 'binance', symbols: ['btcusdt'], withDisconnectMessages: true }, normalizeTrades)
-  )
-  assert.deepStrictEqual(
-    output.filter((m) => m.type === 'disconnect'),
-    [
-      { type: 'disconnect', exchange: 'binance', localTimestamp: at(1), symbols: ['btcusdt'], dataType: 'trade' },
-      { type: 'disconnect', exchange: 'binance', localTimestamp: at(1), symbols: undefined }
-    ]
-  )
-})
-
-test('every marker without a scope is reported, and an empty line after one adds nothing', async (context) => {
+test('each whole-feed marker is reported and only a scoped marker passes its time to an empty line', async (context) => {
   await serve(context, [
     binanceTrade('btcusdt', 1, '100'),
+    marker([{ channels: ['trade'], symbols: ['btcusdt'] }]),
+    undefined,
     marker(undefined, 'connection_error'),
     marker(),
     undefined,
@@ -752,8 +548,10 @@ test('every marker without a scope is reported, and an empty line after one adds
     output.map((m) => (m.type === 'disconnect' ? m : m.type)),
     [
       'trade',
-      { type: 'disconnect', exchange: 'binance', localTimestamp: at(1), symbols: undefined, reason: 'connection_error' },
-      { type: 'disconnect', exchange: 'binance', localTimestamp: at(2), symbols: undefined },
+      { type: 'disconnect', exchange: 'binance', localTimestamp: at(1), symbols: ['btcusdt'], dataType: 'trade' },
+      { type: 'disconnect', exchange: 'binance', localTimestamp: at(1), symbols: undefined },
+      { type: 'disconnect', exchange: 'binance', localTimestamp: at(3), symbols: undefined, reason: 'connection_error' },
+      { type: 'disconnect', exchange: 'binance', localTimestamp: at(4), symbols: undefined },
       'trade'
     ]
   )

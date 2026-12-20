@@ -147,15 +147,7 @@ class BybitV5BookChangeMapper implements Mapper<'bybit' | 'bybit-spot' | 'bybit-
 }
 
 class BybitV5BookTickerMapper implements Mapper<'bybit' | 'bybit-spot', BookTicker> {
-  private readonly _snapshots = new Map<
-    string,
-    {
-      askAmount: number | undefined
-      askPrice: number | undefined
-      bidPrice: number | undefined
-      bidAmount: number | undefined
-    }
-  >()
+  private readonly _snapshots = new Map<string, Pick<BookTicker, 'askAmount' | 'askPrice' | 'bidPrice' | 'bidAmount'>>()
 
   constructor(protected readonly _exchange: Exchange) {}
 

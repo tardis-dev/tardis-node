@@ -101,7 +101,6 @@ class Computables {
       return
     }
 
-    // Only the restarted symbols' computables that consume the restarted data type start again.
     const resetSymbols = symbols && new Set(symbols.map((symbol) => symbol.toUpperCase()))
     for (const [key, entry] of bySymbol) {
       if (resetSymbols !== undefined && !resetSymbols.has(entry.symbol.toUpperCase())) {
@@ -117,19 +116,11 @@ class Computables {
 }
 
 function createSymbolComputables(symbol: string, computables: Computable<any>[]): SymbolComputables {
-  return { symbol, computables, byDataType: createComputablesMap(computables) }
-}
-
-function createComputablesMap(computables: Computable<any>[]) {
-  return computables.reduce((acc, computable) => {
-    computable.sourceDataTypes.forEach((dataType) => {
-      const existing = acc[dataType]
-      if (!existing) {
-        acc[dataType] = [computable]
-      } else {
-        acc[dataType].push(computable)
-      }
-    })
-    return acc
-  }, {} as ComputablesByDataType)
+  const byDataType: ComputablesByDataType = {}
+  for (const computable of computables) {
+    for (const dataType of computable.sourceDataTypes) {
+      ;(byDataType[dataType] ??= []).push(computable)
+    }
+  }
+  return { symbol, computables, byDataType }
 }

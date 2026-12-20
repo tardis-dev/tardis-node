@@ -22,10 +22,8 @@ export type Mapper<T extends Exchange, U extends NormalizedData> = {
   getFilters: (symbols?: string[]) => FilterForExchange[T][]
 
   /**
-   * Forgets what the mapper remembers about the given symbols, so that for them it behaves as a freshly created mapper.
-   * `undefined` means every symbol. Replay calls it when a recorded disconnect marker names a channel from
-   * `getFilters`: the symbols are the exchange-native names from the marker (as `getFilters` produces them), so compare them
-   * ignoring case. Implement it only when remembered per-symbol state would misread a restarted stream.
+   * Forgets state for the given exchange-native symbols, compared ignoring case; `undefined` means every symbol.
+   * Implement it only when remembered state would misread a restarted stream.
    */
   reset?: (symbols: readonly string[] | undefined) => void
 }

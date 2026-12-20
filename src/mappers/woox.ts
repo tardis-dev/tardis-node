@@ -242,15 +242,14 @@ class WooxV3BookChangeMapper implements Mapper<'woo-x', BookChange> {
   }
 
   *map(message: WooxV3OrderbookMessage | WooxV3OrderbookupdateMessage, localTimestamp: Date): IterableIterator<BookChange> {
+    const symbol = message.data.s ?? message.topic.split('@')[1]
+    let symbolDepthInfo = this._symbolToDepthInfoMapping.get(symbol)
+    if (symbolDepthInfo === undefined) {
+      symbolDepthInfo = { bufferedUpdates: [] }
+      this._symbolToDepthInfoMapping.set(symbol, symbolDepthInfo)
+    }
     if ('generated' in message) {
-      const symbol = message.data.s ?? message.topic.split('@')[1]
       const timestamp = message.data.ts ?? message.ts
-
-      let symbolDepthInfo = this._symbolToDepthInfoMapping.get(symbol)
-      if (symbolDepthInfo === undefined) {
-        symbolDepthInfo = { bufferedUpdates: [] }
-        this._symbolToDepthInfoMapping.set(symbol, symbolDepthInfo)
-      }
 
       yield {
         type: 'book_change',
@@ -276,16 +275,7 @@ class WooxV3BookChangeMapper implements Mapper<'woo-x', BookChange> {
       return
     }
 
-    const symbol = message.data.s
-
-    let symbolDepthInfo = this._symbolToDepthInfoMapping.get(symbol)
-    if (symbolDepthInfo === undefined) {
-      symbolDepthInfo = { bufferedUpdates: [] }
-      this._symbolToDepthInfoMapping.set(symbol, symbolDepthInfo)
-    }
-    const snapshotAlreadyProcessed = symbolDepthInfo.snapshotProcessed
-
-    if (snapshotAlreadyProcessed) {
+    if (symbolDepthInfo.snapshotProcessed) {
       const bookChange = this._mapBookDepthUpdate(message, localTimestamp, symbolDepthInfo, symbol)
       if (bookChange !== undefined) {
         yield bookChange
