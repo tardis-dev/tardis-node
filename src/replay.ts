@@ -8,9 +8,9 @@ import { BinarySplitBatchStream } from './binarysplit.ts'
 import { clearCacheSync } from './clearcache.ts'
 import { EXCHANGES, EXCHANGE_CHANNELS_INFO } from './consts.ts'
 import { debug } from './debug.ts'
+import { DisconnectMarker, isDisconnectMarker, matchDisconnectMarker } from './disconnectmarker.ts'
 import { addDays, createNormalizedSymbolFilter, getFilters, parseAsUTCDate } from './handy.ts'
 import { Mapper, MapperFactory, normalizeBookChanges } from './mappers/index.ts'
-import { isExcludedFromNormalizedOutput as isExcludedPhemexSymbol } from './mappers/phemex.ts'
 import { getOptions } from './options.ts'
 import { getMessageParser } from './parsemessage.ts'
 import { Disconnect, Exchange, FilterForExchange } from './types.ts'
@@ -23,18 +23,6 @@ type ReplayNormalizedMessage<U extends readonly MapperFactory<any, any>[], Z ext
   : MapperOutput<U[number]>
 
 const DATE_MESSAGE_SPLIT_INDEX = 28
-const DISCONNECT_MARKER_PREFIX = Buffer.from('{"tardisType":"disconnect"')
-// Exchange messages often start with `{"t` (topic, type, table, time), so one later byte keeps the comparison off ordinary lines.
-const DISCONNECT_MARKER_PROBE_INDEX = DISCONNECT_MARKER_PREFIX.indexOf('T')
-
-function isDisconnectMarker(line: Buffer) {
-  const offset = DATE_MESSAGE_SPLIT_INDEX + 1
-  return (
-    line[offset + DISCONNECT_MARKER_PROBE_INDEX] === DISCONNECT_MARKER_PREFIX[DISCONNECT_MARKER_PROBE_INDEX] &&
-    line.length >= offset + DISCONNECT_MARKER_PREFIX.length &&
-    DISCONNECT_MARKER_PREFIX.compare(line, offset, offset + DISCONNECT_MARKER_PREFIX.length) === 0
-  )
-}
 
 const CHUNK_SIZE = 256 * 1024
 // Keep decompression lenient for partial gzip responses.
@@ -46,13 +34,6 @@ const GZIP_OPTIONS = {
 }
 
 type DecodedReplayMessage = { localTimestamp: Date; message: any }
-// A restart of the streams in `scope`, as the recorder writes it; without a scope, of every stream.
-// Channel and symbol names are the ones tardis-filters uses.
-type DisconnectMarker = {
-  tardisType: 'disconnect'
-  reason?: Disconnect['reason']
-  scope?: { channels: string[]; symbols?: string[] }[]
-}
 type DecodedDisconnectMarker = { localTimestamp: Date; marker: DisconnectMarker }
 type ReplayMessage = DecodedReplayMessage | { localTimestamp: Buffer; message: Buffer } | undefined
 
@@ -87,7 +68,7 @@ export async function* replay<T extends Exchange, U extends boolean = false, Z e
     for (let i = 0; i < bufferLines.length; i++) {
       const bufferLine = bufferLines[i]
       if (bufferLine.length > 0) {
-        const disconnectMarker = isDisconnectMarker(bufferLine)
+        const disconnectMarker = isDisconnectMarker(bufferLine, DATE_MESSAGE_SPLIT_INDEX + 1)
         if (disconnectMarker && withDisconnects !== true) continue
         lastMessageWasUndefined = false
         if (skipDecoding === true) {
@@ -450,7 +431,7 @@ async function* normalizeReplayLineBatches(
           const json = bufferLine.toString('utf8', DATE_MESSAGE_SPLIT_INDEX + 1)
           const localTimestamp = parseReplayTimestamp(bufferLine)
           localTimestamp.μs = parseReplayMicroseconds(bufferLine)
-          if (isDisconnectMarker(bufferLine)) {
+          if (isDisconnectMarker(bufferLine, DATE_MESSAGE_SPLIT_INDEX + 1)) {
             decodedMessages.push({ localTimestamp, marker: JSON.parse(json) })
           } else {
             decodedMessages.push({ localTimestamp, message: parseMessage(json) })
@@ -547,41 +528,6 @@ async function* normalizeReplayLineBatches(
       throw decodingError
     }
   }
-}
-
-// The symbols of one mapper's streams that a marker restarts (`undefined` for a whole channel), or nothing when it restarts none.
-// Matched per scope entry and per filter, as tardis-filters selects lines: the entry names the filter's channel, and one of
-// them lists no symbols or they share a symbol.
-function matchDisconnectMarker(
-  exchange: Exchange,
-  scope: NonNullable<DisconnectMarker['scope']>,
-  filters: FilterForExchange[Exchange][]
-): { symbols: string[] | undefined } | undefined {
-  // tardis-filters compares Gemini symbols ignoring case and all others exactly.
-  const ignoreSymbolCase = exchange === 'gemini'
-  const sameSymbol = (a: string, b: string) => a === b || (ignoreSymbolCase && a.toUpperCase() === b.toUpperCase())
-  const symbols = new Set<string>()
-
-  for (const filter of filters) {
-    for (const entry of scope) {
-      if (!entry.channels.includes(filter.channel)) {
-        continue
-      }
-      if (entry.symbols === undefined) {
-        return { symbols: undefined }
-      }
-      for (const symbol of entry.symbols) {
-        if (exchange === 'phemex' && isExcludedPhemexSymbol(symbol)) {
-          continue
-        }
-        if (!filter.symbols?.length || filter.symbols.some((filterSymbol) => sameSymbol(filterSymbol, symbol))) {
-          symbols.add(symbol)
-        }
-      }
-    }
-  }
-
-  return symbols.size > 0 ? { symbols: [...symbols] } : undefined
 }
 
 function getReplayNormalizedSegments<T extends Exchange>(exchange: T, normalizers: MapperFactory<T, any>[], fromDate: Date, toDate: Date) {

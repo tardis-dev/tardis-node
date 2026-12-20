@@ -28,15 +28,7 @@ Worker thread pre-fetches and caches slices while the main thread processes the 
 
 `replay()` decodes one line batch at a time and still yields individual public messages in order. `replayNormalized()` consumes the same internal line batches directly, avoiding an intermediate per-message raw iterator while keeping mapper invocation lazy. This preserves async-iterator backpressure for built-in and custom normalizers while the stream's high-water mark keeps splitter read-ahead small.
 
-### Historical disconnects
-
-Recorded data marks a restart in two ways. An empty line restarts every stream of the feed. A timestamped line whose first field is `"tardisType":"disconnect"` restarts the streams in its `scope`: each entry names channels and, optionally, symbols (none means the whole channel), in the exchange-native names tardis-filters uses. A marker without `scope` restarts every stream as an empty line does, and reports its own time and `reason`; each such marker is reported, and an empty line right after one is the same restart. tardis-filters returns a marker without `scope` to every request and a scoped one whole when any requested stream matches, so the client intersects it with what was requested.
-
-- **`replay()`** skips markers unless `withDisconnects: true`; then a marker is yielded as an ordinary `{ localTimestamp, message }`, also with `skipDecoding`.
-- **`replayNormalized()`** matches a marker's `scope` against each active mapper's `getFilters(symbols)` as tardis-filters selects lines, and calls the matched mapper's optional `reset(symbols)` (`undefined` for a whole channel). A marker never recreates mappers unless it restarts every stream.
-- **`Mapper.reset`** forgets what the mapper remembers about those symbols, compared ignoring case (`resetSymbolState`), so that for them it behaves as a fresh mapper. Implement it only when kept state would misread a restarted stream. Mappers that merge several channels (derivative tickers, option summaries) keep their per-field values on purpose: other channels do not resend theirs.
-- **`disconnect` messages** (`withDisconnectMessages: true`): a marker yields one per matched normalizer that exposes a `dataType` (built-in normalizers do; one without it is reset but not reported), with that `dataType`, the matched `symbols` and the marker's `reason`. Without `dataType` every stream of the exchange restarted: an empty line, a marker without `scope`, or a real-time reconnect.
-- **`compute()`** resets the whole exchange for a `disconnect` without `dataType`; otherwise only the computables whose `sourceDataTypes` include it and whose symbol matches, ignoring case.
+Recorded data marks a restart of streams in two ways: an empty line (every stream of the feed) and a timestamped `{"tardisType":"disconnect",…}` line whose `scope` names the restarted channels and symbols (every stream when it has none). tardis-filters returns a scoped marker whole when any requested stream matches, so `replayNormalized()` intersects it with each mapper's `getFilters(symbols)`, calls that mapper's optional `reset`, and yields one `disconnect` per matched data type; `compute()` then restarts only the matching computables. `replay()` yields markers only with `withDisconnects: true`.
 
 ## Real-time Streaming
 
