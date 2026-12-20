@@ -484,20 +484,21 @@ async function* normalizeReplayLineBatches(
       const { localTimestamp } = decodedMessage
 
       if ('marker' in decodedMessage) {
-        // After an empty line every mapper starts fresh anyway.
-        if (activeMappers === undefined) {
-          continue
-        }
-
         const { reason, scope } = decodedMessage.marker
         if (scope === undefined) {
-          // A marker without a scope restarts every stream, as an empty line does.
+          // A marker without a scope restarts every stream, as an empty line does. Each one is reported, also when no data
+          // came since the previous one.
           activeMappers = undefined
           previousLocalTimestamp = localTimestamp
           if (withDisconnectMessages === true) {
             const disconnect: Disconnect = { type: 'disconnect', exchange, localTimestamp, symbols: undefined, ...(reason && { reason }) }
             yield disconnect as any
           }
+          continue
+        }
+
+        // After a whole-feed restart every mapper starts fresh anyway.
+        if (activeMappers === undefined) {
           continue
         }
 

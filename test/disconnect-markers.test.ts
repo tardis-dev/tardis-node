@@ -736,10 +736,11 @@ test('an empty line after a marker reports the marker time', async (context) => 
   )
 })
 
-test('a marker without a scope and the empty line after it are one restart', async (context) => {
+test('every marker without a scope is reported, and an empty line after one adds nothing', async (context) => {
   await serve(context, [
     binanceTrade('btcusdt', 1, '100'),
     marker(undefined, 'connection_error'),
+    marker(),
     undefined,
     binanceTrade('btcusdt', 2, '101')
   ])
@@ -749,7 +750,12 @@ test('a marker without a scope and the empty line after it are one restart', asy
   )
   assert.deepStrictEqual(
     output.map((m) => (m.type === 'disconnect' ? m : m.type)),
-    ['trade', { type: 'disconnect', exchange: 'binance', localTimestamp: at(1), symbols: undefined, reason: 'connection_error' }, 'trade']
+    [
+      'trade',
+      { type: 'disconnect', exchange: 'binance', localTimestamp: at(1), symbols: undefined, reason: 'connection_error' },
+      { type: 'disconnect', exchange: 'binance', localTimestamp: at(2), symbols: undefined },
+      'trade'
+    ]
   )
 })
 
