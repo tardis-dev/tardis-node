@@ -28,7 +28,9 @@ Worker thread pre-fetches and caches slices while the main thread processes the 
 
 `replay()` decodes one line batch at a time and still yields individual public messages in order. `replayNormalized()` consumes the same internal line batches directly, avoiding an intermediate per-message raw iterator while keeping mapper invocation lazy. This preserves async-iterator backpressure for built-in and custom normalizers while the stream's high-water mark keeps splitter read-ahead small.
 
-Recorded data marks a restart of streams in two ways: an empty line (every stream of the feed) and a timestamped `{"tardisType":"disconnect",…}` line whose `scope` names the restarted channels and symbols (every stream when it has none). tardis-filters returns a scoped marker whole when any requested stream matches, so `replayNormalized()` intersects it with each mapper's `getFilters(symbols)`, calls that mapper's optional `reset`, and yields one `disconnect` per matched data type; `compute()` then restarts only the matching computables. `replay()` yields markers only with `withDisconnects: true`.
+An empty line or a disconnect marker without `scope` restarts the entire feed. A scoped marker identifies the channels and symbols that restarted. `replay()` returns markers only with `withDisconnects: true`.
+
+`replayNormalized()` applies scoped restarts to matching mappers even when reporting is off. With `withDisconnectMessages: true`, it emits a `disconnect` for each matching built-in normalizer so `compute()` can reset just the affected data type and symbols.
 
 ## Real-time Streaming
 

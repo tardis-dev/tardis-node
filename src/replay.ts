@@ -8,7 +8,7 @@ import { BinarySplitBatchStream } from './binarysplit.ts'
 import { clearCacheSync } from './clearcache.ts'
 import { EXCHANGES, EXCHANGE_CHANNELS_INFO } from './consts.ts'
 import { debug } from './debug.ts'
-import { DisconnectMarker, isDisconnectMarker, matchDisconnectMarker } from './disconnectmarker.ts'
+import { DisconnectMarker, isDisconnectMarker, restartScopedStreams } from './disconnectmarker.ts'
 import { addDays, createNormalizedSymbolFilter, getFilters, parseAsUTCDate } from './handy.ts'
 import { Mapper, MapperFactory, normalizeBookChanges } from './mappers/index.ts'
 import { getOptions } from './options.ts'
@@ -23,7 +23,6 @@ type ReplayNormalizedMessage<U extends readonly MapperFactory<any, any>[], Z ext
   : MapperOutput<U[number]>
 
 const DATE_MESSAGE_SPLIT_INDEX = 28
-
 const CHUNK_SIZE = 256 * 1024
 // Keep decompression lenient for partial gzip responses.
 // See https://github.com/request/request/pull/2492 and https://github.com/node-fetch/node-fetch/pull/239.
@@ -475,26 +474,12 @@ async function* normalizeReplayLineBatches(
           continue
         }
 
-        for (const [mapperIndex, mapper] of activeMappers.entries()) {
-          const restart = matchDisconnectMarker(exchange, scope, mapper.getFilters(symbols ?? []))
-          if (restart === undefined) {
-            continue
-          }
-
-          mapper.reset?.(restart.symbols)
+        for (const restart of restartScopedStreams(exchange, symbols, activeMappers, normalizers, scope)) {
           previousLocalTimestamp = localTimestamp
 
-          // A disconnect without a data type means every stream restarted, so only a normalizer that exposes one is reported.
-          const { dataType } = normalizers[mapperIndex]
-          if (withDisconnectMessages === true && dataType !== undefined) {
-            yield {
-              type: 'disconnect',
-              exchange,
-              localTimestamp,
-              symbols: restart.symbols,
-              dataType,
-              ...(reason && { reason })
-            } satisfies Disconnect
+          // A disconnect without a data type would incorrectly signal a full restart.
+          if (withDisconnectMessages === true && restart.dataType !== undefined) {
+            yield { type: 'disconnect', exchange, localTimestamp, ...restart, ...(reason && { reason }) } satisfies Disconnect
           }
         }
         continue

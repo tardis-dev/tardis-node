@@ -242,7 +242,11 @@ class WooxV3BookChangeMapper implements Mapper<'woo-x', BookChange> {
   }
 
   *map(message: WooxV3OrderbookMessage | WooxV3OrderbookupdateMessage, localTimestamp: Date): IterableIterator<BookChange> {
-    const symbol = message.data.s ?? message.topic.split('@')[1]
+    const symbol = 'generated' in message ? (message.data.s ?? message.topic.split('@')[1]) : message.data.s
+    if (typeof symbol !== 'string') {
+      return
+    }
+
     let symbolDepthInfo = this._symbolToDepthInfoMapping.get(symbol)
     if (symbolDepthInfo === undefined) {
       symbolDepthInfo = { bufferedUpdates: [] }

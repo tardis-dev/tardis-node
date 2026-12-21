@@ -1,8 +1,9 @@
+import { upperCaseSymbols } from './handy.ts'
+import { Mapper, MapperFactory } from './mappers/mapper.ts'
 import { isExcludedFromNormalizedOutput as isExcludedPhemexSymbol } from './mappers/phemex.ts'
 import { Disconnect, Exchange, FilterForExchange } from './types.ts'
 
-// A recorded line saying that streams restarted: those in `scope`, or every stream of the feed when it has none.
-// Channel and symbol names are the ones tardis-filters uses.
+// A missing scope means the entire feed restarted. Channels and symbols use the same names as replay filters.
 export type DisconnectMarker = {
   tardisType: 'disconnect'
   reason?: Disconnect['reason']
@@ -22,20 +23,35 @@ export function isDisconnectMarker(line: Buffer, offset: number) {
   )
 }
 
-// The symbols of one mapper's streams that a marker restarts (`undefined` for a whole channel), or nothing when it restarts none.
-// Matched per scope entry and per filter, as tardis-filters selects lines: the entry names the filter's channel, and one of
-// them lists no symbols or they share a symbol.
-export function matchDisconnectMarker(
+// Reset one mapper at a time so consumers can stop before the next one runs.
+export function* restartScopedStreams(
+  exchange: Exchange,
+  symbols: string[] | undefined,
+  mappers: Mapper<any, any>[],
+  normalizers: MapperFactory<any, any>[],
+  scope: NonNullable<DisconnectMarker['scope']>
+) {
+  for (const [mapperIndex, mapper] of mappers.entries()) {
+    const restart = matchScope(exchange, scope, mapper.getFilters(symbols ?? []))
+    if (restart !== undefined) {
+      mapper.reset?.(restart.symbols)
+      yield { symbols: restart.symbols, dataType: normalizers[mapperIndex].dataType }
+    }
+  }
+}
+
+// Match each channel with its own symbols. No match returns undefined, a whole channel returns { symbols: undefined }.
+function matchScope(
   exchange: Exchange,
   scope: NonNullable<DisconnectMarker['scope']>,
   filters: FilterForExchange[Exchange][]
 ): { symbols: string[] | undefined } | undefined {
-  // tardis-filters compares Gemini symbols ignoring case and all others exactly.
+  // Gemini symbols are matched ignoring case, all others exactly.
   const ignoreSymbolCase = exchange === 'gemini'
-  const sameSymbol = (a: string, b: string) => a === b || (ignoreSymbolCase && a.toUpperCase() === b.toUpperCase())
   const symbols = new Set<string>()
 
   for (const filter of filters) {
+    let filterSymbols: Set<string> | undefined
     for (const entry of scope) {
       if (!entry.channels.includes(filter.channel)) {
         continue
@@ -43,11 +59,14 @@ export function matchDisconnectMarker(
       if (entry.symbols === undefined) {
         return { symbols: undefined }
       }
+      if (filter.symbols?.length) {
+        filterSymbols ??= new Set(ignoreSymbolCase ? upperCaseSymbols(filter.symbols) : filter.symbols)
+      }
       for (const symbol of entry.symbols) {
         if (exchange === 'phemex' && isExcludedPhemexSymbol(symbol)) {
           continue
         }
-        if (!filter.symbols?.length || filter.symbols.some((filterSymbol) => sameSymbol(filterSymbol, symbol))) {
+        if (filterSymbols === undefined || filterSymbols.has(ignoreSymbolCase ? symbol.toUpperCase() : symbol)) {
           symbols.add(symbol)
         }
       }

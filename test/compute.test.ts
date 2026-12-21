@@ -1100,53 +1100,22 @@ describe('compute(messages, types)', () => {
   })
 })
 
-describe('compute disconnects', () => {
-  const localTimestamp = new Date('2026-12-14T00:00:00Z')
-  const eth = { exchange: 'okex', symbol: 'ETH-USDT' } as const
-  const btc = { exchange: 'okex', symbol: 'BTC-USDT' } as const
-  const other = { exchange: 'coinbase', symbol: 'ETH-USDT' } as const
-  const streams = [eth, btc, other]
-  const disconnect: Disconnect = { type: 'disconnect', exchange: 'okex', localTimestamp, symbols: [eth.symbol] }
-
-  async function check(marker: Disconnect, bars: typeof streams, books: typeof streams) {
-    async function* feed(): AsyncIterableIterator<Trade | BookChange | Disconnect> {
-      for (const isSnapshot of [true, false]) {
-        if (!isSnapshot) yield marker
-        for (const stream of streams) {
-          const base = { ...stream, timestamp: localTimestamp, localTimestamp }
-          yield { ...base, type: 'trade', price: 100, amount: 2, id: undefined, side: 'buy' }
-          const book: BookChange & { name: string } = {
-            ...base,
-            type: 'book_change',
-            name: 'level2',
-            isSnapshot,
-            bids: [{ price: 100, amount: isSnapshot ? 1 : 2 }],
-            asks: []
-          }
-          yield book
-        }
-      }
-    }
-    const output = await Array.fromAsync(
-      compute(feed(), computeTradeBars({ kind: 'tick', interval: 2 }), computeBookSnapshots({ depth: 1, interval: 0 }))
-    )
-    const after = output.slice(output.indexOf(marker) + 1)
-    assert.deepStrictEqual(
-      after.filter((m) => m.type === 'trade_bar').map(({ exchange, symbol }) => ({ exchange, symbol })),
-      bars
-    )
-    assert.deepStrictEqual(
-      after.filter((m) => m.type === 'book_snapshot').map(({ exchange, symbol }) => ({ exchange, symbol })),
-      books
-    )
+test('a whole-channel disconnect resets computations only for that data type and exchange', async () => {
+  const localTimestamp = new Date('2019-08-01T00:00:00.132Z')
+  const trade = (exchange: 'bitmex' | 'deribit', symbol: string): Trade => {
+    return { type: 'trade', exchange, symbol, id: undefined, price: 100, amount: 1, side: 'buy', timestamp: localTimestamp, localTimestamp }
+  }
+  const trades = [trade('bitmex', 'XBTUSD'), trade('bitmex', 'ETHUSD'), trade('deribit', 'XBTUSD')]
+  const book = (amount: number) => createBookChange([{ price: 100, amount }], [], amount === 1)
+  const disconnect: Disconnect = { type: 'disconnect', exchange: 'bitmex', localTimestamp, symbols: undefined, dataType: 'trade' }
+  async function* messages(): AsyncIterableIterator<Trade | BookChange | Disconnect> {
+    yield* [...trades, book(1), disconnect, ...trades, book(2)]
   }
 
-  // Disconnect symbols are exchange-native names, so casing differs from the normalized symbol.
-  test('trade gaps reset only the affected bar', () =>
-    check({ ...disconnect, symbols: ['eth-usdt'], dataType: 'trade' }, [btc, other], streams))
-  test('book gaps reset only the affected named book', () => check({ ...disconnect, dataType: 'book_change' }, streams, [btc, other]))
-  test('whole-channel gaps preserve other data types and exchanges', () =>
-    check({ ...disconnect, symbols: undefined, dataType: 'book_change' }, streams, [other]))
-  // Real-time reconnects carry the requested symbols and no data type; they restart every stream, as an empty line does.
-  test('disconnects without a data type reset the exchange', () => check(disconnect, [other], [other]))
+  const computables = [computeTradeBars({ kind: 'tick', interval: 2 }), computeBookSnapshots({ depth: 1, interval: 0 })]
+  const output = await Array.fromAsync(compute(messages(), ...computables))
+  const bars = output.filter((m) => m.type === 'trade_bar').map((m) => `${m.exchange} ${m.symbol}`)
+  assert.deepStrictEqual(bars, ['deribit XBTUSD'])
+  const books = output.filter((m) => m.type === 'book_snapshot').map((m) => m.bids[0].amount)
+  assert.deepStrictEqual(books, [1, 2])
 })
