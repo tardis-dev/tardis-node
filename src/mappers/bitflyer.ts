@@ -56,10 +56,10 @@ const mapBookLevel = ({ price, size }: BitflyerBookLevel) => {
 }
 
 class BitflyerBookChangeMapper implements Mapper<'bitflyer', BookChange> {
-  private readonly _snapshotsInfo = new Map<string, boolean>()
+  private readonly _symbolsWithSnapshot = new Set<string>()
 
   reset(symbols: readonly string[] | undefined) {
-    resetSymbolState(this._snapshotsInfo, symbols)
+    resetSymbolState(this._symbolsWithSnapshot, symbols)
   }
 
   canHandle(message: BitflyerExecutions | BitflyerBoard) {
@@ -86,13 +86,10 @@ class BitflyerBookChangeMapper implements Mapper<'bitflyer', BookChange> {
     const isSnapshot = channel.startsWith('lightning_board_snapshot_')
     const symbol = isSnapshot ? channel.replace('lightning_board_snapshot_', '') : channel.replace('lightning_board_', '')
 
-    if (this._snapshotsInfo.has(symbol) === false) {
-      if (isSnapshot) {
-        this._snapshotsInfo.set(symbol, true)
-      } else {
-        // skip change messages until we've received book snapshot
-        return
-      }
+    if (isSnapshot) {
+      this._symbolsWithSnapshot.add(symbol)
+    } else if (!this._symbolsWithSnapshot.has(symbol)) {
+      return
     }
 
     yield {

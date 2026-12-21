@@ -103,7 +103,7 @@ class Computables {
 
     const resetSymbols = symbols && new Set(symbols.map((symbol) => symbol.toUpperCase()))
     for (const [key, entry] of bySymbol) {
-      if (resetSymbols !== undefined && !resetSymbols.has(entry.symbol.toUpperCase())) {
+      if (entry.byDataType[dataType] === undefined || (resetSymbols !== undefined && !resetSymbols.has(entry.symbol.toUpperCase()))) {
         continue
       }
 
