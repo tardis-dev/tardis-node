@@ -145,6 +145,7 @@ test('a dropped Binance futures connection restarts every connection and book fr
   assert.ok(dropped !== undefined, 'books must start before the /market connection is dropped')
   const disconnects = output.flatMap((m, index) => (m.type === 'disconnect' ? [index] : []))
   assert.ok(disconnects.length > 0, 'the dropped connection must produce a disconnect')
+  assert.deepEqual(output[disconnects[0]].symbols, ['BTCUSDT', 'ETHUSDT'])
   const afterDisconnect = output.slice(disconnects.at(-1)! + 1)
 
   for (const symbol of books.keys()) {

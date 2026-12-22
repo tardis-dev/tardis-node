@@ -11,7 +11,7 @@ import {
   normalizeBookTickers
 } from '../dist/index.js'
 import type { Exchange, Mapper } from '../dist/index.js'
-import { getFilters } from '../dist/handy.js'
+import { getFilters, toNormalizedSymbols } from '../dist/handy.js'
 
 const exchangesWithDerivativeInfo: Exchange[] = [
   'bingx-futures',
@@ -178,6 +178,8 @@ const createMapper = (exchange: Exchange, localTimestamp?: Date) => {
           }
 
           for (const message of mappedMessages) {
+            // `disconnect` messages rely on this spelling.
+            assert.deepEqual([message.symbol], toNormalizedSymbols(message.exchange, [message.symbol]))
             responses.push(message)
           }
         }
@@ -12836,6 +12838,26 @@ test('ignore phemex zero prices', () => {
       ['XAIUSDT', 0.00778, undefined, undefined],
       ['LSKUSDT', 0.19431, 0.1945, 0.1946352]
     ]
+  )
+})
+
+test('spells mixed-case phemex tickers and poloniex symbols in upper case', () => {
+  const localTimestamp = new Date('2026-12-04T12:00:00Z')
+  const ticker = { close: 1, indexPrice: 1, markPrice: 1, fundingRate: 1, predFundingRate: 1, openInterest: 1, symbol: 'cETHUSD' }
+  const packed = {
+    data: [['u1000PEPEUSDT', '1', '1', '1', '1', '1', '1', '1', '1', '1', '1', '1']],
+    method: 'perp_market24h_pack_p.update'
+  }
+  const trade = { symbol: 'Sophon_USDT', id: '1', price: '1', quantity: '1', takerSide: 'buy', createTime: 1764849600000 }
+  const phemex = createMapper('phemex')
+  const mapped = [
+    ...phemex.map({ market24h: ticker, timestamp: 1764849600000000000 }, localTimestamp),
+    ...phemex.map({ ...packed, timestamp: 1764849600000000000 }, localTimestamp),
+    ...createMapper('poloniex').map({ channel: 'trades', data: [trade] }, localTimestamp)
+  ]
+  assert.deepEqual(
+    mapped.map((message) => message.symbol),
+    ['CETHUSD', 'U1000PEPEUSDT', 'SOPHON_USDT']
   )
 })
 

@@ -1,4 +1,4 @@
-import { upperCaseSymbols } from './handy.ts'
+import { toNormalizedSymbols, upperCaseSymbols } from './handy.ts'
 import { Mapper, MapperFactory } from './mappers/mapper.ts'
 import { isExcludedFromNormalizedOutput as isExcludedPhemexSymbol } from './mappers/phemex.ts'
 import { Disconnect, Exchange, FilterForExchange } from './types.ts'
@@ -35,7 +35,7 @@ export function* restartScopedStreams(
     const restart = matchScope(exchange, scope, mapper.getFilters(symbols ?? []))
     if (restart !== undefined) {
       mapper.reset?.(restart.symbols)
-      yield { symbols: restart.symbols, dataType: normalizers[mapperIndex].dataType }
+      yield { symbols: restart.symbols && toNormalizedSymbols(exchange, restart.symbols), dataType: normalizers[mapperIndex].dataType }
     }
   }
 }
