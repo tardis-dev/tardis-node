@@ -19,6 +19,11 @@ async function reportedError(exchange: Exchange, filters: Filter<string>[]) {
 }
 
 for (const symbols of [undefined, []]) {
+  test(`Delta reports missing symbols for market data channels: ${JSON.stringify(symbols)}`, { timeout: 10000 }, async () => {
+    const error = await reportedError('delta', [{ channel: 'l2_updates', symbols }])
+    assert.match(error.message, /DeltaRealTimeFeed requires explicitly specified symbols/)
+  })
+
   test(`FTX instrument poller reports missing symbols: ${JSON.stringify(symbols)}`, { timeout: 10000 }, async () => {
     const error = await reportedError('ftx', [{ channel: 'instrument', symbols }])
     assert.match(error.message, /FTXRealTimeFeed requires explicitly specified symbols/)
@@ -65,10 +70,10 @@ test('Delta subscribes symbol-free channels without symbols', { timeout: 10000 }
   const subscription = new Promise<unknown>((resolve) =>
     server.on('connection', (socket) => socket.once('message', (data) => resolve(JSON.parse(String(data)))))
   )
-  const messages = stream({ exchange: 'delta', filters: [{ channel: 'announcements' }], timeoutIntervalMS: 0 })
+  const messages = stream({ exchange: 'delta', filters: [{ channel: 'product_updates' }], timeoutIntervalMS: 0 })
   try {
     void messages.next()
-    assert.deepStrictEqual(await subscription, { type: 'subscribe', payload: { channels: [{ name: 'announcements' }] } })
+    assert.deepStrictEqual(await subscription, { type: 'subscribe', payload: { channels: [{ name: 'product_updates' }] } })
   } finally {
     await messages.return?.()
     if (previousURL === undefined) delete process.env.WSS_URL_DELTA

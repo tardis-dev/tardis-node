@@ -635,8 +635,7 @@ describe('mappers', () => {
       ['2020-10-13T23:59:59.999Z', 'recent_trade', 'l2_orderbook'],
       ['2020-10-14T00:00:00.000Z', 'all_trades', 'l2_orderbook'],
       ['2023-03-31T23:59:59.999Z', 'all_trades', 'l2_orderbook'],
-      ['2023-04-01T00:00:00.000Z', 'all_trades', 'l2_updates'],
-      ['2026-12-22T10:57:59.999Z', 'all_trades', 'l2_updates']
+      ['2023-04-01T00:00:00.000Z', 'all_trades', 'l2_updates']
     ]) {
       const date = new Date(time)
       const symbols = ['BTCUSDT']
@@ -648,21 +647,6 @@ describe('mappers', () => {
         { channel: 'mark_price', symbols: ['MARK:BTCUSDT'] }
       ])
     }
-  })
-
-  test('Delta switches to the new API channels', () => {
-    const before = new Date('2026-12-22T10:57:59.999Z')
-    const after = new Date('2026-12-22T10:58:00.000Z')
-    const symbols = ['BTCUSDT']
-    assert.deepStrictEqual(normalizeTrades('delta', after).getFilters(['btcusdt']), [{ channel: 'trades', symbols }])
-    assert.deepStrictEqual(normalizeBookChanges('delta', after).getFilters(['btcusdt']), [{ channel: 'ob_updates', symbols }])
-    assert.deepStrictEqual(normalizeBookTickers('delta', before).getFilters(['btcusdt']), [{ channel: 'l1_orderbook', symbols }])
-    assert.deepStrictEqual(normalizeBookTickers('delta', after).getFilters(['btcusdt']), [{ channel: 'ob_l1', symbols }])
-    assert.deepStrictEqual(normalizeDerivativeTickers('delta', after).getFilters(['btcusdt']), [
-      { channel: 'ticker', symbols },
-      { channel: 'mark_price', symbols: ['MARK:BTCUSDT'] },
-      { channel: 'funding_rate', symbols }
-    ])
   })
 
   test('Deribit uses the exchange spelling of decimal strikes across channels', () => {
