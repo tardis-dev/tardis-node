@@ -4,7 +4,6 @@ import {
   asPositiveNumberOrUndefined,
   asQuoteSideOrUndefined,
   CircularBuffer,
-  resetSymbolState,
   upperCaseSymbols
 } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
@@ -57,11 +56,9 @@ class KucoinFuturesTradesMapper implements Mapper<'kucoin-futures', Trade> {
 }
 
 class KucoinFuturesBookChangeMapper implements Mapper<'kucoin-futures', BookChange> {
-  protected readonly symbolToDepthInfoMapping = new Map<string, LocalDepthInfo>()
-
-  reset(symbols: readonly string[] | undefined) {
-    resetSymbolState(this.symbolToDepthInfoMapping, symbols)
-  }
+  protected readonly symbolToDepthInfoMapping: {
+    [key: string]: LocalDepthInfo
+  } = {}
 
   private readonly ignoreBookSnapshotOverlapError: boolean
 
@@ -90,11 +87,13 @@ class KucoinFuturesBookChangeMapper implements Mapper<'kucoin-futures', BookChan
   *map(message: KucoinFuturesLevel2SnapshotMessage | KucoinFuturesLevel2UpdateMessage, localTimestamp: Date) {
     const symbol = message.topic.split(':')[1]
 
-    let symbolDepthInfo = this.symbolToDepthInfoMapping.get(symbol)
-    if (symbolDepthInfo === undefined) {
-      symbolDepthInfo = { bufferedUpdates: new CircularBuffer<KucoinFuturesLevel2UpdateMessage>(2000) }
-      this.symbolToDepthInfoMapping.set(symbol, symbolDepthInfo)
+    if (this.symbolToDepthInfoMapping[symbol] === undefined) {
+      this.symbolToDepthInfoMapping[symbol] = {
+        bufferedUpdates: new CircularBuffer<KucoinFuturesLevel2UpdateMessage>(2000)
+      }
     }
+
+    const symbolDepthInfo = this.symbolToDepthInfoMapping[symbol]
     const snapshotAlreadyProcessed = symbolDepthInfo.snapshotProcessed
 
     // first check if received message is snapshot and process it as such if it is
@@ -123,7 +122,7 @@ class KucoinFuturesBookChangeMapper implements Mapper<'kucoin-futures', BookChan
 
       // if there were any depth updates buffered, let's process those by adding to or updating the initial snapshot
       for (const update of symbolDepthInfo.bufferedUpdates.items()) {
-        const bookChange = this.mapBookDepthUpdate(update, localTimestamp, symbolDepthInfo)
+        const bookChange = this.mapBookDepthUpdate(update, localTimestamp)
 
         if (bookChange !== undefined) {
           const mappedChange = this.mapChange(update.data.change)
@@ -167,7 +166,7 @@ class KucoinFuturesBookChangeMapper implements Mapper<'kucoin-futures', BookChan
       yield bookChange
     } else if (snapshotAlreadyProcessed) {
       // snapshot was already processed let's map the message as normal book_change
-      const bookChange = this.mapBookDepthUpdate(message, localTimestamp, symbolDepthInfo)
+      const bookChange = this.mapBookDepthUpdate(message, localTimestamp)
       if (bookChange !== undefined) {
         yield bookChange
       }
@@ -176,13 +175,11 @@ class KucoinFuturesBookChangeMapper implements Mapper<'kucoin-futures', BookChan
     }
   }
 
-  protected mapBookDepthUpdate(
-    l2UpdateMessage: KucoinFuturesLevel2UpdateMessage,
-    localTimestamp: Date,
-    depthContext: LocalDepthInfo
-  ): BookChange | undefined {
+  protected mapBookDepthUpdate(l2UpdateMessage: KucoinFuturesLevel2UpdateMessage, localTimestamp: Date): BookChange | undefined {
+    // we can safely assume here that depthContext and lastUpdateId aren't null here as this is method only works
+    // when we've already processed the snapshot
     const symbol = l2UpdateMessage.topic.split(':')[1]
-    // lastUpdateId is set, as this method runs only after the snapshot was processed
+    const depthContext = this.symbolToDepthInfoMapping[symbol]!
     const lastUpdateId = depthContext.lastUpdateId!
 
     // Drop any event where sequence is <= lastUpdateId in the snapshot
