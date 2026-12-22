@@ -1,4 +1,4 @@
-import { asQuoteSideOrUndefined, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
+import { asQuoteSideOrUndefined, fromMicroSecondsToDate, resetSymbolState, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -130,6 +130,10 @@ class GeminiV3TradesMapper implements Mapper<'gemini', Trade> {
 
 class GeminiV3BookChangeMapper implements Mapper<'gemini', BookChange> {
   private readonly symbolsWithSnapshot = new Set<string>()
+
+  reset(symbols: readonly string[] | undefined) {
+    resetSymbolState(this.symbolsWithSnapshot, symbols)
+  }
 
   canHandle(message: GeminiV3DepthUpdate) {
     return message.e === 'depthUpdate'

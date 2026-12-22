@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test'
 import { assert, snapshot } from './assertions.ts'
 import { compute, computeBookSnapshots, computeTradeBars } from '../dist/index.js'
-import type { BookChange, Trade } from '../dist/index.js'
+import type { BookChange, Trade, Disconnect } from '../dist/index.js'
 
 const createBookChange = (bids: BookChange['bids'], asks: BookChange['asks'], isSnapshot = false): BookChange => ({
   type: 'book_change',
@@ -1098,4 +1098,24 @@ describe('compute(messages, types)', () => {
     assert.strictEqual(computedSnapshots[0].depth, 1)
     assert.strictEqual(computedSnapshots[0].bids.length, 1)
   })
+})
+
+test('a whole-channel disconnect resets computations only for that data type and exchange', async () => {
+  const localTimestamp = new Date('2019-08-01T00:00:00.132Z')
+  const trade = (exchange: 'bitmex' | 'deribit', symbol: string): Trade => {
+    return { type: 'trade', exchange, symbol, id: undefined, price: 100, amount: 1, side: 'buy', timestamp: localTimestamp, localTimestamp }
+  }
+  const trades = [trade('bitmex', 'XBTUSD'), trade('bitmex', 'ETHUSD'), trade('deribit', 'XBTUSD')]
+  const book = (amount: number) => createBookChange([{ price: 100, amount }], [], amount === 1)
+  const disconnect: Disconnect = { type: 'disconnect', exchange: 'bitmex', localTimestamp, symbols: undefined, dataType: 'trade' }
+  async function* messages(): AsyncIterableIterator<Trade | BookChange | Disconnect> {
+    yield* [...trades, book(1), disconnect, ...trades, book(2)]
+  }
+
+  const computables = [computeTradeBars({ kind: 'tick', interval: 2 }), computeBookSnapshots({ depth: 1, interval: 0 })]
+  const output = await Array.fromAsync(compute(messages(), ...computables))
+  const bars = output.filter((m) => m.type === 'trade_bar').map((m) => `${m.exchange} ${m.symbol}`)
+  assert.deepStrictEqual(bars, ['deribit XBTUSD'])
+  const books = output.filter((m) => m.type === 'book_snapshot').map((m) => m.bids[0].amount)
+  assert.deepStrictEqual(books, [1, 2])
 })

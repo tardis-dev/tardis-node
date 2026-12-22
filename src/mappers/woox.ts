@@ -1,4 +1,4 @@
-import { asPositiveNumberOrUndefined, asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
+import { asPositiveNumberOrUndefined, asQuoteSideOrUndefined, resetSymbolState, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
@@ -208,7 +208,11 @@ class WooxBookChangeMapper implements Mapper<'woo-x', BookChange> {
 }
 
 class WooxV3BookChangeMapper implements Mapper<'woo-x', BookChange> {
-  private readonly _symbolToDepthInfoMapping: { [key: string]: WooxV3LocalDepthInfo } = {}
+  private readonly _symbolToDepthInfoMapping = new Map<string, WooxV3LocalDepthInfo>()
+
+  reset(symbols: readonly string[] | undefined) {
+    resetSymbolState(this._symbolToDepthInfoMapping, symbols)
+  }
 
   canHandle(message: WooxV3OrderbookMessage | WooxV3OrderbookupdateMessage) {
     if (message.topic === undefined) {
@@ -238,17 +242,18 @@ class WooxV3BookChangeMapper implements Mapper<'woo-x', BookChange> {
   }
 
   *map(message: WooxV3OrderbookMessage | WooxV3OrderbookupdateMessage, localTimestamp: Date): IterableIterator<BookChange> {
+    const symbol = 'generated' in message ? (message.data.s ?? message.topic.split('@')[1]) : message.data.s
+    if (typeof symbol !== 'string') {
+      return
+    }
+
+    let symbolDepthInfo = this._symbolToDepthInfoMapping.get(symbol)
+    if (symbolDepthInfo === undefined) {
+      symbolDepthInfo = { bufferedUpdates: [] }
+      this._symbolToDepthInfoMapping.set(symbol, symbolDepthInfo)
+    }
     if ('generated' in message) {
-      const symbol = message.data.s ?? message.topic.split('@')[1]
       const timestamp = message.data.ts ?? message.ts
-
-      if (this._symbolToDepthInfoMapping[symbol] === undefined) {
-        this._symbolToDepthInfoMapping[symbol] = {
-          bufferedUpdates: []
-        }
-      }
-
-      const symbolDepthInfo = this._symbolToDepthInfoMapping[symbol]
 
       yield {
         type: 'book_change',
@@ -274,18 +279,7 @@ class WooxV3BookChangeMapper implements Mapper<'woo-x', BookChange> {
       return
     }
 
-    const symbol = message.data.s
-
-    if (this._symbolToDepthInfoMapping[symbol] === undefined) {
-      this._symbolToDepthInfoMapping[symbol] = {
-        bufferedUpdates: []
-      }
-    }
-
-    const symbolDepthInfo = this._symbolToDepthInfoMapping[symbol]
-    const snapshotAlreadyProcessed = symbolDepthInfo.snapshotProcessed
-
-    if (snapshotAlreadyProcessed) {
+    if (symbolDepthInfo.snapshotProcessed) {
       const bookChange = this._mapBookDepthUpdate(message, localTimestamp, symbolDepthInfo, symbol)
       if (bookChange !== undefined) {
         yield bookChange

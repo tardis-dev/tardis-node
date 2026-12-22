@@ -34,6 +34,10 @@ export class MexcFuturesProtobufTradesMapper implements Mapper<'mexc-futures', T
 export class MexcFuturesProtobufBookChangeMapper implements Mapper<'mexc-futures', BookChange> {
   private readonly bookMapper: MexcFuturesBookChangeMapper
 
+  reset(symbols: readonly string[] | undefined) {
+    this.bookMapper.reset(symbols)
+  }
+
   constructor(options: { ignoreBookSnapshotOverlapError: boolean }) {
     // JSON and Protobuf share the same REST snapshot and batched depth synchronization contract.
     this.bookMapper = new MexcFuturesBookChangeMapper(options)

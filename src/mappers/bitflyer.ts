@@ -1,4 +1,4 @@
-import { parseμs, upperCaseSymbols } from '../handy.ts'
+import { parseμs, resetSymbolState, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -56,7 +56,11 @@ const mapBookLevel = ({ price, size }: BitflyerBookLevel) => {
 }
 
 class BitflyerBookChangeMapper implements Mapper<'bitflyer', BookChange> {
-  private readonly _snapshotsInfo: Map<string, boolean> = new Map()
+  private readonly _symbolsWithSnapshot = new Set<string>()
+
+  reset(symbols: readonly string[] | undefined) {
+    resetSymbolState(this._symbolsWithSnapshot, symbols)
+  }
 
   canHandle(message: BitflyerExecutions | BitflyerBoard) {
     return message.params?.channel.startsWith('lightning_board') === true
@@ -82,13 +86,10 @@ class BitflyerBookChangeMapper implements Mapper<'bitflyer', BookChange> {
     const isSnapshot = channel.startsWith('lightning_board_snapshot_')
     const symbol = isSnapshot ? channel.replace('lightning_board_snapshot_', '') : channel.replace('lightning_board_', '')
 
-    if (this._snapshotsInfo.has(symbol) === false) {
-      if (isSnapshot) {
-        this._snapshotsInfo.set(symbol, true)
-      } else {
-        // skip change messages until we've received book snapshot
-        return
-      }
+    if (isSnapshot) {
+      this._symbolsWithSnapshot.add(symbol)
+    } else if (!this._symbolsWithSnapshot.has(symbol)) {
+      return
     }
 
     yield {

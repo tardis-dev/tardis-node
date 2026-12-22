@@ -20,11 +20,18 @@ export type Mapper<T extends Exchange, U extends NormalizedData> = {
    * channel-specific identifiers. Do not narrow them by instrument type; `map` decides output.
    */
   getFilters: (symbols?: string[]) => FilterForExchange[T][]
+
+  /**
+   * Forgets state for the given exchange-native symbols, compared ignoring case; `undefined` means every symbol.
+   * Implement it only when remembered state would misread a restarted stream.
+   */
+  reset?: (symbols: readonly string[] | undefined) => void
 }
 
 export type MapperFactory<T extends Exchange, U extends NormalizedData> = ((exchange: T, localTimestamp: Date) => Mapper<T, U>) & {
   getLatest?: (exchange: T) => Mapper<T, U>
   getSwitchDates?: (exchange: T) => readonly Date[]
+  dataType?: U['type']
 }
 
 export class PendingTickerInfoHelper {
