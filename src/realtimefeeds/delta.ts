@@ -1,47 +1,88 @@
 import { Filter } from '../types.ts'
-import { RealTimeFeedBase, type Sequence } from './realtimefeed.ts'
+import { MultiConnectionRealTimeFeedBase, RealTimeFeedBase, type Sequence } from './realtimefeed.ts'
 
-export class DeltaRealTimeFeed extends RealTimeFeedBase {
-  protected readonly wssURL = 'wss://socket.delta.exchange'
+abstract class RealTimeFeed extends MultiConnectionRealTimeFeedBase {
+  protected abstract readonly wssURL: string
+
+  protected *_getRealTimeFeeds(
+    exchange: string,
+    filters: Filter<string>[],
+    timeoutIntervalMS?: number,
+    onError?: (error: Error) => void,
+    validateSequence?: boolean
+  ) {
+    // Delta closes a connection that has order books and all other channels of every Delta India instrument.
+    const bookFilters = filters.filter((filter) => filter.channel === 'ob_updates')
+    const otherFilters = filters.filter((filter) => filter.channel !== 'ob_updates')
+
+    for (const connectionFilters of [bookFilters, otherFilters]) {
+      if (connectionFilters.length > 0) {
+        yield new DeltaSingleConnectionRealTimeFeed(this.wssURL, exchange, connectionFilters, timeoutIntervalMS, onError, validateSequence)
+      }
+    }
+  }
+}
+
+class DeltaSingleConnectionRealTimeFeed extends RealTimeFeedBase {
+  constructor(
+    protected readonly wssURL: string,
+    exchange: string,
+    filters: Filter<string>[],
+    timeoutIntervalMS: number | undefined,
+    onError?: (error: Error) => void,
+    validateSequence?: boolean
+  ) {
+    super(exchange, filters, timeoutIntervalMS, onError, validateSequence)
+  }
+
+  protected mapToSubscribeMessages(filters: Filter<string>[]) {
+    const channels = filters.map(({ channel, symbols }) => {
+      if (channel === 'product_updates' || channel === 'announcements' || channel === 'system_status') {
+        return { name: channel }
+      }
+
+      if (!symbols?.length) {
+        throw new Error('DeltaRealTimeFeed requires explicitly specified symbols when subscribing to live feed')
+      }
+
+      return {
+        name: channel,
+        symbols: channel === 'mark_price' ? symbols.map((s) => (s.startsWith('MARK:') ? s : `MARK:${s}`)) : symbols
+      }
+    })
+
+    return [{ type: 'subscribe', payload: { channels } }]
+  }
 
   protected getSequence(message: any): Sequence | undefined {
-    if (message.type === 'l2_updates' && (message.action === 'snapshot' || message.action === 'update')) {
-      return { key: message.symbol, sequence: message.sequence_no, previousSequence: message.sequence_no - 1 }
+    if (message.type === 'ob_updates') {
+      return { key: message.sy, sequence: message.seq, previousSequence: message.action === 'update' ? message.seq - 1 : undefined }
     }
 
     return undefined
   }
 
-  protected mapToSubscribeMessages(filters: Filter<string>[]) {
-    return filters.map((filter) => {
-      if (filter.channel !== 'product_updates' && filter.channel !== 'announcements' && !filter.symbols?.length) {
-        throw new Error('DeltaRealTimeFeed requires explicitly specified symbols when subscribing to live feed')
-      }
-
-      return {
-        type: 'subscribe',
-        payload: {
-          channels: [
-            {
-              name: filter.channel,
-              symbols:
-                filter.symbols !== undefined && filter.channel === 'mark_price' ? filter.symbols.map((s) => `MARK:${s}`) : filter.symbols
-            }
-          ]
-        }
-      }
-    })
-  }
-
   protected messageIsError(message: any): boolean {
-    return message.error !== undefined && message.error !== null
+    return (
+      message.type === 'error' ||
+      message.action === 'error' ||
+      (message.type === 'subscriptions' && message.channels.some((channel: any) => channel.error !== undefined))
+    )
   }
 
   protected sendCustomPing = () => {
     this.send({ type: 'ping' })
   }
 
-  protected messageIsHeartbeat(msg: any) {
-    return msg.type === 'pong'
+  protected messageIsHeartbeat(message: any) {
+    return message.type === 'pong'
   }
+}
+
+export class DeltaRealTimeFeed extends RealTimeFeed {
+  protected readonly wssURL = 'wss://public-socket.delta.exchange'
+}
+
+export class DeltaIndiaRealTimeFeed extends RealTimeFeed {
+  protected readonly wssURL = 'wss://public-socket.india.delta.exchange'
 }

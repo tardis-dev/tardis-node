@@ -644,7 +644,7 @@ describe('mappers', () => {
       assert.deepStrictEqual(normalizeDerivativeTickers('delta', date).getFilters(['btcusdt']), [
         { channel: trade, symbols },
         { channel: 'funding_rate', symbols },
-        { channel: 'mark_price', symbols }
+        { channel: 'mark_price', symbols: ['MARK:BTCUSDT'] }
       ])
     }
   })
@@ -5622,6 +5622,155 @@ describe('mappers', () => {
         new Date('2025-10-22T08:20:54.5684757Z')
       )
     )
+  })
+
+  test('map delta messages recorded from the new API', () => {
+    // Recorded on 2026-12-22; book levels trimmed. A book update without an earlier snapshot is not mapped.
+    const messages = [
+      {
+        p: '0.195',
+        r: 't',
+        s: 3.0,
+        sy: 'B-P-BTC-45400-2212261230',
+        t: 1797942004102870,
+        ts: 1797942004502372,
+        type: 'trades'
+      },
+      {
+        a: [
+          ['45373.0', '86'],
+          ['45373.5', '110']
+        ],
+        action: 'update',
+        b: [
+          ['45361.5', '6672'],
+          ['45361.0', '0']
+        ],
+        cs: 1141763108,
+        seq: 3111781,
+        sy: 'BTCUSDT',
+        ts: 1797941760060994,
+        type: 'ob_updates'
+      },
+      {
+        a: [
+          ['45549.5', '833'],
+          ['45550.0', '1066']
+        ],
+        action: 'snapshot',
+        b: [
+          ['45549.0', '219'],
+          ['45548.5', '280']
+        ],
+        cs: 2324599939,
+        seq: 3095568,
+        sy: 'BTCUSDT',
+        ts: 1797937098879124,
+        type: 'ob_updates'
+      },
+      {
+        a: [],
+        action: 'update',
+        b: [
+          ['45549.0', '195'],
+          ['45548.5', '249']
+        ],
+        cs: 1723326891,
+        seq: 3095569,
+        sy: 'BTCUSDT',
+        ts: 1797937098979933,
+        type: 'ob_updates'
+      },
+      {
+        ap: '45373.0',
+        as: '86',
+        bp: '45372.5',
+        bs: '441',
+        lts: 1797941760060994,
+        sy: 'BTCUSDT',
+        ts: 1797941760095453,
+        type: 'ob_l1'
+      },
+      {
+        d: [
+          {
+            g: [null, null, null, null, null],
+            i: 139,
+            m: '45367.23409843',
+            m24hc: '0.7924',
+            ohlc: [45004.0, 45849.5, 44444.0, 45366.5],
+            oi: ['12799', '502373.2000'],
+            pb: ['43096.96416085', '47633.48670409'],
+            q: ['45369.5', '251', '45369', '441', null],
+            qiv: [null, null, '-0.46634549'],
+            s: 'BTCUSDT',
+            to: [3963674.2574999984, 3963674.2574999984]
+          }
+        ],
+        sp: '45386.7',
+        sy: 'BTCUSDT',
+        ts: 1797941760119922,
+        type: 'ticker'
+      },
+      {
+        d: [
+          {
+            g: ['0.14790575', '0.00009745', '0.53524391', '-91.58746189', '9.48682929'],
+            i: 482176,
+            m: '176.65607745',
+            m24hc: '-47.5010',
+            ohlc: [null, null, null, null],
+            oi: ['0', '0.0000'],
+            pb: ['2.37180984', '910.24488532'],
+            q: ['191.7', '350', '159', '3286', null],
+            qiv: ['0.59253908', '0.55792921', '0.57705538'],
+            s: 'C-BTC-48000-251226',
+            to: [null, null]
+          }
+        ],
+        sp: '45386.7',
+        sy: 'C-BTC-48000-251226',
+        ts: 1797941760121347,
+        type: 'ticker'
+      },
+      {
+        d: [
+          {
+            g: [null, null, null, null, null],
+            i: 8411,
+            m: '3200',
+            m24hc: '0.0000',
+            ohlc: [null, null, null, null],
+            oi: ['0', '0.0000'],
+            pb: [null, null],
+            q: [null, null, null, null, null],
+            qiv: [null, null, null],
+            s: 'ETH_USDT',
+            to: [null, null]
+          }
+        ],
+        sp: '1471.71',
+        sy: 'ETH_USDT',
+        ts: 1797941760121347,
+        type: 'ticker'
+      },
+      {
+        fi: 28800,
+        fr: 0.010000000000000002,
+        nfr: 1797955200000000,
+        sy: 'BTCUSDT',
+        ts: 1797941777312968,
+        type: 'funding_rate'
+      },
+      {
+        p: '45375.72333896',
+        sy: 'MARK:BTCUSDT',
+        ts: 1797941760353386,
+        type: 'mark_price'
+      }
+    ]
+    const mapper = createMapper('delta', new Date('2026-12-22T12:16:00.000Z'))
+    for (const message of messages) snapshot(mapper.map(message, new Date('2026-12-22T12:16:00.0647495Z')))
   })
 
   test('map cryptofacilities messages', () => {
