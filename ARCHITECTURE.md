@@ -28,6 +28,10 @@ Worker thread pre-fetches and caches slices while the main thread processes the 
 
 `replay()` decodes one line batch at a time and still yields individual public messages in order. `replayNormalized()` consumes the same internal line batches directly, avoiding an intermediate per-message raw iterator while keeping mapper invocation lazy. This preserves async-iterator backpressure for built-in and custom normalizers while the stream's high-water mark keeps splitter read-ahead small.
 
+An empty line or a disconnect marker without `scope` restarts the entire feed. A scoped marker identifies the channels and symbols that restarted. `replay()` returns markers only with `withDisconnects: true`.
+
+`replayNormalized()` applies scoped restarts to matching mappers even when reporting is off. With `withDisconnectMessages: true`, it emits a `disconnect` for each matching built-in normalizer so `compute()` can reset just the affected data type and symbols.
+
 ## Real-time Streaming
 
 `RealTimeFeedBase` manages WebSocket connections to exchanges. Handles connection lifecycle (connect, subscribe, validate, reconnect on failure). Exchange-specific feeds extend the base class with subscription formats and message handling. Breaking real-time iteration or calling its standard `return()` closes the underlying feeds before finishing iterator cleanup, including quiet feeds whose `next()` is still pending.
