@@ -36,28 +36,22 @@ class DeltaSingleConnectionRealTimeFeed extends RealTimeFeedBase {
   }
 
   protected mapToSubscribeMessages(filters: Filter<string>[]) {
-    return filters.map((filter) => {
-      if (filter.channel === 'product_updates' || filter.channel === 'announcements' || filter.channel === 'system_status') {
-        return { type: 'subscribe', payload: { channels: [{ name: filter.channel }] } }
+    const channels = filters.map(({ channel, symbols }) => {
+      if (channel === 'product_updates' || channel === 'announcements' || channel === 'system_status') {
+        return { name: channel }
       }
 
-      if (!filter.symbols?.length) {
+      if (!symbols?.length) {
         throw new Error('DeltaRealTimeFeed requires explicitly specified symbols when subscribing to live feed')
       }
 
       return {
-        type: 'subscribe',
-        payload: {
-          channels: [
-            {
-              name: filter.channel,
-              symbols:
-                filter.channel === 'mark_price' ? filter.symbols.map((s) => (s.startsWith('MARK:') ? s : `MARK:${s}`)) : filter.symbols
-            }
-          ]
-        }
+        name: channel,
+        symbols: channel === 'mark_price' ? symbols.map((s) => (s.startsWith('MARK:') ? s : `MARK:${s}`)) : symbols
       }
     })
+
+    return [{ type: 'subscribe', payload: { channels } }]
   }
 
   protected getSequence(message: any): Sequence | undefined {
