@@ -43,7 +43,6 @@ Mapper decisions to make explicit:
 - **Filters** — implement `getFilters()` for each mapper to request the channels needed by that normalizer in `replayNormalized()` and `streamNormalized()`. Return only channels defined for that exchange in `src/consts.ts`. Follow the [filter rules](NORMALIZED_MAPPING_GUIDELINES.md#filters) for `getFilters()`, `canHandle()` and which channel emits output.
 - **Message roles** — map snapshots, deltas, trades, ticker updates, status messages, and acknowledgements according to the exchange contract, not the channel name alone.
 - **Generated snapshots** — when `normalizeBookChanges()` needs a generated or REST-backed snapshot, prove the snapshot can synchronize with buffered deltas in both real-time and replay paths.
-- **Stream restarts** — if a mapper keeps state, [check whether it needs `reset(symbols)`](NORMALIZED_MAPPING_GUIDELINES.md#general-rules). Verify that restarting one symbol leaves other symbols unaffected.
 - **Partial feeds** — when a normalized output is built from multiple partial messages, document which message owns the output timestamp, which messages only update cached state, and any partial message intentionally chosen as an output source.
 
 Export an `{exchange}Mappers` registry from `src/mappers/{exchange}.ts` with `exchangeMappers()`.

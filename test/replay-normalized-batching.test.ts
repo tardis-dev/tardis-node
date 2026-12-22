@@ -54,8 +54,7 @@ mock.module('worker_threads', {
   }
 })
 
-const { compute, computeBookSnapshots, computeTradeBars, normalizeBookChanges, normalizeTrades, replay, replayNormalized, stream } =
-  await import('../dist/index.js')
+const { normalizeTrades, replay, replayNormalized, stream } = await import('../dist/index.js')
 
 afterEach(() => {
   feed = ''
@@ -131,72 +130,6 @@ test('emits one disconnect marker for consecutive recorder gaps and preserves mi
   assert.ok(second !== undefined)
   assert.deepStrictEqual(second.message, { sequence: 2 })
   assert.strictEqual((await iterator.next()).done, true)
-})
-
-test('raw replay yields disconnect markers only with disconnects, decoded or not', async () => {
-  const marker = { tardisType: 'disconnect', reason: 'sequence_gap', scope: [{ channels: ['trade'], symbols: ['btcusdt'] }] }
-  feed = messageLines(marker, undefined, { sequence: 1 })
-  for (const skipDecoding of [false, true]) {
-    const encode = (message: unknown) => (skipDecoding && message !== undefined ? Buffer.from(JSON.stringify(message)) : message)
-    const replayed = async (withDisconnects: boolean) =>
-      (await Array.fromAsync(replay({ ...rawOptions({ withDisconnects }), skipDecoding }))).map((entry) => entry?.message)
-    assert.deepStrictEqual(await replayed(false), [encode({ sequence: 1 })])
-    assert.deepStrictEqual(await replayed(true), [marker, undefined, { sequence: 1 }].map(encode))
-  }
-})
-
-test('scoped disconnect markers restart only the named channels of requested symbols', async () => {
-  const scope = [
-    { channels: ['depth', 'depthSnapshot'], symbols: ['btcusdt', 'dogeusdt'] },
-    { channels: ['trade'], symbols: ['ethusdt', 'xrpusdt'] }
-  ]
-  const symbols = ['btcusdt', 'ethusdt']
-  const trades = symbols.map((s) => ({ stream: s + '@trade', data: { s: s.toUpperCase(), t: 1, p: '100', q: '1', T: 1782864000000 } }))
-  const books = (price: string) =>
-    symbols.map((s) => ({ stream: s + '@depthSnapshot', generated: true, data: { lastUpdateId: 1, bids: [[price, '1']], asks: [] } }))
-  const ethUpdate = { stream: 'ethusdt@depth@100ms', data: { E: 1782864001000, s: 'ETHUSDT', U: 2, u: 2, b: [['101', '1']], a: [] } }
-  const partial = { tardisType: 'disconnect', reason: 'connection_error', scope }
-  const wholeChannel = { tardisType: 'disconnect', scope: [{ channels: ['depth'] }] }
-  feed = messageLines(...books('100'), ...trades, partial, ...books('105'), ethUpdate, ...trades, wholeChannel, ...books('110'))
-  const options = { ...normalizedOptions(true), symbols }
-  const computables = [computeTradeBars({ kind: 'tick', interval: 2 }), computeBookSnapshots({ depth: 1, interval: 0 })]
-  const output = await Array.fromAsync(compute(replayNormalized(options, normalizeTrades, normalizeBookChanges), ...computables))
-
-  const disconnects = output.filter((m) => m.type === 'disconnect')
-  assert.deepStrictEqual(disconnects, [
-    disconnectAt(4, { symbols: ['ethusdt'], dataType: 'trade', reason: partial.reason }),
-    disconnectAt(4, { symbols: ['btcusdt'], dataType: 'book_change', reason: partial.reason }),
-    disconnectAt(10, { dataType: 'book_change' })
-  ])
-  // Only the BTC bar survives. The ETH book ignores its second snapshot.
-  const bars = output.filter((m) => m.type === 'trade_bar').map((m) => `${m.symbol} ${m.trades}`)
-  assert.deepStrictEqual(bars, ['BTCUSDT 2'])
-  const snapshots = output.filter((m) => m.type === 'book_snapshot').map((m) => `${m.symbol} ${m.bids[0].price}`)
-  assert.deepStrictEqual(snapshots, ['BTCUSDT 100', 'ETHUSDT 100', 'BTCUSDT 105', 'ETHUSDT 101', 'BTCUSDT 110', 'ETHUSDT 110'])
-})
-
-test('WOO X ignores an update without a symbol and restarts the book after a scoped marker', async () => {
-  const topic = 'orderbookupdate@PERP_ETH_USDT@50'
-  const snapshot = (ts: number) => ({ topic, generated: true, data: { ts, asks: [], bids: [] } })
-  const data = { prevTs: 100, ts: 101, asks: [], bids: [['10', '1']] }
-  const marker = { tardisType: 'disconnect', scope: [{ channels: ['orderbookupdate'], symbols: ['PERP_ETH_USDT'] }] }
-  feed = messageLines(snapshot(100), { topic, data }, marker, { topic, data: { ...data, s: 'PERP_ETH_USDT' } }, snapshot(101))
-  const output = await Array.fromAsync(replayNormalized({ ...normalizedOptions(), exchange: 'woo-x' }, normalizeBookChanges))
-  const snapshots = output.map((m) => m.type === 'book_change' && m.isSnapshot)
-  assert.deepStrictEqual(snapshots, [true, true])
-})
-
-test('unscoped disconnect markers restart every mapper as an empty line does, and each one is reported', async () => {
-  const scoped = { tardisType: 'disconnect', scope: [{ channels: ['trade'] }] }
-  const full = { tardisType: 'disconnect', reason: 'scheduled_refresh' }
-  feed = messageLines({ sequence: 1 }, scoped, undefined, { sequence: 2 }, full, { tardisType: 'disconnect' }, { sequence: 3 })
-  const messages = await Array.fromAsync(replayNormalized(normalizedOptions(true), resetAwareNormalizer('first', new Map())))
-
-  // A restarted mapper without a data type is not reported, but the next empty line is dated by its marker.
-  assert.deepStrictEqual(
-    messages.map((message) => ('id' in message ? message.id : message)),
-    ['first-1-1', disconnectAt(1), 'first-2-2', disconnectAt(4, { reason: 'scheduled_refresh' }), disconnectAt(5), 'first-3-3']
-  )
 })
 
 test('preserves Bithumb trade ids beyond the JavaScript safe integer range during replay', async () => {
@@ -363,17 +296,6 @@ function line(sequence: number, time = '00.0000000') {
 
 function timestampedLine(localTimestamp: string, sequence: number) {
   return `${localTimestamp} ${JSON.stringify({ sequence })}`
-}
-
-// One message per second. An undefined entry is an empty line.
-function messageLines(...messages: unknown[]) {
-  const time = (second: number) => `2026-07-01T00:00:${String(second).padStart(2, '0')}.0000000Z`
-  return messages.map((message, second) => (message === undefined ? '' : `${time(second)} ${JSON.stringify(message)}`)).join('\n') + '\n'
-}
-
-function disconnectAt(second: number, fields: object = {}) {
-  const localTimestamp = Object.assign(new Date(Date.parse(normalizedOptions().from) + second * 1000), { μs: 0 })
-  return { type: 'disconnect', exchange: 'binance', localTimestamp, symbols: undefined, ...fields }
 }
 
 function normalizer(name: string) {

@@ -4,7 +4,6 @@ import {
   asPositiveNumberOrUndefined,
   asQuoteSideOrUndefined,
   fromMicroSecondsToDate,
-  resetSymbolState,
   upperCaseSymbols
 } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, OptionSummary, Trade } from '../types.ts'
@@ -91,10 +90,6 @@ class DeltaBookChangeMapper implements Mapper<DeltaExchange, BookChange> {
   constructor(private readonly exchange: DeltaExchange) {}
 
   private readonly initialized = new Set<string>()
-
-  reset(symbols: readonly string[] | undefined) {
-    resetSymbolState(this.initialized, symbols)
-  }
 
   canHandle(message: DeltaDepth) {
     return message.type === 'ob_updates' && (message.action === 'snapshot' || message.action === 'update')

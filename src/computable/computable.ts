@@ -21,7 +21,8 @@ async function* _compute<T extends ComputableFactory<any>[], U extends Normalize
       yield message as any
 
       if (message.type === 'disconnect') {
-        computablesBySymbol.reset(message as Disconnect)
+        // reset all computables for given exchange if we've received disconnect for it
+        computablesBySymbol.reset(message.exchange)
         continue
       }
 
@@ -57,15 +58,8 @@ export function compute<T extends ComputableFactory<any>[], U extends Normalized
 
 type ComputablesByDataType = { [dataType: string]: Computable<any>[] }
 
-type SymbolComputables = {
-  // Kept apart from the map key, which can carry the message name.
-  readonly symbol: string
-  readonly computables: Computable<any>[]
-  readonly byDataType: ComputablesByDataType
-}
-
 class Computables {
-  private readonly _computables = new Map<Exchange, Map<string, SymbolComputables>>()
+  private readonly _computables = new Map<Exchange, Map<string, ComputablesByDataType>>()
 
   constructor(private readonly _factories: ComputableFactory<any>[]) {}
 
@@ -79,48 +73,28 @@ class Computables {
     const symbolKey = message.name !== undefined ? `${message.symbol}:${message.name}` : message.symbol
     let entry = bySymbol.get(symbolKey)
     if (entry === undefined) {
-      entry = createSymbolComputables(
-        message.symbol,
-        this._factories.map((factory) => factory())
-      )
+      entry = createComputablesMap(this._factories.map((factory) => factory()))
       bySymbol.set(symbolKey, entry)
     }
 
-    return entry.byDataType[message.type]
+    return entry[message.type]
   }
 
-  reset({ exchange, symbols, dataType }: Disconnect) {
-    // Without a data type every stream of the exchange restarted: an empty line, or a real-time reconnect.
-    if (dataType === undefined) {
-      this._computables.delete(exchange)
-      return
-    }
-
-    const bySymbol = this._computables.get(exchange)
-    if (bySymbol === undefined) {
-      return
-    }
-
-    const resetSymbols = symbols && new Set(symbols.map((symbol) => symbol.toUpperCase()))
-    for (const [key, entry] of bySymbol) {
-      if (entry.byDataType[dataType] === undefined || (resetSymbols !== undefined && !resetSymbols.has(entry.symbol.toUpperCase()))) {
-        continue
-      }
-
-      const computables = entry.computables.map((computable, index) =>
-        computable.sourceDataTypes.includes(dataType) ? this._factories[index]() : computable
-      )
-      bySymbol.set(key, createSymbolComputables(entry.symbol, computables))
-    }
+  reset(exchange: Exchange) {
+    this._computables.delete(exchange)
   }
 }
 
-function createSymbolComputables(symbol: string, computables: Computable<any>[]): SymbolComputables {
-  const byDataType: ComputablesByDataType = {}
-  for (const computable of computables) {
-    for (const dataType of computable.sourceDataTypes) {
-      ;(byDataType[dataType] ??= []).push(computable)
-    }
-  }
-  return { symbol, computables, byDataType }
+function createComputablesMap(computables: Computable<any>[]) {
+  return computables.reduce((acc, computable) => {
+    computable.sourceDataTypes.forEach((dataType) => {
+      const existing = acc[dataType]
+      if (!existing) {
+        acc[dataType] = [computable]
+      } else {
+        acc[dataType].push(computable)
+      }
+    })
+    return acc
+  }, {} as ComputablesByDataType)
 }

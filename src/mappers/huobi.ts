@@ -4,7 +4,6 @@ import {
   asPositiveNumberOrUndefined,
   asQuoteSideOrUndefined,
   CircularBuffer,
-  resetSymbolState,
   upperCaseSymbols
 } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, FilterForExchange, Liquidation, OptionSummary, Trade } from '../types.ts'
@@ -149,11 +148,9 @@ function isSnapshot(message: HuobiMBPDataMessage | HuobiMBPSnapshot): message is
 }
 
 class HuobiMBPBookChangeMapper implements Mapper<'huobi', BookChange> {
-  protected readonly symbolToMBPInfoMapping = new Map<string, MBPInfo>()
-
-  reset(symbols: readonly string[] | undefined) {
-    resetSymbolState(this.symbolToMBPInfoMapping, symbols)
-  }
+  protected readonly symbolToMBPInfoMapping: {
+    [key: string]: MBPInfo
+  } = {}
 
   constructor(protected readonly _exchange: Exchange) {}
 
@@ -180,11 +177,13 @@ class HuobiMBPBookChangeMapper implements Mapper<'huobi', BookChange> {
   *map(message: HuobiMBPDataMessage | HuobiMBPSnapshot, localTimestamp: Date) {
     const symbol = (isSnapshot(message) ? message.rep : message.ch).split('.')[1].toUpperCase()
 
-    let mbpInfo = this.symbolToMBPInfoMapping.get(symbol)
-    if (mbpInfo === undefined) {
-      mbpInfo = { bufferedUpdates: new CircularBuffer<HuobiMBPDataMessage>(20) }
-      this.symbolToMBPInfoMapping.set(symbol, mbpInfo)
+    if (this.symbolToMBPInfoMapping[symbol] === undefined) {
+      this.symbolToMBPInfoMapping[symbol] = {
+        bufferedUpdates: new CircularBuffer<HuobiMBPDataMessage>(20)
+      }
     }
+
+    const mbpInfo = this.symbolToMBPInfoMapping[symbol]
     const snapshotAlreadyProcessed = mbpInfo.snapshotProcessed
 
     if (isSnapshot(message)) {
