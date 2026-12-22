@@ -8,7 +8,6 @@ import { BinarySplitBatchStream } from './binarysplit.ts'
 import { clearCacheSync } from './clearcache.ts'
 import { EXCHANGES, EXCHANGE_CHANNELS_INFO } from './consts.ts'
 import { debug } from './debug.ts'
-import { DisconnectMarker, isDisconnectMarker, restartScopedStreams } from './disconnectmarker.ts'
 import { addDays, createNormalizedSymbolFilter, getFilters, parseAsUTCDate } from './handy.ts'
 import { Mapper, MapperFactory, normalizeBookChanges } from './mappers/index.ts'
 import { getOptions } from './options.ts'
@@ -33,7 +32,6 @@ const GZIP_OPTIONS = {
 }
 
 type DecodedReplayMessage = { localTimestamp: Date; message: any }
-type DecodedDisconnectMarker = { localTimestamp: Date; marker: DisconnectMarker }
 type ReplayMessage = DecodedReplayMessage | { localTimestamp: Buffer; message: Buffer } | undefined
 
 export async function* replay<T extends Exchange, U extends boolean = false, Z extends boolean = false>({
@@ -67,8 +65,6 @@ export async function* replay<T extends Exchange, U extends boolean = false, Z e
     for (let i = 0; i < bufferLines.length; i++) {
       const bufferLine = bufferLines[i]
       if (bufferLine.length > 0) {
-        const disconnectMarker = isDisconnectMarker(bufferLine, DATE_MESSAGE_SPLIT_INDEX + 1)
-        if (disconnectMarker && withDisconnects !== true) continue
         lastMessageWasUndefined = false
         if (skipDecoding === true) {
           messages.push({
@@ -76,8 +72,7 @@ export async function* replay<T extends Exchange, U extends boolean = false, Z e
             message: bufferLine.slice(DATE_MESSAGE_SPLIT_INDEX + 1)
           })
         } else {
-          const json = bufferLine.toString('utf8', DATE_MESSAGE_SPLIT_INDEX + 1)
-          const message = disconnectMarker ? JSON.parse(json) : parseMessage(json)
+          const message = parseMessage(bufferLine.toString('utf8', DATE_MESSAGE_SPLIT_INDEX + 1))
           const localTimestamp = parseReplayTimestamp(bufferLine)
           if (withMicroseconds) {
             localTimestamp.μs = parseReplayMicroseconds(bufferLine)
@@ -365,7 +360,7 @@ export function replayNormalized<T extends Exchange, U extends MapperFactory<T, 
       waitWhenDataNotYetAvailable
     })
 
-    return normalizeReplayLineBatches(exchange, symbols, lineBatches, initialMappers, normalizers, withDisconnectMessages, filter)
+    return normalizeReplayLineBatches(exchange, undefined, lineBatches, initialMappers, createMappersAt, withDisconnectMessages, filter)
   }
 
   return replayNormalizedSegments()
@@ -389,10 +384,10 @@ export function replayNormalized<T extends Exchange, U extends MapperFactory<T, 
 
       yield* normalizeReplayLineBatches(
         exchange,
-        symbols,
+        undefined,
         segmentLineBatches,
         segmentMappers,
-        normalizers,
+        createMappersAt,
         withDisconnectMessages,
         segmentFilter
       )
@@ -405,7 +400,7 @@ async function* normalizeReplayLineBatches(
   symbols: string[] | undefined,
   lineBatches: AsyncIterableIterator<Buffer[]>,
   initialMappers: Mapper<any, any>[],
-  normalizers: MapperFactory<any, any>[],
+  createMappersAt: (localTimestamp: Date) => Mapper<any, any>[],
   withDisconnectMessages: boolean | undefined,
   filter?: (symbol: string) => boolean
 ) {
@@ -418,7 +413,7 @@ async function* normalizeReplayLineBatches(
   }
 
   for await (const bufferLines of lineBatches) {
-    const decodedMessages: (DecodedReplayMessage | DecodedDisconnectMarker | undefined)[] = []
+    const decodedMessages: (DecodedReplayMessage | undefined)[] = []
     let decodingFailed = false
     let decodingError: unknown
     try {
@@ -427,14 +422,10 @@ async function* normalizeReplayLineBatches(
         if (bufferLine.length === 0) {
           decodedMessages.push(undefined)
         } else {
-          const json = bufferLine.toString('utf8', DATE_MESSAGE_SPLIT_INDEX + 1)
+          const message = parseMessage(bufferLine.toString('utf8', DATE_MESSAGE_SPLIT_INDEX + 1))
           const localTimestamp = parseReplayTimestamp(bufferLine)
           localTimestamp.μs = parseReplayMicroseconds(bufferLine)
-          if (isDisconnectMarker(bufferLine, DATE_MESSAGE_SPLIT_INDEX + 1)) {
-            decodedMessages.push({ localTimestamp, marker: JSON.parse(json) })
-          } else {
-            decodedMessages.push({ localTimestamp, message: parseMessage(json) })
-          }
+          decodedMessages.push({ localTimestamp, message })
         }
       }
     } catch (error) {
@@ -451,45 +442,22 @@ async function* normalizeReplayLineBatches(
 
         activeMappers = undefined
         if (withDisconnectMessages === true && previousLocalTimestamp !== undefined) {
-          yield { type: 'disconnect', exchange, localTimestamp: previousLocalTimestamp, symbols: undefined } satisfies Disconnect
+          const disconnect: Disconnect = {
+            type: 'disconnect',
+            exchange,
+            localTimestamp: previousLocalTimestamp,
+            symbols
+          }
+          yield disconnect as any
         }
         continue
       }
 
-      const { localTimestamp } = decodedMessage
-
-      if ('marker' in decodedMessage) {
-        const { reason, scope } = decodedMessage.marker
-        if (scope === undefined) {
-          // Every stream restarted, as on an empty line, but each such marker is reported.
-          activeMappers = undefined
-          if (withDisconnectMessages === true) {
-            yield { type: 'disconnect', exchange, localTimestamp, symbols: undefined, ...(reason && { reason }) } satisfies Disconnect
-          }
-          continue
-        }
-
-        // After a whole-feed restart every mapper starts fresh anyway.
-        if (activeMappers === undefined) {
-          continue
-        }
-
-        for (const restart of restartScopedStreams(exchange, symbols, activeMappers, normalizers, scope)) {
-          previousLocalTimestamp = localTimestamp
-
-          // A disconnect without a data type would incorrectly signal a full restart.
-          if (withDisconnectMessages === true && restart.dataType !== undefined) {
-            yield { type: 'disconnect', exchange, localTimestamp, ...restart, ...(reason && { reason }) } satisfies Disconnect
-          }
-        }
-        continue
-      }
+      const { localTimestamp, message } = decodedMessage
 
       if (activeMappers === undefined) {
-        activeMappers = normalizers.map((normalizer) => normalizer(exchange, localTimestamp))
+        activeMappers = createMappersAt(localTimestamp)
       }
-
-      const { message } = decodedMessage
       previousLocalTimestamp = localTimestamp
 
       for (let mapperIndex = 0; mapperIndex < activeMappers.length; mapperIndex++) {
