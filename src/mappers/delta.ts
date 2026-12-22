@@ -1,5 +1,11 @@
 import { asQuoteSideOrUndefined, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
+import {
+  DeltaIndiaBookChangeMapper,
+  DeltaIndiaBookTickerMapper,
+  DeltaIndiaDerivativeTickerMapper,
+  DeltaIndiaTradesMapper
+} from './delta_india.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
@@ -8,16 +14,20 @@ const DELTA_BOOK_CHANGE_SWITCH_DATE = new Date('2023-04-01T00:00:00.000Z')
 // Since 2025-10-22 08:18:12 UTC predicted_funding_rate repeats funding_rate, the running rate for the current period.
 // Replay switches mappers on whole minutes, so the switch starts at 08:18.
 const DELTA_CURRENT_PERIOD_FUNDING_DATE = new Date('2025-10-22T08:18:00.000Z')
+// Delta stopped serving l1_orderbook and l2_updates. Data recorded after this date comes from the API that Delta India uses.
+const DELTA_NEW_API_SWITCH_DATE = new Date('2026-12-22T09:28:00.000Z')
 
 export const deltaMappers = exchangeMappers({
   delta: {
     trades: mapper([
       { until: DELTA_V2_API_SWITCH_DATE, use: () => new DeltaTradesMapper({ channel: 'recent_trade' }) },
-      { use: () => new DeltaTradesMapper({ channel: 'all_trades' }) }
+      { until: DELTA_NEW_API_SWITCH_DATE, use: () => new DeltaTradesMapper({ channel: 'all_trades' }) },
+      { use: () => new DeltaIndiaTradesMapper('delta') }
     ]),
     bookChanges: mapper([
       { until: DELTA_BOOK_CHANGE_SWITCH_DATE, use: () => new DeltaBookChangeMapper({ channel: 'l2_orderbook' }) },
-      { use: () => new DeltaBookChangeMapper({ channel: 'l2_updates' }) }
+      { until: DELTA_NEW_API_SWITCH_DATE, use: () => new DeltaBookChangeMapper({ channel: 'l2_updates' }) },
+      { use: () => new DeltaIndiaBookChangeMapper('delta') }
     ]),
     derivativeTickers: mapper([
       {
@@ -28,9 +38,16 @@ export const deltaMappers = exchangeMappers({
         until: DELTA_CURRENT_PERIOD_FUNDING_DATE,
         use: () => new DeltaDerivativeTickerMapper({ tradeChannel: 'all_trades', hasPredictedFundingRate: true })
       },
-      { use: () => new DeltaDerivativeTickerMapper({ tradeChannel: 'all_trades', hasPredictedFundingRate: false }) }
+      {
+        until: DELTA_NEW_API_SWITCH_DATE,
+        use: () => new DeltaDerivativeTickerMapper({ tradeChannel: 'all_trades', hasPredictedFundingRate: false })
+      },
+      { use: () => new DeltaIndiaDerivativeTickerMapper('delta', (symbol) => !isSpot(symbol)) }
     ]),
-    bookTickers: () => new DeltaBookTickerMapper()
+    bookTickers: mapper([
+      { until: DELTA_NEW_API_SWITCH_DATE, use: () => new DeltaBookTickerMapper() },
+      { use: () => new DeltaIndiaBookTickerMapper('delta') }
+    ])
   }
 })
 
@@ -131,7 +148,7 @@ class DeltaDerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
     return [
       { channel: this.options.tradeChannel, symbols },
       { channel: 'funding_rate', symbols } as const,
-      { channel: 'mark_price', symbols } as const
+      { channel: 'mark_price', symbols: symbols.map((symbol) => `MARK:${symbol}`) } as const
     ]
   }
 

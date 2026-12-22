@@ -492,7 +492,12 @@ const DELTA_CHANNELS = [
   'v2/ticker',
   'l1_orderbook',
   'l2_updates',
-  'spot_30mtwap_price'
+  'spot_30mtwap_price',
+  'trades',
+  'ob_updates',
+  'ob_l1',
+  'ticker',
+  'system_status'
 ] as const
 
 const DELTA_INDIA_CHANNELS = [
@@ -504,7 +509,8 @@ const DELTA_INDIA_CHANNELS = [
   'funding_rate',
   'spot_price',
   'product_updates',
-  'system_status'
+  'system_status',
+  'announcements'
 ] as const
 
 const GATE_IO_CHANNELS = ['trades', 'depth', 'ticker', 'book_ticker', 'order_book_update', 'obu'] as const

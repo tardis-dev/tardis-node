@@ -13,15 +13,20 @@ import { exchangeMappers } from './registry.ts'
 
 export const deltaIndiaMappers = exchangeMappers({
   'delta-india': {
-    trades: () => new DeltaIndiaTradesMapper(),
-    bookChanges: () => new DeltaIndiaBookChangeMapper(),
-    bookTickers: () => new DeltaIndiaBookTickerMapper(),
-    derivativeTickers: () => new DeltaIndiaDerivativeTickerMapper(),
+    trades: () => new DeltaIndiaTradesMapper('delta-india'),
+    bookChanges: () => new DeltaIndiaBookChangeMapper('delta-india'),
+    bookTickers: () => new DeltaIndiaBookTickerMapper('delta-india'),
+    derivativeTickers: () => new DeltaIndiaDerivativeTickerMapper('delta-india', isDerivative),
     optionsSummary: () => new DeltaIndiaOptionSummaryMapper()
   }
 })
 
-class DeltaIndiaTradesMapper implements Mapper<'delta-india', Trade> {
+// Delta Global uses these mappers since it moved to the same API.
+type DeltaExchange = 'delta' | 'delta-india'
+
+export class DeltaIndiaTradesMapper implements Mapper<DeltaExchange, Trade> {
+  constructor(private readonly exchange: DeltaExchange) {}
+
   canHandle(message: DeltaIndiaTrade) {
     return message.type === 'trades'
   }
@@ -33,7 +38,7 @@ class DeltaIndiaTradesMapper implements Mapper<'delta-india', Trade> {
   *map(message: DeltaIndiaTrade, localTimestamp: Date): IterableIterator<Trade> {
     yield {
       type: 'trade',
-      exchange: 'delta-india',
+      exchange: this.exchange,
       symbol: message.sy,
       id: undefined,
       price: Number(message.p),
@@ -45,7 +50,9 @@ class DeltaIndiaTradesMapper implements Mapper<'delta-india', Trade> {
   }
 }
 
-class DeltaIndiaBookChangeMapper implements Mapper<'delta-india', BookChange> {
+export class DeltaIndiaBookChangeMapper implements Mapper<DeltaExchange, BookChange> {
+  constructor(private readonly exchange: DeltaExchange) {}
+
   private readonly initialized = new Set<string>()
 
   reset(symbols: readonly string[] | undefined) {
@@ -71,7 +78,7 @@ class DeltaIndiaBookChangeMapper implements Mapper<'delta-india', BookChange> {
 
     yield {
       type: 'book_change',
-      exchange: 'delta-india',
+      exchange: this.exchange,
       symbol: message.sy,
       isSnapshot: message.action === 'snapshot',
       bids: message.b.map(this.mapLevel),
@@ -86,7 +93,9 @@ class DeltaIndiaBookChangeMapper implements Mapper<'delta-india', BookChange> {
   }
 }
 
-class DeltaIndiaBookTickerMapper implements Mapper<'delta-india', BookTicker> {
+export class DeltaIndiaBookTickerMapper implements Mapper<DeltaExchange, BookTicker> {
+  constructor(private readonly exchange: DeltaExchange) {}
+
   canHandle(message: DeltaIndiaBBO) {
     return message.type === 'ob_l1'
   }
@@ -101,7 +110,7 @@ class DeltaIndiaBookTickerMapper implements Mapper<'delta-india', BookTicker> {
 
     yield {
       type: 'book_ticker',
-      exchange: 'delta-india',
+      exchange: this.exchange,
       symbol: message.sy,
       askPrice: ask?.price,
       askAmount: ask?.amount,
@@ -113,7 +122,12 @@ class DeltaIndiaBookTickerMapper implements Mapper<'delta-india', BookTicker> {
   }
 }
 
-class DeltaIndiaDerivativeTickerMapper implements Mapper<'delta-india', DerivativeTicker> {
+export class DeltaIndiaDerivativeTickerMapper implements Mapper<DeltaExchange, DerivativeTicker> {
+  constructor(
+    private readonly exchange: DeltaExchange,
+    private readonly isDerivative: (symbol: string) => boolean
+  ) {}
+
   private readonly pending = new PendingTickerInfoHelper()
 
   canHandle(message: DeltaIndiaTicker | DeltaIndiaPrice | DeltaIndiaFunding) {
@@ -134,11 +148,11 @@ class DeltaIndiaDerivativeTickerMapper implements Mapper<'delta-india', Derivati
 
     if (message.type === 'ticker') {
       for (const ticker of message.d) {
-        if (!isDerivative(ticker.s)) {
+        if (!this.isDerivative(ticker.s)) {
           continue
         }
 
-        const pending = this.pending.getPendingTickerInfo(ticker.s, 'delta-india')
+        const pending = this.pending.getPendingTickerInfo(ticker.s, this.exchange)
         pending.updateLastPrice(ticker.ohlc[3])
         pending.updateOpenInterest(ticker.oi[0])
         pending.updateIndexPrice(message.sp)
@@ -152,11 +166,11 @@ class DeltaIndiaDerivativeTickerMapper implements Mapper<'delta-india', Derivati
     }
 
     const symbol = message.sy.replace(/^MARK:/, '')
-    if (!isDerivative(symbol)) {
+    if (!this.isDerivative(symbol)) {
       return
     }
 
-    const pending = this.pending.getPendingTickerInfo(symbol, 'delta-india')
+    const pending = this.pending.getPendingTickerInfo(symbol, this.exchange)
     if (message.type === 'mark_price') {
       pending.updateMarkPrice(message.p)
     }

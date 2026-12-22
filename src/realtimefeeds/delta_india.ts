@@ -2,8 +2,10 @@ import { optimizeFilters, wait } from '../handy.ts'
 import type { Filter } from '../types.ts'
 import { MultiConnectionRealTimeFeedBase, RealTimeFeedBase, type Sequence } from './realtimefeed.ts'
 
+const channelsWithoutSymbols = new Set(['product_updates', 'system_status', 'announcements'])
 const productCategories = new Set(['all', 'call_options', 'put_options', 'move_options', 'spot', 'futures', 'perpetual_futures'])
 
+/** Delta India and Delta Global: separate exchanges with the same API. */
 export class DeltaIndiaRealTimeFeed extends MultiConnectionRealTimeFeedBase {
   protected *_getRealTimeFeeds(
     exchange: string,
@@ -16,13 +18,13 @@ export class DeltaIndiaRealTimeFeed extends MultiConnectionRealTimeFeedBase {
     const depthFilters: Filter<string>[] = []
 
     for (const filter of optimizeFilters(filters)) {
-      if (filter.channel !== 'product_updates' && filter.channel !== 'system_status' && !filter.symbols?.length) {
-        throw new Error('DeltaIndiaRealTimeFeed requires explicitly specified symbols for market data channels')
+      if (!channelsWithoutSymbols.has(filter.channel) && !filter.symbols?.length) {
+        throw new Error(`${exchange} real-time feed requires explicitly specified symbols for market data channels`)
       }
       if (filter.channel === 'ob_updates') {
         for (const symbol of filter.symbols!) {
           if (productCategories.has(symbol.toLowerCase()) || /^[A-Z]+-\d{6}$/i.test(symbol)) {
-            throw new Error('Delta India ob_updates requires individual instrument symbols')
+            throw new Error(`${exchange} ob_updates requires individual instrument symbols`)
           }
         }
         depthFilters.push(filter)
@@ -45,7 +47,8 @@ export class DeltaIndiaRealTimeFeed extends MultiConnectionRealTimeFeedBase {
 }
 
 export class DeltaIndiaWebSocketRealTimeFeed extends RealTimeFeedBase {
-  protected readonly wssURL: string = 'wss://public-socket.india.delta.exchange'
+  protected readonly wssURL: string =
+    this._exchange === 'delta' ? 'wss://public-socket.delta.exchange' : 'wss://public-socket.india.delta.exchange'
   private readonly receivedSnapshots = new Set<string>()
   private readonly pendingSnapshots = new Set<string>()
   private retrySnapshotsAt = 0
@@ -56,7 +59,7 @@ export class DeltaIndiaWebSocketRealTimeFeed extends RealTimeFeedBase {
     this.retrySnapshotsAt = Date.now() + 5000
 
     const channels = filters.map((filter) => {
-      if (filter.channel === 'product_updates' || filter.channel === 'system_status') {
+      if (channelsWithoutSymbols.has(filter.channel)) {
         return { name: filter.channel }
       }
       const symbols = [
