@@ -5,7 +5,7 @@ import { WebSocketServer, type WebSocket } from 'ws'
 import { assert } from './assertions.ts'
 import { requestedWaits } from './instant-waits.ts'
 import { normalizeBookChanges, stream, streamNormalized, SequenceGapError } from '../dist/index.js'
-import { DeltaIndiaWebSocketRealTimeFeed } from '../dist/realtimefeeds/delta_india.js'
+import { DeltaSingleConnectionRealTimeFeed } from '../dist/realtimefeeds/delta.js'
 import type { Filter } from '../dist/types.js'
 
 const originalURL = process.env.WSS_URL_DELTA_INDIA
@@ -20,7 +20,7 @@ describe('delta-india realtime feed', () => {
     }
   })
 
-  class ProbeFeed extends DeltaIndiaWebSocketRealTimeFeed {
+  class ProbeFeed extends DeltaSingleConnectionRealTimeFeed {
     map(filters: Filter<string>[]) {
       return this.mapToSubscribeMessages(filters)
     }
@@ -43,7 +43,7 @@ describe('delta-india realtime feed', () => {
   }
 
   test('Delta India subscriptions preserve native mark identifiers and individual option symbols', () => {
-    const feed = new ProbeFeed('delta-india', [], undefined)
+    const feed = new ProbeFeed('', 'delta-india', [], undefined)
     const [subscription] = feed.map([
       { channel: 'ticker', symbols: ['C-BTC-80000-191026', 'P-BTC-80000-191026', 'BTCUSD'] },
       { channel: 'ob_l1', symbols: ['C-BTC-80000-191026'] },

@@ -34,7 +34,7 @@ import { KrakenRealTimeFeed } from './kraken.ts'
 import { OkexOptionsRealTimeFeed, OkexRealTimeFeed } from './okex.ts'
 import { RealTimeFeed } from './realtimefeed.ts'
 import { PhemexRealTimeFeed } from './phemex.ts'
-import { DeltaIndiaRealTimeFeed } from './delta_india.ts'
+import { DeltaIndiaRealTimeFeed, DeltaRealTimeFeed } from './delta.ts'
 import { GateIORealTimeFeed } from './gateio.ts'
 import { GateIOFuturesRealTimeFeed } from './gateiofutures.ts'
 import { PoloniexRealTimeFeed } from './poloniex.ts'
@@ -102,7 +102,7 @@ const realTimeFeedsMap: {
   bybit: BybitRealTimeDataFeed,
   hitbtc: HitBtcRealTimeFeed,
   phemex: PhemexRealTimeFeed,
-  delta: DeltaIndiaRealTimeFeed,
+  delta: DeltaRealTimeFeed,
   'delta-india': DeltaIndiaRealTimeFeed,
   'gate-io': GateIORealTimeFeed,
   'gate-io-futures': GateIOFuturesRealTimeFeed,

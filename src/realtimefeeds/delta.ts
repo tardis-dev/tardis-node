@@ -5,8 +5,9 @@ import { MultiConnectionRealTimeFeedBase, RealTimeFeedBase, type Sequence } from
 const channelsWithoutSymbols = new Set(['product_updates', 'system_status', 'announcements'])
 const productCategories = new Set(['all', 'call_options', 'put_options', 'move_options', 'spot', 'futures', 'perpetual_futures'])
 
-/** Delta India and Delta Global: separate exchanges with the same API. */
-export class DeltaIndiaRealTimeFeed extends MultiConnectionRealTimeFeedBase {
+abstract class DeltaRealTimeFeedBase extends MultiConnectionRealTimeFeedBase {
+  protected abstract readonly wssURL: string
+
   protected *_getRealTimeFeeds(
     exchange: string,
     filters: Filter<string>[],
@@ -33,12 +34,12 @@ export class DeltaIndiaRealTimeFeed extends MultiConnectionRealTimeFeedBase {
       }
     }
 
-    const feeds: DeltaIndiaWebSocketRealTimeFeed[] = [
+    const feeds: DeltaSingleConnectionRealTimeFeed[] = [
       marketFilters.length
-        ? new DeltaIndiaWebSocketRealTimeFeed(exchange, marketFilters, timeoutIntervalMS, onError, validateSequence)
+        ? new DeltaSingleConnectionRealTimeFeed(this.wssURL, exchange, marketFilters, timeoutIntervalMS, onError, validateSequence)
         : undefined,
       depthFilters.length
-        ? new DeltaIndiaWebSocketRealTimeFeed(exchange, depthFilters, timeoutIntervalMS, onError, validateSequence)
+        ? new DeltaSingleConnectionRealTimeFeed(this.wssURL, exchange, depthFilters, timeoutIntervalMS, onError, validateSequence)
         : undefined
     ].filter((feed) => feed !== undefined)
 
@@ -46,12 +47,29 @@ export class DeltaIndiaRealTimeFeed extends MultiConnectionRealTimeFeedBase {
   }
 }
 
-export class DeltaIndiaWebSocketRealTimeFeed extends RealTimeFeedBase {
-  protected readonly wssURL: string =
-    this._exchange === 'delta' ? 'wss://public-socket.delta.exchange' : 'wss://public-socket.india.delta.exchange'
+export class DeltaRealTimeFeed extends DeltaRealTimeFeedBase {
+  protected readonly wssURL = 'wss://public-socket.delta.exchange'
+}
+
+export class DeltaIndiaRealTimeFeed extends DeltaRealTimeFeedBase {
+  protected readonly wssURL = 'wss://public-socket.india.delta.exchange'
+}
+
+export class DeltaSingleConnectionRealTimeFeed extends RealTimeFeedBase {
   private readonly receivedSnapshots = new Set<string>()
   private readonly pendingSnapshots = new Set<string>()
   private retrySnapshotsAt = 0
+
+  constructor(
+    protected readonly wssURL: string,
+    exchange: string,
+    filters: Filter<string>[],
+    timeoutIntervalMS: number | undefined,
+    onError?: (error: Error) => void,
+    validateSequence?: boolean
+  ) {
+    super(exchange, filters, timeoutIntervalMS, onError, validateSequence)
+  }
 
   protected mapToSubscribeMessages(filters: Filter<string>[]) {
     this.receivedSnapshots.clear()
