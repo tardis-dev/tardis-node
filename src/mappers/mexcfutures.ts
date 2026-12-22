@@ -1,5 +1,5 @@
 import { debug } from '../debug.ts'
-import { CircularBuffer, resetSymbolState, upperCaseSymbols } from '../handy.ts'
+import { CircularBuffer, upperCaseSymbols } from '../handy.ts'
 import { BookChange, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers, isRealTime, mapper } from './registry.ts'
@@ -62,12 +62,7 @@ export class MexcFuturesTradesMapper implements Mapper<'mexc-futures', Trade> {
 }
 
 export class MexcFuturesBookChangeMapper implements Mapper<'mexc-futures', BookChange> {
-  private readonly symbolDepthInfo = new Map<string, MexcFuturesDepthInfo>()
-
-  reset(symbols: readonly string[] | undefined) {
-    resetSymbolState(this.symbolDepthInfo, symbols)
-  }
-
+  private readonly symbolDepthInfo: Record<string, MexcFuturesDepthInfo> = {}
   private readonly ignoreBookSnapshotOverlapError: boolean
 
   constructor({ ignoreBookSnapshotOverlapError }: { ignoreBookSnapshotOverlapError: boolean }) {
@@ -212,13 +207,11 @@ export class MexcFuturesBookChangeMapper implements Mapper<'mexc-futures', BookC
   }
 
   private getSymbolDepthInfo(symbol: string) {
-    let depthInfo = this.symbolDepthInfo.get(symbol)
-    if (depthInfo === undefined) {
-      depthInfo = { updates: new CircularBuffer<MexcFuturesDepthUpdateMessage>(2000) }
-      this.symbolDepthInfo.set(symbol, depthInfo)
+    if (this.symbolDepthInfo[symbol] === undefined) {
+      this.symbolDepthInfo[symbol] = { updates: new CircularBuffer<MexcFuturesDepthUpdateMessage>(2000) }
     }
 
-    return depthInfo
+    return this.symbolDepthInfo[symbol]
   }
 }
 
