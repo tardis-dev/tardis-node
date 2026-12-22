@@ -38,7 +38,7 @@ class PoloniexV2TradesMapper implements Mapper<'poloniex', Trade> {
     for (const item of message.data) {
       yield {
         type: 'trade',
-        symbol: item.symbol.toUpperCase(),
+        symbol: item.symbol,
         exchange: 'poloniex',
         id: item.id,
         price: Number(item.price),
@@ -77,7 +77,7 @@ class PoloniexV2BookChangeMapper implements Mapper<'poloniex', BookChange> {
     for (const item of message.data) {
       const bookSnapshot: BookChange = {
         type: 'book_change',
-        symbol: item.symbol.toUpperCase(),
+        symbol: item.symbol,
         exchange: 'poloniex',
         isSnapshot: message.action === 'snapshot',
         bids: item.bids.map(mapBookLevelV2),

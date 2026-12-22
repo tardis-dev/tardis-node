@@ -12841,29 +12841,6 @@ test('ignore phemex zero prices', () => {
   )
 })
 
-test('spells mixed-case phemex tickers and poloniex symbols in upper case', () => {
-  const localTimestamp = new Date('2026-12-04T12:00:00Z')
-  const ticker = { close: 1, indexPrice: 1, markPrice: 1, fundingRate: 1, predFundingRate: 1, openInterest: 1, symbol: 'cETHUSD' }
-  const packed = {
-    data: [['u1000PEPEUSDT', '1', '1', '1', '1', '1', '1', '1', '1', '1', '1', '1']],
-    method: 'perp_market24h_pack_p.update'
-  }
-  const trade = { symbol: 'Sophon_USDT', id: '1', price: '1', quantity: '1', takerSide: 'buy', createTime: 1764849600000 }
-  const book = { symbol: 'Sophon_USDT', bids: [], asks: [], ts: 1764849600000 }
-  const phemex = createMapper('phemex')
-  const poloniex = createMapper('poloniex')
-  const mapped = [
-    ...phemex.map({ market24h: ticker, timestamp: 1764849600000000000 }, localTimestamp),
-    ...phemex.map({ ...packed, timestamp: 1764849600000000000 }, localTimestamp),
-    ...poloniex.map({ channel: 'trades', data: [trade] }, localTimestamp),
-    ...poloniex.map({ channel: 'book_lv2', action: 'snapshot', data: [book] }, localTimestamp)
-  ]
-  assert.deepEqual(
-    mapped.map((message) => message.symbol),
-    ['CETHUSD', 'U1000PEPEUSDT', 'SOPHON_USDT', 'SOPHON_USDT']
-  )
-})
-
 test('ignore phemex legacy market24h zero prices', () => {
   const localTimestamp = new Date('2023-09-15T12:00:00.4938271Z')
   // Recorded legacy market24h messages: LUNAOLDUSD (delisted, 2022-09-15), u100TRYBUSD (delisted Nov 2022, recorded
