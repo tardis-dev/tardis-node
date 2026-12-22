@@ -1,0 +1,77 @@
+import { upperCaseSymbols } from './handy.ts'
+import { Mapper, MapperFactory } from './mappers/mapper.ts'
+import { isExcludedFromNormalizedOutput as isExcludedPhemexSymbol } from './mappers/phemex.ts'
+import { Disconnect, Exchange, FilterForExchange } from './types.ts'
+
+// A missing scope means the entire feed restarted. Channels and symbols use the same names as replay filters.
+export type DisconnectMarker = {
+  tardisType: 'disconnect'
+  reason?: Disconnect['reason']
+  scope?: { channels: string[]; symbols?: string[] }[]
+}
+
+const PREFIX = Buffer.from('{"tardisType":"disconnect"')
+// Exchange messages often start with `{"t` (topic, type, table, time), so one later byte keeps the comparison off ordinary lines.
+const PROBE_INDEX = PREFIX.indexOf('T')
+
+/** Whether the JSON starting at `offset` of a recorded line is a disconnect marker. */
+export function isDisconnectMarker(line: Buffer, offset: number) {
+  return (
+    line[offset + PROBE_INDEX] === PREFIX[PROBE_INDEX] &&
+    line.length >= offset + PREFIX.length &&
+    PREFIX.compare(line, offset, offset + PREFIX.length) === 0
+  )
+}
+
+// Reset one mapper at a time so consumers can stop before the next one runs.
+export function* restartScopedStreams(
+  exchange: Exchange,
+  symbols: string[] | undefined,
+  mappers: Mapper<any, any>[],
+  normalizers: MapperFactory<any, any>[],
+  scope: NonNullable<DisconnectMarker['scope']>
+) {
+  for (const [mapperIndex, mapper] of mappers.entries()) {
+    const restart = matchScope(exchange, scope, mapper.getFilters(symbols ?? []))
+    if (restart !== undefined) {
+      mapper.reset?.(restart.symbols)
+      yield { symbols: restart.symbols, dataType: normalizers[mapperIndex].dataType }
+    }
+  }
+}
+
+// Match each channel with its own symbols. No match returns undefined, a whole channel returns { symbols: undefined }.
+function matchScope(
+  exchange: Exchange,
+  scope: NonNullable<DisconnectMarker['scope']>,
+  filters: FilterForExchange[Exchange][]
+): { symbols: string[] | undefined } | undefined {
+  // Gemini symbols are matched ignoring case, all others exactly.
+  const ignoreSymbolCase = exchange === 'gemini'
+  const symbols = new Set<string>()
+
+  for (const filter of filters) {
+    let filterSymbols: Set<string> | undefined
+    for (const entry of scope) {
+      if (!entry.channels.includes(filter.channel)) {
+        continue
+      }
+      if (entry.symbols === undefined) {
+        return { symbols: undefined }
+      }
+      if (filter.symbols?.length) {
+        filterSymbols ??= new Set(ignoreSymbolCase ? upperCaseSymbols(filter.symbols) : filter.symbols)
+      }
+      for (const symbol of entry.symbols) {
+        if (exchange === 'phemex' && isExcludedPhemexSymbol(symbol)) {
+          continue
+        }
+        if (filterSymbols === undefined || filterSymbols.has(ignoreSymbolCase ? symbol.toUpperCase() : symbol)) {
+          symbols.add(symbol)
+        }
+      }
+    }
+  }
+
+  return symbols.size > 0 ? { symbols: [...symbols] } : undefined
+}

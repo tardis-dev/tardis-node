@@ -6,6 +6,7 @@ Use these rules to map exchange messages to [normalized types](../src/types.ts).
 
 - Map a field only when exchange documentation or recordings confirm it has the same meaning, unit and time horizon as the normalized field after conversion. Preserve identifiers exactly.
 - Use exchange event time for `timestamp`. Fall back to `localTimestamp` when needed and always preserve the original receipt time.
+- Use `reset(symbols)` and `resetSymbolState` when a restarted stream needs a fresh book or quote. Clear only the named symbols, or all symbols when `symbols` is `undefined`. For derivative tickers and option summaries, keep values from unaffected channels because they may never be resent.
 - Select the feed version by date. Keep incompatible formats in separate mappers. Add fallbacks or conversions only for verified feed variants.
 - When combining channels, define which messages update state, which can emit rows and which supply the timestamp. Check for stale values and time regressions at startup and after reconnects.
 - For existing integrations, verify units, missing values and instrument coverage in the mapper and in recordings. CSV availability can differ from Node output. Document exceptions in the mapper.

@@ -1,4 +1,4 @@
-import { lowerCaseSymbols } from '../handy.ts'
+import { lowerCaseSymbols, resetSymbolState } from '../handy.ts'
 import { BookChange, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -105,7 +105,11 @@ class BitstampDerivativeTickerMapper implements Mapper<'bitstamp', DerivativeTic
 }
 
 class BitstampBookChangeMapper implements Mapper<'bitstamp', BookChange> {
-  private readonly _symbolToDepthInfoMapping: { [key: string]: LocalDepthInfo } = {}
+  private readonly _symbolToDepthInfoMapping = new Map<string, LocalDepthInfo>()
+
+  reset(symbols: readonly string[] | undefined) {
+    resetSymbolState(this._symbolToDepthInfoMapping, symbols)
+  }
 
   canHandle(message: BitstampMessage) {
     if (message.data === undefined) {
@@ -128,13 +132,11 @@ class BitstampBookChangeMapper implements Mapper<'bitstamp', BookChange> {
 
   *map(message: BitstampDiffOrderBookSnapshot | BitstampDiffOrderBook, localTimestamp: Date): IterableIterator<BookChange> {
     const symbol = message.channel.slice(message.channel.lastIndexOf('_') + 1).toUpperCase()
-    if (this._symbolToDepthInfoMapping[symbol] === undefined) {
-      this._symbolToDepthInfoMapping[symbol] = {
-        bufferedUpdates: []
-      }
+    let symbolDepthInfo = this._symbolToDepthInfoMapping.get(symbol)
+    if (symbolDepthInfo === undefined) {
+      symbolDepthInfo = { bufferedUpdates: [] }
+      this._symbolToDepthInfoMapping.set(symbol, symbolDepthInfo)
     }
-
-    const symbolDepthInfo = this._symbolToDepthInfoMapping[symbol]
     const snapshotAlreadyProcessed = symbolDepthInfo.snapshotProcessed
 
     // first check if received message is snapshot and process it as such if it is
