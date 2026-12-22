@@ -14,8 +14,7 @@ const DELTA_BOOK_CHANGE_SWITCH_DATE = new Date('2023-04-01T00:00:00.000Z')
 // Since 2025-10-22 08:18:12 UTC predicted_funding_rate repeats funding_rate, the running rate for the current period.
 // Replay switches mappers on whole minutes, so the switch starts at 08:18.
 const DELTA_CURRENT_PERIOD_FUNDING_DATE = new Date('2025-10-22T08:18:00.000Z')
-// Delta stopped serving l1_orderbook and l2_updates. Data recorded after this date comes from the API that Delta India uses.
-const DELTA_NEW_API_SWITCH_DATE = new Date('2026-12-22T09:28:00.000Z')
+const DELTA_NEW_API_SWITCH_DATE = new Date('2026-12-22T10:58:00.000Z')
 
 export const deltaMappers = exchangeMappers({
   delta: {
