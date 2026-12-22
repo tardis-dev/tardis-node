@@ -12849,15 +12849,18 @@ test('spells mixed-case phemex tickers and poloniex symbols in upper case', () =
     method: 'perp_market24h_pack_p.update'
   }
   const trade = { symbol: 'Sophon_USDT', id: '1', price: '1', quantity: '1', takerSide: 'buy', createTime: 1764849600000 }
+  const book = { symbol: 'Sophon_USDT', bids: [], asks: [], ts: 1764849600000 }
   const phemex = createMapper('phemex')
+  const poloniex = createMapper('poloniex')
   const mapped = [
     ...phemex.map({ market24h: ticker, timestamp: 1764849600000000000 }, localTimestamp),
     ...phemex.map({ ...packed, timestamp: 1764849600000000000 }, localTimestamp),
-    ...createMapper('poloniex').map({ channel: 'trades', data: [trade] }, localTimestamp)
+    ...poloniex.map({ channel: 'trades', data: [trade] }, localTimestamp),
+    ...poloniex.map({ channel: 'book_lv2', action: 'snapshot', data: [book] }, localTimestamp)
   ]
   assert.deepEqual(
     mapped.map((message) => message.symbol),
-    ['CETHUSD', 'U1000PEPEUSDT', 'SOPHON_USDT']
+    ['CETHUSD', 'U1000PEPEUSDT', 'SOPHON_USDT', 'SOPHON_USDT']
   )
 })
 
