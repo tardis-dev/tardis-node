@@ -215,7 +215,7 @@ function getInstrumentType(symbol: string) {
 }
 
 // Perpetuals listed with a lowercase prefix. Others are upper case, such as COMPUSD.
-const LOWERCASE_PREFIX_PERPETUALS = new Set(['CADAUSD', 'CAVAXUSD', 'CETHUSD', 'CLINKUSD', 'CSOLUSD', 'CSUIUSD', 'CXRPUSD', 'UBTCUSD'])
+const LOWERCASE_PREFIX_PERPETUALS = new Set(['CADAUSD', 'CAVAXUSD', 'CETHUSD', 'CLINKUSD', 'CSOLUSD', 'CSUIUSD', 'CXRPUSD'])
 
 function getApiSymbolId(symbolId: string) {
   // These are already exchange-native mixed-case identifiers.

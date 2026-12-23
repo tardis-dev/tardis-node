@@ -1,4 +1,4 @@
-import { upperCaseUnlessMixedCase } from '../handy.ts'
+import { upperCaseSymbols } from '../handy.ts'
 import { BookChange, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -19,7 +19,7 @@ const coinflexTradesMapper: Mapper<'coinflex', Trade> = {
   },
 
   getFilters(symbols: string[] = []) {
-    symbols = upperCaseUnlessMixedCase(symbols)
+    symbols = upperCaseSymbols(symbols)
 
     return [
       {
@@ -59,7 +59,7 @@ const coinflexBookChangeMapper: Mapper<'coinflex', BookChange> = {
   },
 
   getFilters(symbols: string[] = []) {
-    symbols = upperCaseUnlessMixedCase(symbols)
+    symbols = upperCaseSymbols(symbols)
 
     return [
       {
@@ -95,7 +95,7 @@ class CoinflexDerivativeTickerMapper implements Mapper<'coinflex', DerivativeTic
   }
 
   getFilters(symbols: string[] = []) {
-    symbols = upperCaseUnlessMixedCase(symbols)
+    symbols = upperCaseSymbols(symbols)
 
     return [
       {

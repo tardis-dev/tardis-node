@@ -5,8 +5,7 @@ import {
   asQuoteSideOrUndefined,
   fromMicroSecondsToDate,
   resetSymbolState,
-  upperCaseSymbols,
-  upperCaseUnlessMixedCase
+  upperCaseSymbols
 } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, OptionSummary, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
@@ -364,7 +363,7 @@ class DeltaLegacyTradesMapper implements Mapper<'delta', Trade> {
   }
 
   getFilters(symbols: string[] = []) {
-    return [{ channel: this.options.channel, symbols: upperCaseUnlessMixedCase(symbols) }]
+    return [{ channel: this.options.channel, symbols: upperCaseSymbols(symbols) }]
   }
 
   *map(message: DeltaLegacyTrade, localTimestamp: Date): IterableIterator<Trade> {
@@ -404,7 +403,7 @@ class DeltaLegacyBookChangeMapper implements Mapper<'delta', BookChange> {
   }
 
   getFilters(symbols: string[] = []) {
-    return [{ channel: this.options.channel, symbols: upperCaseUnlessMixedCase(symbols) }]
+    return [{ channel: this.options.channel, symbols: upperCaseSymbols(symbols) }]
   }
 
   *map(message: DeltaLegacyL2OrderBook | DeltaLegacyL2UpdateMessage, localTimestamp: Date): IterableIterator<BookChange> {
@@ -449,7 +448,7 @@ class DeltaLegacyDerivativeTickerMapper implements Mapper<'delta', DerivativeTic
   }
 
   getFilters(symbols: string[] = []) {
-    symbols = upperCaseUnlessMixedCase(symbols)
+    symbols = upperCaseSymbols(symbols)
     return [
       { channel: this.options.tradeChannel, symbols },
       { channel: 'funding_rate', symbols } as const,
@@ -511,7 +510,7 @@ class DeltaLegacyBookTickerMapper implements Mapper<'delta', BookTicker> {
   }
 
   getFilters(symbols: string[] = []) {
-    return [{ channel: 'l1_orderbook', symbols: upperCaseUnlessMixedCase(symbols) } as const]
+    return [{ channel: 'l1_orderbook', symbols: upperCaseSymbols(symbols) } as const]
   }
 
   *map(message: DeltaLegacyL1Message, localTimestamp: Date) {

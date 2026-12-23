@@ -62,3 +62,9 @@ test('routes S-prefixed perpetuals through V2 without spot alias conversion', ()
   assert.deepEqual(normalizeBookChanges('phemex', date).getFilters(symbols), [{ channel: 'orderbook_p', symbols }])
   assert.deepEqual(normalizeDerivativeTickers('phemex', date).getFilters(symbols), [{ channel: 'perp_market24h_pack_p', symbols }])
 })
+
+test('accepts upper-case names of perpetuals listed with a lowercase prefix', () => {
+  const symbols = ['cADAUSD', 'cAVAXUSD', 'cETHUSD', 'cLINKUSD', 'cSOLUSD', 'cSUIUSD', 'cXRPUSD']
+  const requested = symbols.map((symbol) => symbol.toUpperCase())
+  assert.deepEqual(normalizeTrades('phemex', localTimestamp).getFilters(requested), [{ channel: 'trades', symbols }])
+})
