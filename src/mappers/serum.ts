@@ -3,6 +3,8 @@ import { BookChange, BookTicker, Exchange, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
+const MIXED_CASE_MARKETS = ['renBTC/USDC', 'renDOGE/USDC', 'xCOPE/USDC']
+
 export const serumMappers = exchangeMappers({
   serum: {
     trades: () => new SerumTradesMapper('serum'),
@@ -30,7 +32,7 @@ class SerumTradesMapper implements Mapper<'serum' | 'star-atlas', Trade> {
 
   getFilters(symbols: string[] = []) {
     if (this._exchange === 'serum') {
-      symbols = upperCaseSymbols(symbols)
+      symbols = upperCaseSymbols(symbols, MIXED_CASE_MARKETS)
     }
 
     return [
@@ -65,7 +67,7 @@ class SerumBookChangeMapper implements Mapper<'serum' | 'star-atlas', BookChange
 
   getFilters(symbols: string[] = []) {
     if (this._exchange === 'serum') {
-      symbols = upperCaseSymbols(symbols)
+      symbols = upperCaseSymbols(symbols, MIXED_CASE_MARKETS)
     }
 
     return [
@@ -109,7 +111,7 @@ class SerumBookTickerMapper implements Mapper<'serum' | 'star-atlas', BookTicker
 
   getFilters(symbols: string[] = []) {
     if (this._exchange === 'serum') {
-      symbols = upperCaseSymbols(symbols)
+      symbols = upperCaseSymbols(symbols, MIXED_CASE_MARKETS)
     }
 
     return [

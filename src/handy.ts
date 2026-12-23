@@ -1157,8 +1157,17 @@ export function asQuoteSideOrUndefined(
   return { price, amount }
 }
 
-export function upperCaseSymbols(symbols: string[]) {
-  return symbols.map((s) => s.toUpperCase())
+/** Upper-cases symbols, except those listed in `mixedCaseNames`, which get the spelling used there. */
+export function upperCaseSymbols(symbols: string[], mixedCaseNames: string[] = []) {
+  return symbols.map((s) => mixedCaseNames.find((name) => name.toUpperCase() === s.toUpperCase()) ?? s.toUpperCase())
+}
+
+/**
+ * Upper-cases names given in lower case and keeps mixed-case ones as given. Some exchanges sent names such as
+ * BTC-Rate-Apr21, and historical filters compare letter case.
+ */
+export function upperCaseUnlessMixedCase(symbols: string[]) {
+  return symbols.map((s) => (s === s.toLowerCase() ? s.toUpperCase() : s))
 }
 
 /**

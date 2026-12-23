@@ -1,9 +1,10 @@
-import { upperCaseSymbols } from '../handy.ts'
+import { upperCaseSymbols, upperCaseUnlessMixedCase } from '../handy.ts'
 import { BookChange, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 const POLONIEX_V2_API_SWITCH_DATE = new Date('2022-08-02T00:00:00.000Z')
+const V2_MIXED_CASE_SYMBOLS = ['Sophon_USDT']
 
 export const poloniexMappers = exchangeMappers({
   poloniex: {
@@ -24,7 +25,7 @@ class PoloniexV2TradesMapper implements Mapper<'poloniex', Trade> {
   }
 
   getFilters(symbols: string[] = []) {
-    symbols = upperCaseSymbols(symbols)
+    symbols = upperCaseSymbols(symbols, V2_MIXED_CASE_SYMBOLS)
 
     return [
       {
@@ -38,7 +39,7 @@ class PoloniexV2TradesMapper implements Mapper<'poloniex', Trade> {
     for (const item of message.data) {
       yield {
         type: 'trade',
-        symbol: item.symbol,
+        symbol: item.symbol.toUpperCase(),
         exchange: 'poloniex',
         id: item.id,
         price: Number(item.price),
@@ -63,7 +64,7 @@ class PoloniexV2BookChangeMapper implements Mapper<'poloniex', BookChange> {
   }
 
   getFilters(symbols: string[] = []) {
-    symbols = upperCaseSymbols(symbols)
+    symbols = upperCaseSymbols(symbols, V2_MIXED_CASE_SYMBOLS)
 
     return [
       {
@@ -77,7 +78,7 @@ class PoloniexV2BookChangeMapper implements Mapper<'poloniex', BookChange> {
     for (const item of message.data) {
       const bookSnapshot: BookChange = {
         type: 'book_change',
-        symbol: item.symbol,
+        symbol: item.symbol.toUpperCase(),
         exchange: 'poloniex',
         isSnapshot: message.action === 'snapshot',
         bids: item.bids.map(mapBookLevelV2),
@@ -111,7 +112,7 @@ class PoloniexTradesMapper implements Mapper<'poloniex', Trade> {
   }
 
   getFilters(symbols: string[] = []) {
-    symbols = upperCaseSymbols(symbols)
+    symbols = upperCaseUnlessMixedCase(symbols)
 
     return [
       {
@@ -187,7 +188,7 @@ class PoloniexBookChangeMapper implements Mapper<'poloniex', BookChange> {
   }
 
   getFilters(symbols: string[] = []) {
-    symbols = upperCaseSymbols(symbols)
+    symbols = upperCaseUnlessMixedCase(symbols)
 
     return [
       {

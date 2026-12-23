@@ -214,6 +214,9 @@ function getInstrumentType(symbol: string) {
   return 'spot'
 }
 
+// Perpetuals listed with a lowercase prefix. Others are upper case, such as COMPUSD.
+const LOWERCASE_PREFIX_PERPETUALS = new Set(['CADAUSD', 'CAVAXUSD', 'CETHUSD', 'CLINKUSD', 'CSOLUSD', 'CSUIUSD', 'CXRPUSD', 'UBTCUSD'])
+
 function getApiSymbolId(symbolId: string) {
   // These are already exchange-native mixed-case identifiers.
   if (symbolId.startsWith('s') || symbolId.startsWith('u100') || symbolId.startsWith('c')) {
@@ -229,11 +232,7 @@ function getApiSymbolId(symbolId: string) {
   if (type === 'spot' && symbolId.startsWith('S')) {
     return symbolId.charAt(0).toLowerCase() + symbolId.slice(1)
   }
-  if (symbolId.startsWith('U100')) {
-    return symbolId.charAt(0).toLowerCase() + symbolId.slice(1)
-  }
-
-  if (symbolId === 'CETHUSD') {
+  if (symbolId.startsWith('U100') || LOWERCASE_PREFIX_PERPETUALS.has(symbolId)) {
     return symbolId.charAt(0).toLowerCase() + symbolId.slice(1)
   }
 

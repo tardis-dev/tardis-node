@@ -13,13 +13,18 @@ export const backpackMappers = exchangeMappers({
   }
 })
 
+// Backpack lists contracts for 1000 tokens as kBONK, kPEPE and kSHIB, while normalized data says KBONK. KMNO and KAITO are plain names.
+function getApiSymbolIds(symbols: string[]) {
+  return symbols.map((symbol) => symbol.replace(/^K(?=(BONK|PEPE|SHIB)_)/, 'k'))
+}
+
 class BackpackTradesMapper implements Mapper<'backpack', Trade> {
   canHandle(message: BackpackMessage<unknown>) {
     return message.stream?.startsWith('trade.') === true
   }
 
   getFilters(symbols: string[] = []) {
-    return [{ channel: 'trade', symbols } as const]
+    return [{ channel: 'trade', symbols: getApiSymbolIds(symbols) } as const]
   }
 
   *map({ data }: BackpackTradeMessage, localTimestamp: Date) {
@@ -51,6 +56,7 @@ class BackpackBookChangeMapper implements Mapper<'backpack', BookChange> {
   }
 
   getFilters(symbols: string[] = []) {
+    symbols = getApiSymbolIds(symbols)
     return [{ channel: 'depth', symbols } as const, { channel: 'depthSnapshot', symbols } as const]
   }
 
@@ -159,7 +165,7 @@ class BackpackBookTickerMapper implements Mapper<'backpack', BookTicker> {
     return message.stream?.startsWith('bookTicker.') === true
   }
   getFilters(symbols: string[] = []) {
-    return [{ channel: 'bookTicker', symbols } as const]
+    return [{ channel: 'bookTicker', symbols: getApiSymbolIds(symbols) } as const]
   }
   *map({ data }: BackpackBookTickerMessage, localTimestamp: Date) {
     const ask = asQuoteSideOrUndefined(data.a, data.A)
@@ -187,6 +193,7 @@ class BackpackDerivativeTickerMapper implements Mapper<'backpack', DerivativeTic
   }
 
   getFilters(symbols: string[] = []) {
+    symbols = getApiSymbolIds(symbols)
     return [
       { channel: 'markPrice', symbols } as const,
       { channel: 'openInterest', symbols } as const,
@@ -231,7 +238,7 @@ class BackpackLiquidationsMapper implements Mapper<'backpack', Liquidation> {
   }
 
   getFilters(symbols: string[] = []) {
-    return [{ channel: 'liquidation', symbols } as const]
+    return [{ channel: 'liquidation', symbols: getApiSymbolIds(symbols) } as const]
   }
 
   *map({ data }: BackpackLiquidationMessage, localTimestamp: Date) {
