@@ -1161,7 +1161,10 @@ export function upperCaseSymbols(symbols: string[]) {
   return symbols.map((s) => s.toUpperCase())
 }
 
-/** Spells symbols the way normalized messages do: in upper case, except on Kraken, which keeps names such as AAPLx/USD. */
+/**
+ * Spells symbols the way normalized messages do: in upper case, except on Kraken, which keeps names such as AAPLx/USD.
+ * Phemex derivative tickers such as cETHUSD differ from their trades and books, so they do not follow this rule.
+ */
 export function toNormalizedSymbols(exchange: Exchange, symbols: string[]) {
   return exchange === 'kraken' ? symbols : upperCaseSymbols(symbols)
 }
