@@ -6,6 +6,7 @@ import { exchangeMappers, mapper } from './registry.ts'
 // https://www.kraken.com/features/websocket-api
 const KRAKEN_V2_API_SWITCH_DATE = new Date('2026-07-10T00:00:00.000Z')
 
+// Symbols such as AAPLx/USD keep Kraken's spelling, the one exception in `toNormalizedSymbols`.
 export const krakenMappers = exchangeMappers({
   kraken: {
     trades: mapper([{ until: KRAKEN_V2_API_SWITCH_DATE, use: () => krakenTradesMapper }, { use: () => new KrakenV2TradesMapper() }]),

@@ -11,7 +11,7 @@ import {
   normalizeBookTickers
 } from '../dist/index.js'
 import type { Exchange, Mapper } from '../dist/index.js'
-import { getFilters } from '../dist/handy.js'
+import { getFilters, toNormalizedSymbols } from '../dist/handy.js'
 
 const exchangesWithDerivativeInfo: Exchange[] = [
   'bingx-futures',
@@ -178,6 +178,8 @@ const createMapper = (exchange: Exchange, localTimestamp?: Date) => {
           }
 
           for (const message of mappedMessages) {
+            // `disconnect` messages rely on this spelling.
+            assert.deepEqual([message.symbol], toNormalizedSymbols(message.exchange, [message.symbol]))
             responses.push(message)
           }
         }

@@ -164,8 +164,8 @@ test('scoped disconnect markers restart only the named channels of requested sym
 
   const disconnects = output.filter((m) => m.type === 'disconnect')
   assert.deepStrictEqual(disconnects, [
-    disconnectAt(4, { symbols: ['ethusdt'], dataType: 'trade', reason: partial.reason }),
-    disconnectAt(4, { symbols: ['btcusdt'], dataType: 'book_change', reason: partial.reason }),
+    disconnectAt(4, { symbols: ['ETHUSDT'], dataType: 'trade', reason: partial.reason }),
+    disconnectAt(4, { symbols: ['BTCUSDT'], dataType: 'book_change', reason: partial.reason }),
     disconnectAt(10, { dataType: 'book_change' })
   ])
   // Only the BTC bar survives. The ETH book ignores its second snapshot.

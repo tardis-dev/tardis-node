@@ -1,5 +1,5 @@
 import { debug } from './debug.ts'
-import { abortableWait, createNormalizedSymbolFilter, getFilters, getRetryDelay, normalizeMessages } from './handy.ts'
+import { abortableWait, createNormalizedSymbolFilter, getFilters, getRetryDelay, normalizeMessages, toNormalizedSymbols } from './handy.ts'
 import { MapperFactory } from './mappers/index.ts'
 import { createManagedRealTimeIterator, type ManagedRealTimeIterator } from './realtimeiterator.ts'
 import { createRealTimeFeed, getRealTimeFeedFactory } from './realtimefeeds/index.ts'
@@ -98,6 +98,7 @@ async function* _streamNormalized<T extends Exchange, U extends MapperFactory<T,
   ...normalizers: U
 ): AsyncIterableIterator<StreamNormalizedMessage<U, Z>> {
   getRealTimeFeedFactory(exchange)
+  const disconnectSymbols = symbols && toNormalizedSymbols(exchange, symbols)
   let retries = 0
 
   while (state.closeController.signal.aborted === false) {
@@ -124,7 +125,7 @@ async function* _streamNormalized<T extends Exchange, U extends MapperFactory<T,
 
       const normalizedMessages = normalizeMessages(
         exchange,
-        symbols,
+        disconnectSymbols,
         messages,
         mappers,
         createMappers,
@@ -154,7 +155,7 @@ async function* _streamNormalized<T extends Exchange, U extends MapperFactory<T,
           type: 'disconnect',
           exchange,
           localTimestamp: new Date(),
-          symbols
+          symbols: disconnectSymbols
         }
 
         yield disconnect as any

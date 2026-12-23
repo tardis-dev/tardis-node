@@ -132,7 +132,7 @@ export function* take(iterable: Iterable<any>, length: number) {
 
 export async function* normalizeMessages(
   exchange: Exchange,
-  symbols: string[] | undefined,
+  disconnectSymbols: string[] | undefined,
   messages: AsyncIterableIterator<{ localTimestamp: Date; message: any } | undefined>,
   mappers: Mapper<any, any>[],
   createMappers: (localTimestamp: Date) => Mapper<any, any>[],
@@ -158,7 +158,7 @@ export async function* normalizeMessages(
           type: 'disconnect',
           exchange,
           localTimestamp: previousLocalTimestamp,
-          symbols
+          symbols: disconnectSymbols
         }
         yield disconnect as any
       }
@@ -1159,6 +1159,14 @@ export function asQuoteSideOrUndefined(
 
 export function upperCaseSymbols(symbols: string[]) {
   return symbols.map((s) => s.toUpperCase())
+}
+
+/**
+ * Spells symbols the way normalized messages do: in upper case, except on Kraken, which keeps names such as AAPLx/USD.
+ * Phemex derivative tickers such as cETHUSD differ from their trades and books, so they do not follow this rule.
+ */
+export function toNormalizedSymbols(exchange: Exchange, symbols: string[]) {
+  return exchange === 'kraken' ? symbols : upperCaseSymbols(symbols)
 }
 
 export function createNormalizedSymbolFilter(symbols: string[] | undefined, filters: Filter<any>[]) {
