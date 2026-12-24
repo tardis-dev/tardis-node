@@ -2879,7 +2879,7 @@ exports[`map kucoin messages 7`] = `
     "askPrice": 0.9052,
     "bidPrice": 0.9027,
     "bidAmount": 202.2365,
-    "timestamp": "2022-08-16T00:00:19.966Z",
+    "timestamp": "2022-08-16T00:00:00.464Z",
     "localTimestamp": "2022-08-16T00:00:00.464Z"
   }
 ]

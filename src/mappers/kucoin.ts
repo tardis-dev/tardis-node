@@ -267,7 +267,8 @@ class KucoinBookTickerMapper implements Mapper<'kucoin', BookTicker> {
       askPrice: ask?.price,
       bidPrice: bid?.price,
       bidAmount: bid?.amount,
-      timestamp: new Date(message.data.time),
+      // data.time is the time of the last trade, which can be minutes older than the quote.
+      timestamp: localTimestamp,
       localTimestamp: localTimestamp
     }
 
