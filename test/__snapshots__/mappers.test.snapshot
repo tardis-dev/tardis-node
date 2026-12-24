@@ -1512,7 +1512,7 @@ exports[`map bullish trade messages 2`] = `
     "id": "100118000001462725",
     "price": 66252.5,
     "amount": 0.0044,
-    "side": "sell",
+    "side": "buy",
     "timestamp": "2026-04-24T01:19:40.260Z",
     "localTimestamp": "2026-04-24T01:19:40.250Z"
   },
@@ -1523,7 +1523,7 @@ exports[`map bullish trade messages 2`] = `
     "id": "100118000001462726",
     "price": 66253.5,
     "amount": 0.0045,
-    "side": "buy",
+    "side": "sell",
     "timestamp": "2026-04-24T01:19:40.261Z",
     "localTimestamp": "2026-04-24T01:19:40.250Z"
   }

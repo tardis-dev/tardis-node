@@ -41,21 +41,12 @@ class BullishTradesMapper implements Mapper<'bullish', Trade> {
         id: trade.tradeId,
         price: Number(trade.price),
         amount: Number(trade.quantity),
-        side: this.mapBullishTradeSide(trade.side, trade.isTaker),
+        // side is the taker side even when isTaker is false, e.g. in the USDC trades that fill a BTCRLUSD order.
+        side: trade.side === 'BUY' ? 'buy' : 'sell',
         timestamp: new Date(trade.createdAtDatetime),
         localTimestamp
       }
     }
-  }
-
-  private mapBullishTradeSide(side: BullishTradeSide, isTaker: boolean): 'buy' | 'sell' {
-    if (isTaker) {
-      // Bullish side already represents the taker/aggressor side.
-      return side === 'BUY' ? 'buy' : 'sell'
-    }
-
-    // Bullish side represents the maker/resting order, so the taker was on the opposite side.
-    return side === 'BUY' ? 'sell' : 'buy'
   }
 }
 
