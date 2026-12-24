@@ -12667,6 +12667,43 @@ test('map kucoin-futures messages', () => {
       type: 'message',
       subject: 'funding.rate',
       data: { granularity: 60000, fundingRate: 0.000032, timestamp: 1706068800000 }
+    },
+    // Recorded on 2026-12-01. Divided by a million, this ts is slightly below the whole millisecond.
+    {
+      topic: '/contractMarket/execution:ORCLUSDTM',
+      type: 'message',
+      subject: 'match',
+      sn: 1776444092913,
+      data: {
+        symbol: 'ORCLUSDTM',
+        sequence: 1776444092913,
+        side: 'buy',
+        size: 59,
+        price: '111.66',
+        takerOrderId: '517031845653831680',
+        makerOrderId: '517031845653766144',
+        tradeId: '1776444092913',
+        ts: 1796083199994000000
+      }
+    },
+    {
+      topic: '/contract/details:XBTUSDTM',
+      type: 'message',
+      subject: 'contractDetails',
+      generated: true,
+      data: {
+        symbol: 'XBTUSDTM',
+        type: 'FFWCSX',
+        openInterest: '10336493',
+        nextFundingRateTime: 28797079,
+        nextFundingRateDateTime: 1796112000000
+      }
+    },
+    {
+      topic: '/contract/instrument:XBTUSDTM',
+      type: 'message',
+      subject: 'mark.index.price',
+      data: { markPrice: 59590.06, indexPrice: 59621.04, granularity: 1000, timestamp: 1796083204000 }
     }
   ]
 

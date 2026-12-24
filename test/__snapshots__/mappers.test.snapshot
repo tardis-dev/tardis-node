@@ -3023,6 +3023,45 @@ exports[`map kucoin-futures messages 15`] = `
 ]
 `;
 
+exports[`map kucoin-futures messages 16`] = `
+[
+  {
+    "type": "trade",
+    "symbol": "ORCLUSDTM",
+    "exchange": "kucoin-futures",
+    "id": "1776444092913",
+    "price": 111.66,
+    "amount": 59,
+    "side": "buy",
+    "timestamp": "2026-11-30T23:59:59.994Z",
+    "localTimestamp": "2024-01-22T00:00:00.081Z"
+  }
+]
+`;
+
+exports[`map kucoin-futures messages 17`] = `
+[]
+`;
+
+exports[`map kucoin-futures messages 18`] = `
+[
+  {
+    "type": "derivative_ticker",
+    "symbol": "XBTUSDTM",
+    "exchange": "kucoin-futures",
+    "lastPrice": 39615,
+    "openInterest": 10336493,
+    "fundingRate": 0.000032,
+    "fundingTimestamp": "2026-12-01T08:00:00.000Z",
+    "predictedFundingRate": undefined,
+    "indexPrice": 59621.04,
+    "markPrice": 59590.06,
+    "timestamp": "2026-12-01T00:00:04.000Z",
+    "localTimestamp": "2024-01-22T00:00:00.081Z"
+  }
+]
+`;
+
 exports[`map kucoin-futures messages 2`] = `
 []
 `;
