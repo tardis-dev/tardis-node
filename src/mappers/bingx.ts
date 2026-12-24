@@ -37,6 +37,9 @@ class BingxTradesMapper implements Mapper<BingxExchange, Trade> {
   *map(message: BingxTradeMessage | BingxFuturesTradeMessage, localTimestamp: Date): IterableIterator<Trade> {
     const trades = this._isSpot ? [(message as BingxTradeMessage).data] : (message as BingxFuturesTradeMessage).data
     for (const trade of trades) {
+      // BingX documents m as "is buyer maker", but on spot it is true when the buyer is the taker:
+      // the traded size leaves the asks, and REST buyerMaker is false for the same trade.
+      const isBuyerMaker = this._isSpot ? !trade.m : trade.m
       yield {
         type: 'trade',
         exchange: this._exchange,
@@ -44,7 +47,7 @@ class BingxTradesMapper implements Mapper<BingxExchange, Trade> {
         id: trade.t,
         price: Number(trade.p),
         amount: Number(trade.q),
-        side: trade.m ? 'sell' : 'buy',
+        side: isBuyerMaker ? 'sell' : 'buy',
         timestamp: new Date(trade.T),
         localTimestamp
       }
