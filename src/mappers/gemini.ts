@@ -37,7 +37,8 @@ const geminiTradesMapper: Mapper<'gemini', Trade> = {
       type: 'trade',
       symbol: geminiTrade.symbol,
       exchange: 'gemini',
-      id: String(geminiTrade.event_id),
+      // Fills of one order can share an event_id. tid, sent since May 2024, identifies each fill.
+      id: String(geminiTrade.tid ?? geminiTrade.event_id),
       price: Number(geminiTrade.price),
       amount: Number(geminiTrade.quantity),
       side: geminiTrade.side === 'buy' ? 'buy' : geminiTrade.side === 'sell' ? 'sell' : 'unknown',
@@ -98,6 +99,7 @@ type GeminiTrade = {
   type: 'trade'
   symbol: string
   event_id: number
+  tid?: number
   timestamp: number
   price: string
   quantity: string
