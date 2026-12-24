@@ -670,6 +670,23 @@ describe('mappers', () => {
     }
   })
 
+  test('Bitfinex reports a liquidation once, without the rest taken over by the system', () => {
+    const mapper = normalizeLiquidations('bitfinex-derivatives', new Date('2025-10-01T08:41:27.017Z'))
+    const messages = [
+      { event: 'subscribed', channel: 'status', chanId: 2461, key: 'liq:global' },
+      [2461, [['pos', 185506460, 1759308086950, null, 'tETHF0:USTF0', -43.02311672, 4162.650577073278, null, 0, 1, null, null]]],
+      [2461, [['pos', 185506460, 1759308086951, null, 'tETHF0:USTF0', -43.02311672, 4162.650577073278, null, 1, 1, null, 4239.1]]],
+      [2461, [['pos', 185506460, 1759308086966, null, 'tETHF0:USTF0', -19.30001279, 4162.6505770733, null, 0, 0, null, 4239.9]]]
+    ] as any[]
+    const liquidations = messages.flatMap((message) =>
+      mapper.canHandle(message) ? [...mapper.map(message, new Date('2025-10-01T08:41:27.017Z'))!] : []
+    )
+    assert.deepStrictEqual(
+      liquidations.map(({ id, side, amount }) => ({ id, side, amount })),
+      [{ id: '185506460', side: 'buy', amount: 43.02311672 }]
+    )
+  })
+
   test('Binance Options switches book depth and symbol casing together', () => {
     const before = normalizeBookChanges('binance-european-options', new Date('2025-12-17T15:06:59.999Z'))
     const after = normalizeBookChanges('binance-european-options', new Date('2025-12-17T15:07:00.000Z'))

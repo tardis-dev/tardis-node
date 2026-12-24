@@ -304,9 +304,9 @@ class BitfinexLiquidationsMapper implements Mapper<'bitfinex-derivatives', Liqui
     }
     // see https://docs.bitfinex.com/reference#ws-public-status
     for (let bitfinexLiquidation of message[1]) {
-      const isInitialLiquidationTrigger = bitfinexLiquidation[8] === 0
-      // process only initial liquidation triggers not subsequent 'matches', assumption here is that
-      // there's only single initial liquidation trigger but there can be multiple matches for single liquidation
+      // process only initial liquidation triggers with the full position, not subsequent 'matches'
+      // nor the row with IS_MARKET_SOLD 0 that ends a liquidation with the rest taken over by the system
+      const isInitialLiquidationTrigger = bitfinexLiquidation[8] === 0 && bitfinexLiquidation[9] === 1
       if (isInitialLiquidationTrigger) {
         const id = String(bitfinexLiquidation[1])
         const timestamp = new Date(bitfinexLiquidation[2])
