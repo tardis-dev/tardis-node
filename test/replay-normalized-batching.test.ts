@@ -250,6 +250,19 @@ test('preserves recorded Bitvavo nanoseconds in raw and normalized replay', asyn
   assert.strictEqual(trades[0].localTimestamp.μs, 156)
 })
 
+test('keeps every digit of numeric Crypto.com trade IDs', async () => {
+  feed =
+    '2022-07-01T00:00:00.0120000Z {"code":0,"method":"subscribe","result":{"instrument_name":"AERGO_BTC","subscription":"trade.AERGO_BTC","channel":"trade","data":[{"dataTime":1656633599979,"d":2643981866627303306,"s":"SELL","p":0.0000058818,"q":0.1,"t":1656633599976,"i":"AERGO_BTC"}]}}\n'
+
+  const ids = []
+  const options = { exchange: 'crypto-com' as const, from: '2022-07-01T00:00:00Z', to: '2022-07-01T00:01:00Z', symbols: ['AERGO_BTC'] }
+  for await (const trade of replayNormalized(options, normalizeTrades)) {
+    ids.push(trade.id)
+  }
+
+  assert.deepStrictEqual(ids, ['2643981866627303306'])
+})
+
 // Same payloads as the existing exchange mapper fixtures, kept as raw JSON here.
 for (const fixture of [
   {

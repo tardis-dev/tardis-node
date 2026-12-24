@@ -7,6 +7,8 @@ export function getMessageParser(exchange: string): (message: string) => any {
     case 'huobi-dm-linear-swap':
     case 'huobi-dm-options':
       return parseHuobiMessage
+    case 'crypto-com':
+      return parseCryptoComMessage
     case 'bithumb':
     case 'upbit':
       return parseSequentialIdMessage
@@ -26,6 +28,11 @@ function parseHuobiMessage(message: string) {
     message = message.replace(/"id":([0-9]+),/g, '"id":"$1",')
   }
   return JSON.parse(message)
+}
+
+function parseCryptoComMessage(message: string) {
+  // Until November 2022 trade IDs were sent as numbers of 19 digits.
+  return JSON.parse(message.replace(/"d":([0-9]{16,})/g, '"d":"$1"'))
 }
 
 function parseSequentialIdMessage(message: string) {
