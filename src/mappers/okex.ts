@@ -3,6 +3,7 @@ import {
   asNumberOrUndefined,
   asPositiveNumberOrUndefined,
   asQuoteSideOrUndefined,
+  CappedSet,
   upperCaseSymbols
 } from '../handy.ts'
 import { getOkexOptionsFamilyOrIndex, getOkexOptionsUnderlyingIndex } from '../okexsymbols.ts'
@@ -1147,6 +1148,8 @@ class OkexOptionSummaryMapper implements Mapper<'okex-options', OptionSummary> {
 
 class OkexLiquidationsMapper implements Mapper<OKEX_EXCHANGES, Liquidation> {
   private readonly _market: OKEX_MARKETS
+  // Recordings of 2021 REST responses repeat liquidations for hours.
+  private readonly _reportedRows = new CappedSet<string>(250_000)
 
   constructor(
     private readonly _exchange: Exchange,
@@ -1171,7 +1174,19 @@ class OkexLiquidationsMapper implements Mapper<OKEX_EXCHANGES, Liquidation> {
   }
 
   *map(okexLiquidationDataMessage: OkexLiqudationDataMessage, localTimestamp: Date): IterableIterator<Liquidation> {
+    // There is no liquidation ID. Equal rows within one response are separate liquidations, so number them.
+    const equalRows = new Map<string, number>()
+
     for (const okexLiquidation of okexLiquidationDataMessage.data) {
+      const { instrument_id, created_at, price, size, type, loss } = okexLiquidation
+      const row = [instrument_id, created_at, price, size, type, loss].join()
+      const rowNumber = (equalRows.get(row) ?? 0) + 1
+      equalRows.set(row, rowNumber)
+
+      if (this._reportedRows.refresh(`${row},${rowNumber}`)) {
+        continue
+      }
+
       const liquidation: Liquidation = {
         type: 'liquidation',
         symbol: okexLiquidation.instrument_id,

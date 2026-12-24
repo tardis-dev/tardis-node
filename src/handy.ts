@@ -1080,6 +1080,13 @@ export class CappedSet<T> {
     this._set.delete(value)
   }
 
+  // Makes the value the most recent one and returns whether it was already there.
+  public refresh(value: T) {
+    const existed = this._set.delete(value)
+    this.add(value)
+    return existed
+  }
+
   public size() {
     return this._set.size
   }
