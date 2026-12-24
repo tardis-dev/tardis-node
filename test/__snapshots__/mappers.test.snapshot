@@ -98,7 +98,7 @@ exports[`map binance-european-options messages 10`] = `
     "lastPrice": undefined,
     "openInterest": 7,
     "markPrice": 3475,
-    "markIV": undefined,
+    "markIV": 0.42816728,
     "delta": -0.3481579,
     "gamma": 0.00003214,
     "vega": 99.30504228,
@@ -183,7 +183,7 @@ exports[`map binance-european-options messages 6`] = `
     "lastPrice": undefined,
     "openInterest": undefined,
     "markPrice": 3475,
-    "markIV": undefined,
+    "markIV": 0.42824954,
     "delta": -0.34807987,
     "gamma": 0.00003213,
     "vega": 99.30558193,
@@ -220,7 +220,7 @@ exports[`map binance-european-options messages v2 1`] = `
     "amount": 1.54,
     "side": "buy",
     "timestamp": "2025-12-17T14:57:00.778Z",
-    "localTimestamp": "2025-12-17T00:00:00.081Z"
+    "localTimestamp": "2025-12-17T15:07:00.081Z"
   }
 ]
 `;
@@ -236,7 +236,7 @@ exports[`map binance-european-options messages v2 2`] = `
     "amount": 3.9,
     "side": "sell",
     "timestamp": "2025-12-17T14:57:02.509Z",
-    "localTimestamp": "2025-12-17T00:00:00.081Z"
+    "localTimestamp": "2025-12-17T15:07:00.081Z"
   }
 ]
 `;
@@ -269,7 +269,7 @@ exports[`map binance-european-options messages v2 3`] = `
       }
     ],
     "timestamp": "2025-12-17T14:56:59.928Z",
-    "localTimestamp": "2025-12-17T00:00:00.081Z"
+    "localTimestamp": "2025-12-17T15:07:00.081Z"
   }
 ]
 `;
@@ -285,7 +285,7 @@ exports[`map binance-european-options messages v2 4`] = `
     "askPrice": 6.4,
     "askAmount": 96.37,
     "timestamp": "2025-12-17T14:56:59.927Z",
-    "localTimestamp": "2025-12-17T00:00:00.081Z"
+    "localTimestamp": "2025-12-17T15:07:00.081Z"
   }
 ]
 `;
@@ -317,7 +317,7 @@ exports[`map binance-european-options messages v2 5`] = `
     "underlyingPrice": 1.96239445,
     "underlyingIndex": "XRPUSDT",
     "timestamp": "2025-12-17T14:57:00.260Z",
-    "localTimestamp": "2025-12-17T00:00:00.081Z"
+    "localTimestamp": "2025-12-17T15:07:00.081Z"
   }
 ]
 `;
@@ -357,7 +357,7 @@ exports[`map binance-european-options messages v2 8`] = `
     "underlyingPrice": 104334.60217391,
     "underlyingIndex": "BTCUSDT",
     "timestamp": "2025-12-17T14:57:01.000Z",
-    "localTimestamp": "2025-12-17T00:00:00.081Z"
+    "localTimestamp": "2025-12-17T15:07:00.081Z"
   }
 ]
 `;
