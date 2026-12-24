@@ -68,25 +68,30 @@ export function uniqueTradesOnly<T extends NormalizedData | Disconnect>(
   }
 }
 
-export function uniqueLiquidationsOnly<T extends NormalizedData | Disconnect>({ maxWindow }: { maxWindow: number } = { maxWindow: 500 }) {
-  const perSymbolQueues = {} as {
-    [key: string]: CappedSet<string>
-  }
+export function uniqueLiquidationsOnly<T extends NormalizedData | Disconnect>({ maxWindow = 500 }: { maxWindow?: number } = {}) {
+  const queues = new Map<string, CappedSet<string>>()
 
   return (message: T) => {
     if (message.type !== 'liquidation') {
       return true
     }
 
-    const { symbol, id, side, price, amount, timestamp } = message as unknown as Liquidation
+    const { exchange, symbol, id, side, price, amount, timestamp } = message as unknown as Liquidation
     // pass through liquidations that can't be uniquely identified
     if (id === undefined) {
       return true
     }
 
+    // messages of several exchanges can be combined, and some exchanges use the same symbols
+    const queueKey = `${exchange},${symbol}`
+    let alreadySeenLiquidations = queues.get(queueKey)
+    if (alreadySeenLiquidations === undefined) {
+      alreadySeenLiquidations = new CappedSet<string>(maxWindow)
+      queues.set(queueKey, alreadySeenLiquidations)
+    }
+
     // exchanges can report one ID again with a new amount, price or time, so only an identical liquidation is a duplicate
     const key = `${id},${side},${price},${amount},${timestamp.valueOf()}`
-    const alreadySeenLiquidations = (perSymbolQueues[symbol] ??= new CappedSet<string>(maxWindow))
     const isDuplicate = alreadySeenLiquidations.has(key)
     // refresh duplicated key position so it stays in the queue as long as it is being repeated
     alreadySeenLiquidations.remove(key)
