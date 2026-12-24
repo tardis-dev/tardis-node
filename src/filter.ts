@@ -58,7 +58,12 @@ export function uniqueLiquidationsOnly<T extends NormalizedData | Disconnect>({ 
     }
 
     const liquidation = message as Liquidation
-    // Bitfinex reports a position again under the same ID, and OKX sends no ID, so all fields have to match
+    // without an ID, separate liquidations can look the same: Binance sends equal orders within a millisecond
+    if (liquidation.id === undefined) {
+      return true
+    }
+
+    // Bitfinex reports a position again under the same ID, so all fields have to match
     const { id, side, price, amount, timestamp } = liquidation
     return isRepeated(liquidation, `${id},${side},${price},${amount},${timestamp.valueOf()},${timestamp.μs}`) === false
   }

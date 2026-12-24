@@ -64,33 +64,33 @@ describe('uniqueLiquidationsOnly', () => {
       timestamp: new Date(timestamp),
       localTimestamp: new Date(timestamp)
     })
-    // OKX sends no ID and returned this liquidation in several REST responses on 2021-10-01
-    const okx = (localTimestamp: string): Liquidation => ({
+    // two separate orders of 2021-04-01, Binance sends no ID
+    const binance = (localTimestamp: string): Liquidation => ({
       type: 'liquidation',
-      symbol: 'AXS-USDT-SWAP',
-      exchange: 'okex-swap',
+      symbol: 'OGNUSDT',
+      exchange: 'binance-futures',
       id: undefined,
-      price: 98.464,
-      amount: 700,
+      price: 1.8939,
+      amount: 17,
       side: 'buy',
-      timestamp: new Date('2021-10-01T18:10:25.000Z'),
+      timestamp: new Date('2021-04-01T12:28:59.098Z'),
       localTimestamp: new Date(localTimestamp)
     })
 
     const unique = [
       bybit('2021-06-01T00:00:50.139Z'),
       bitfinex('2019-11-01T11:48:00.439Z', 9270.350148960615, 39.23385181),
-      okx('2021-10-01T18:10:55.369Z')
+      binance('2021-04-01T12:28:59.171401Z')
     ]
     const messages = [
       ...unique,
       bybit('2021-06-01T00:00:58.140Z'),
       bitfinex('2019-11-01T11:51:27.623Z', 9265.783437918522, 40.08541987),
-      okx('2021-10-01T18:11:56.062Z'),
+      binance('2021-04-01T12:28:59.171750Z'),
       bybit('2021-06-01T01:25:19.566Z')
     ]
 
-    assert.deepStrictEqual(messages.filter(uniqueLiquidationsOnly()), [...unique, messages[4]])
+    assert.deepStrictEqual(messages.filter(uniqueLiquidationsOnly()), [...unique, messages[4], messages[5]])
   })
 
   test('keeps liquidations that differ only in exchange, symbol or time', () => {
