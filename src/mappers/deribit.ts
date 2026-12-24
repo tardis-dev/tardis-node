@@ -21,7 +21,7 @@ function isSingleOption(symbol: string) {
 }
 
 // Spot has no dash and futures have one. Only combos and single options have more.
-// Deribit can omit combo_state even when a combo publishes a new price.
+// Combo tickers can omit combo_state or call it inactive and still publish a new price.
 function isCombo(symbol: string) {
   return symbol.split('-').length > 2 && !isSingleOption(symbol)
 }
@@ -123,7 +123,7 @@ class DeribitDerivativeTickerMapper implements Mapper<'deribit', DerivativeTicke
     return (
       tickerChannel.canHandle(message) &&
       message.params.data.instrument_name.includes('-') &&
-      (message.params.data.greeks === undefined || message.params.data.combo_state === 'active')
+      !isSingleOption(message.params.data.instrument_name)
     )
   }
 
@@ -313,8 +313,6 @@ type DeribitTickerMessage = DeribitMessage & {
       mark_price: number
       instrument_name: string
       index_price: number
-      greeks?: unknown
-      combo_state?: string
       current_funding?: number
       funding_8h?: number
       best_bid_price: number | undefined

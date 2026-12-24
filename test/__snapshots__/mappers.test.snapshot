@@ -10477,6 +10477,66 @@ exports[`mappers > map deribit messages 20`] = `
 ]
 `;
 
+exports[`mappers > map deribit messages 21`] = `
+[
+  {
+    "type": "derivative_ticker",
+    "symbol": "BTC_USDC-PS-4DEC26-59000_58000",
+    "exchange": "deribit",
+    "lastPrice": undefined,
+    "openInterest": undefined,
+    "fundingRate": undefined,
+    "fundingTimestamp": undefined,
+    "predictedFundingRate": undefined,
+    "indexPrice": 59344.05,
+    "markPrice": 350.09,
+    "timestamp": "2026-12-01T00:05:00.018Z",
+    "localTimestamp": "2019-06-01T00:00:28.619Z"
+  },
+  {
+    "type": "book_ticker",
+    "symbol": "BTC_USDC-PS-4DEC26-59000_58000",
+    "exchange": "deribit",
+    "askAmount": 35,
+    "askPrice": 370,
+    "bidPrice": 330,
+    "bidAmount": 10,
+    "timestamp": "2026-12-01T00:05:00.018Z",
+    "localTimestamp": "2019-06-01T00:00:28.619Z"
+  }
+]
+`;
+
+exports[`mappers > map deribit messages 22`] = `
+[
+  {
+    "type": "derivative_ticker",
+    "symbol": "BTC_USDC-PS-25DEC26-60000_54000",
+    "exchange": "deribit",
+    "lastPrice": 2045,
+    "openInterest": undefined,
+    "fundingRate": undefined,
+    "fundingTimestamp": undefined,
+    "predictedFundingRate": undefined,
+    "indexPrice": 59344.05,
+    "markPrice": 2019.7,
+    "timestamp": "2026-12-01T00:05:00.018Z",
+    "localTimestamp": "2019-06-01T00:00:28.619Z"
+  },
+  {
+    "type": "book_ticker",
+    "symbol": "BTC_USDC-PS-25DEC26-60000_54000",
+    "exchange": "deribit",
+    "askAmount": 10,
+    "askPrice": 2050,
+    "bidPrice": 1995,
+    "bidAmount": 25,
+    "timestamp": "2026-12-01T00:05:00.018Z",
+    "localTimestamp": "2019-06-01T00:00:28.619Z"
+  }
+]
+`;
+
 exports[`mappers > map deribit messages 3`] = `
 [
   {
