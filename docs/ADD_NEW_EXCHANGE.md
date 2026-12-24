@@ -35,7 +35,7 @@ Use this shape in the PR description or implementation notes:
 | ------- | ---------------- | ---- | ---------- | ------------- | ----------------------- |
 |         |                  |      |            |               |                         |
 
-Mappers to implement depend on what the exchange provides: trades, book changes, tickers, derivative tickers, liquidations, book tickers, options summaries, etc. Do not stop at the channel list; inspect the fields each channel carries and map every supported normalized type. Use [NORMALIZED_MAPPING_GUIDELINES.md](NORMALIZED_MAPPING_GUIDELINES.md) for normalized field semantics.
+Mappers to implement depend on what the exchange provides: trades, book changes, tickers, derivative tickers, liquidations, book tickers, options summaries, etc. Do not stop at the channel list; inspect the fields each channel carries and map every supported normalized field. List each field left `undefined` in the table, with the recorded messages searched for it. Use [NORMALIZED_MAPPING_GUIDELINES.md](NORMALIZED_MAPPING_GUIDELINES.md) for normalized field semantics.
 
 Mapper decisions to make explicit:
 
@@ -73,7 +73,7 @@ When adding a channel to an existing exchange, extend its constants. If `stream(
 
 ### Upgrading an existing exchange API
 
-When stored raw payloads change, keep old and new parsing in separate mapper classes selected by the UTC recorder cutover. Base both versions on real messages and release support for the new stored format before recorder starts writing it. Before a future cutover, test the new mapper directly on captured payloads or temporarily place the test cutover before the recorded slice, then restore the final UTC date; local E2E with a pre-cutover slice selects the old mapper. Update the real-time feed when the live subscription contract changes, coordinating that release with upstream availability.
+When stored raw payloads change, keep old and new parsing in separate mapper classes selected by the UTC minute at which the recordings change format. If the exchange made the switch, find the last old and the first new message instead of assuming midnight. Base both versions on real messages and release support for the new stored format before recorder starts writing it. Before a future cutover, test the new mapper directly on captured payloads or temporarily place the test cutover before the recorded slice, then restore the final UTC date; local E2E with a pre-cutover slice selects the old mapper. Update the real-time feed when the live subscription contract changes, coordinating that release with upstream availability.
 
 ### 4. Test
 
