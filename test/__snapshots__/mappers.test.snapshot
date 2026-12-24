@@ -5903,7 +5903,7 @@ exports[`mappers > map bingx captured messages 1`] = `
     "id": "248444076",
     "price": 64621.93,
     "amount": 0.006856,
-    "side": "sell",
+    "side": "buy",
     "timestamp": "2026-11-18T08:21:15.307Z",
     "localTimestamp": "2026-11-24T00:00:00.000Z"
   },

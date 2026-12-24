@@ -276,13 +276,14 @@ for (const exchange of ['bingx', 'bingx-futures'] as const) {
     const rawTrade = messages.find((m: any) => m.dataType?.endsWith('@trade'))
     const [trade] = [...trades.map(rawTrade, localTimestamp)!]
     const raw = exchange === 'bingx' ? rawTrade.data : rawTrade.data[0]
-    assert.strictEqual(trade.side, 'sell')
+    // m marks a taker buy on spot and a buyer maker on futures.
+    assert.strictEqual(trade.side, exchange === 'bingx' ? 'buy' : 'sell')
     assert.strictEqual(trade.id, raw.t)
     assert.strictEqual(trade.amount, Number(raw.q))
     assert.strictEqual(trade.timestamp.valueOf(), raw.T)
     assert.strictEqual(trade.localTimestamp, localTimestamp)
-    const buyer = { ...rawTrade, data: exchange === 'bingx' ? { ...raw, m: false } : [{ ...raw, m: false }] }
-    assert.strictEqual([...trades.map(buyer, localTimestamp)!][0].side, 'buy')
+    const opposite = { ...rawTrade, data: exchange === 'bingx' ? { ...raw, m: false } : [{ ...raw, m: false }] }
+    assert.strictEqual([...trades.map(opposite, localTimestamp)!][0].side, exchange === 'bingx' ? 'sell' : 'buy')
     assert.strictEqual(trades.canHandle(messages[0]), false)
     const book = normalizeBookChanges(exchange, localTimestamp)
     const [snapshot, update] = messages.filter((m: any) => m.dataType?.endsWith('@incrDepth'))
