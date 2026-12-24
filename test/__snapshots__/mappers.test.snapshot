@@ -12203,6 +12203,38 @@ exports[`mappers > map gemini messages 4`] = `
 ]
 `;
 
+exports[`mappers > map gemini messages 5`] = `
+[
+  {
+    "type": "trade",
+    "symbol": "BTCUSD",
+    "exchange": "gemini",
+    "id": "2840141012316742",
+    "price": 58582.55,
+    "amount": 0.34178601,
+    "side": "sell",
+    "timestamp": "2026-07-01T13:01:22.478Z",
+    "localTimestamp": "2019-09-01T00:00:01.275Z"
+  }
+]
+`;
+
+exports[`mappers > map gemini messages 6`] = `
+[
+  {
+    "type": "trade",
+    "symbol": "BTCUSD",
+    "exchange": "gemini",
+    "id": "2840141012316743",
+    "price": 58582.55,
+    "amount": 0.0072,
+    "side": "sell",
+    "timestamp": "2026-07-01T13:01:22.478Z",
+    "localTimestamp": "2019-09-01T00:00:01.275Z"
+  }
+]
+`;
+
 exports[`mappers > map gemini v3 messages 1`] = `
 [
   {

@@ -6729,7 +6729,28 @@ describe('mappers', () => {
           ['sell', '0.02188', '149.57']
         ]
       },
-      { type: 'trade', symbol: 'ETHUSD', event_id: 9608228023, timestamp: 1580919901276, price: '200.19', quantity: '100', side: 'block' }
+      { type: 'trade', symbol: 'ETHUSD', event_id: 9608228023, timestamp: 1580919901276, price: '200.19', quantity: '100', side: 'block' },
+      // Two fills of one order, recorded on 2026-07-01.
+      {
+        event_id: 1764548046652459,
+        price: '58582.55',
+        quantity: '0.34178601',
+        side: 'sell',
+        symbol: 'BTCUSD',
+        tid: 2840141012316742,
+        timestamp: 1782910882478,
+        type: 'trade'
+      },
+      {
+        event_id: 1764548046652459,
+        price: '58582.55',
+        quantity: '0.0072',
+        side: 'sell',
+        symbol: 'BTCUSD',
+        tid: 2840141012316743,
+        timestamp: 1782910882478,
+        type: 'trade'
+      }
     ]
 
     const geminiMapper = createMapper('gemini', new Date('2026-07-15T23:59:59.999Z'))
