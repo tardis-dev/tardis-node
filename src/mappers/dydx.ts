@@ -98,6 +98,9 @@ class DydxBookChangeMapper implements Mapper<'dydx', BookChange> {
       // https://docs.dydx.exchange/#orderbook
       const updateOffset = Number(message.contents.offset)
 
+      const bidsOffsets = (this._bidsOffsets[message.id] ??= {})
+      const asksOffsets = (this._asksOffsets[message.id] ??= {})
+
       const bookChange: BookChange = {
         type: 'book_change',
         symbol: message.id,
@@ -106,10 +109,11 @@ class DydxBookChangeMapper implements Mapper<'dydx', BookChange> {
 
         bids: message.contents.bids
           .map((bid) => {
-            const lastPriceLevelOffset = this._bidsOffsets[message.id] && this._bidsOffsets[message.id][bid[0]]
+            const lastPriceLevelOffset = bidsOffsets[bid[0]]
             if (lastPriceLevelOffset !== undefined && lastPriceLevelOffset >= updateOffset) {
               return
             }
+            bidsOffsets[bid[0]] = updateOffset
 
             return {
               price: Number(bid[0]),
@@ -120,10 +124,11 @@ class DydxBookChangeMapper implements Mapper<'dydx', BookChange> {
 
         asks: message.contents.asks
           .map((ask) => {
-            const lastPriceLevelOffset = this._asksOffsets[message.id] && this._asksOffsets[message.id][ask[0]]
+            const lastPriceLevelOffset = asksOffsets[ask[0]]
             if (lastPriceLevelOffset !== undefined && lastPriceLevelOffset >= updateOffset) {
               return
             }
+            asksOffsets[ask[0]] = updateOffset
 
             return {
               price: Number(ask[0]),
@@ -134,20 +139,6 @@ class DydxBookChangeMapper implements Mapper<'dydx', BookChange> {
 
         timestamp: localTimestamp,
         localTimestamp
-      }
-
-      if (!this._bidsOffsets[message.id]) {
-        this._bidsOffsets[message.id] = {}
-      }
-      for (const bid of message.contents.bids) {
-        this._bidsOffsets[message.id][bid[0]] = updateOffset
-      }
-
-      if (!this._asksOffsets[message.id]) {
-        this._asksOffsets[message.id] = {}
-      }
-      for (const ask of message.contents.asks) {
-        this._asksOffsets[message.id][ask[0]] = updateOffset
       }
 
       if (bookChange.bids.length > 0 || bookChange.asks.length > 0) {
