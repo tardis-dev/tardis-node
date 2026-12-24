@@ -19,7 +19,12 @@ describe('uniqueTradesOnly', () => {
 
   test('keeps fills that share an ID and removes them when they are sent again', () => {
     const duplicates: Trade[] = []
-    const sentAgain = fills.map((fill) => ({ ...fill, localTimestamp: new Date('2023-10-01T12:00:09.000Z') }))
+    // some exchanges send the time of the message, so it can change
+    const sentAgain = fills.map((fill) => ({
+      ...fill,
+      timestamp: new Date('2023-10-01T12:00:08.900Z'),
+      localTimestamp: new Date('2023-10-01T12:00:09.000Z')
+    }))
     const unique = [...fills, ...sentAgain].filter(uniqueTradesOnly({ onDuplicateFound: (trade) => duplicates.push(trade) }))
 
     assert.deepStrictEqual(unique, fills)
@@ -73,7 +78,7 @@ describe('uniqueLiquidationsOnly', () => {
     assert.deepStrictEqual(messages.filter(uniqueLiquidationsOnly()), [...unique, messages[4], messages[5]])
   })
 
-  test('keeps equal liquidations of different exchanges and symbols', () => {
+  test('keeps liquidations that differ only in exchange, symbol or time', () => {
     const liquidation: Liquidation = {
       type: 'liquidation',
       symbol: '1',
@@ -85,7 +90,15 @@ describe('uniqueLiquidationsOnly', () => {
       timestamp: new Date('2026-06-01T00:00:00.000Z'),
       localTimestamp: new Date('2026-06-01T00:00:00.100Z')
     }
-    const messages: Liquidation[] = [liquidation, { ...liquidation, exchange: 'lighter-rh' }, { ...liquidation, symbol: '2' }]
+    const microsecondLater = new Date('2026-06-01T00:00:00.000Z')
+    microsecondLater.μs = 1
+    const messages: Liquidation[] = [
+      liquidation,
+      { ...liquidation, exchange: 'lighter-rh' },
+      { ...liquidation, symbol: '2' },
+      { ...liquidation, timestamp: new Date('2026-06-01T00:00:15.000Z') },
+      { ...liquidation, timestamp: microsecondLater }
+    ]
 
     assert.deepStrictEqual(messages.filter(uniqueLiquidationsOnly()), messages)
   })
