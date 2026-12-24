@@ -32,7 +32,10 @@ function parseHuobiMessage(message: string) {
 
 function parseCryptoComMessage(message: string) {
   // Until November 2022 trade IDs were sent as numbers of 19 digits.
-  return JSON.parse(message.replace(/"d":([0-9]{16,})/g, '"d":"$1"'))
+  if (message.includes('"channel":"trade"')) {
+    message = message.replace(/"d":([0-9]{16,})/g, '"d":"$1"')
+  }
+  return JSON.parse(message)
 }
 
 function parseSequentialIdMessage(message: string) {
