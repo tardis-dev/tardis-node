@@ -25,6 +25,8 @@ For new exchanges and changes affecting real-time streaming, verify that expecte
 
 For order book changes, confirm the initial `book_change` has `isSnapshot=true`, later deltas have `isSnapshot=false`, and the first snapshot synchronizes with the first deltas in real-time and replay. For trades, confirm whether the first message is incremental or a recent-trades backfill that should not be normalized. For other mapped types, confirm messages and required fields for the requested symbol.
 
+Check the trade side against the order book, not only against the exchange docs, which can be wrong or ambiguous. If exactly the traded size leaves the best ask, the taker bought. If it leaves the best bid, the taker sold. Run the same check on a market whose side is already known.
+
 If a channel is intentionally state-only or should emit nothing for a message variant, validate the paired channel or later payload that should produce the normalized output. Record the symbol, time range, raw channel, normalized type, and any skipped live or replay checks in the PR notes.
 
 ## Validate numeric field semantics
