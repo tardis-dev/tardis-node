@@ -58,12 +58,7 @@ export function uniqueLiquidationsOnly<T extends NormalizedData | Disconnect>({ 
     }
 
     const liquidation = message as Liquidation
-    // pass through liquidations that can't be uniquely identified
-    if (liquidation.id === undefined) {
-      return true
-    }
-
-    // Bitfinex reports a position again under the same ID, so the time has to match as well
+    // Bitfinex reports a position again under the same ID, and OKX sends no ID, so all fields have to match
     const { id, side, price, amount, timestamp } = liquidation
     return isRepeated(liquidation, `${id},${side},${price},${amount},${timestamp.valueOf()},${timestamp.μs}`) === false
   }
