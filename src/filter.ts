@@ -1,4 +1,4 @@
-import { NormalizedData, Disconnect, Trade } from './types.ts'
+import { NormalizedData, Disconnect, Liquidation, Trade } from './types.ts'
 import { CappedSet } from './handy.ts'
 
 export async function* filter<T extends NormalizedData | Disconnect>(messages: AsyncIterableIterator<T>, filter: (message: T) => boolean) {
@@ -65,5 +65,33 @@ export function uniqueTradesOnly<T extends NormalizedData | Disconnect>(
         }
       }
     }
+  }
+}
+
+export function uniqueLiquidationsOnly<T extends NormalizedData | Disconnect>({ maxWindow }: { maxWindow: number } = { maxWindow: 500 }) {
+  const perSymbolQueues = {} as {
+    [key: string]: CappedSet<string>
+  }
+
+  return (message: T) => {
+    if (message.type !== 'liquidation') {
+      return true
+    }
+
+    const { symbol, id, side, price, amount, timestamp } = message as unknown as Liquidation
+    // pass through liquidations that can't be uniquely identified
+    if (id === undefined) {
+      return true
+    }
+
+    // exchanges can report one ID again with a new amount, price or time, so only an identical liquidation is a duplicate
+    const key = `${id},${side},${price},${amount},${timestamp.valueOf()}`
+    const alreadySeenLiquidations = (perSymbolQueues[symbol] ??= new CappedSet<string>(maxWindow))
+    const isDuplicate = alreadySeenLiquidations.has(key)
+    // refresh duplicated key position so it stays in the queue as long as it is being repeated
+    alreadySeenLiquidations.remove(key)
+    alreadySeenLiquidations.add(key)
+
+    return isDuplicate === false
   }
 }
