@@ -40,7 +40,8 @@ class KucoinFuturesTradesMapper implements Mapper<'kucoin-futures', Trade> {
   *map(message: KucoinFuturesTradeMessage, localTimestamp: Date): IterableIterator<Trade> {
     const kucoinTrade = message.data
 
-    const timestamp = new Date(kucoinTrade.ts / 1000000)
+    // Nanoseconds exceed the safe integer range, so without rounding some times end 1 ms early.
+    const timestamp = new Date(Math.round(kucoinTrade.ts / 1000000))
 
     yield {
       type: 'trade',
@@ -281,7 +282,7 @@ class KucoinFuturesBookTickerMapper implements Mapper<'kucoin-futures', BookTick
       askPrice: ask?.price,
       bidPrice: bid?.price,
       bidAmount: bid?.amount,
-      timestamp: new Date(message.data.ts / 1000000),
+      timestamp: new Date(Math.round(message.data.ts / 1000000)),
       localTimestamp: localTimestamp
     }
 
@@ -335,6 +336,8 @@ class KucoinFuturesDerivativeTickerMapper implements Mapper<'kucoin-futures', De
     }
 
     if (message.subject === 'contractDetails') {
+      pendingTickerInfo.updateFundingTimestamp(new Date(message.data.nextFundingRateDateTime!))
+
       const openInterestValue = asNonNegativeNumberOrUndefined(message.data.openInterest)
       if (openInterestValue === undefined) {
         return
@@ -499,7 +502,8 @@ type KucoinFuturesInstrumentMessage =
         markPrice: 39995.94
         indexPrice: 39999.2
         lastTradePrice: 39996.6
-        nextFundingRateTime: 10561278
+        nextFundingRateTime: 10561278 // milliseconds left, not a date
+        nextFundingRateDateTime?: number // sent since 2025
         maxLeverage: 125
         sourceExchanges: ['okex', 'binance', 'kucoin', 'bybit', 'bitget', 'bitmart', 'gateio']
         premiumsSymbol1M: '.XBTUSDTMPI'
