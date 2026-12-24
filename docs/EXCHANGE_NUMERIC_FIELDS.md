@@ -29,4 +29,4 @@ Keep one [pending ticker](../src/mappers/mapper.ts) per symbol.
 
 ## Precision Before Mapping
 
-For integers above `Number.MAX_SAFE_INTEGER`, preserve the original digits as strings in the [message parser](../src/parsemessage.ts). Precision lost during JSON decoding cannot be recovered in a mapper.
+For integers above `Number.MAX_SAFE_INTEGER`, including nanosecond timestamps, preserve the original digits as strings in the [message parser](../src/parsemessage.ts). Precision lost during JSON decoding cannot be recovered in a mapper.

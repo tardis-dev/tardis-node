@@ -4,8 +4,8 @@ Use these rules to map exchange messages to [normalized types](../src/types.ts).
 
 ## General Rules
 
-- Map a field only when exchange documentation or recordings confirm it has the same meaning, unit and time horizon as the normalized field after conversion. Preserve identifiers exactly.
-- Use exchange event time for `timestamp`. Fall back to `localTimestamp` when needed and always preserve the original receipt time.
+- Map a field only when exchange documentation or recordings confirm it has the same meaning, unit and time horizon as the normalized field after conversion. Preserve identifiers exactly. A trade `id` must identify one fill. Use an order or event ID only if the feed has no fill ID.
+- `timestamp` is the exchange time of the reported change, not of the last trade or a periodic refresh. If the feed has no such time, or it stands still while prices change, use `localTimestamp`. Always preserve the original receipt time.
 - Use `reset(symbols)` and `resetSymbolState` when a restarted stream needs a fresh book or quote. Clear only the named symbols, or all symbols when `symbols` is `undefined`. For derivative tickers and option summaries, keep values from unaffected channels because they may never be resent.
 - Select the feed version by date. Keep incompatible formats in separate mappers. Add fallbacks or conversions only for verified feed variants.
 - When combining channels, define which messages update state, which can emit rows and which supply the timestamp. Check for stale values and time regressions at startup and after reconnects.
@@ -19,7 +19,7 @@ Use these rules to map exchange messages to [normalized types](../src/types.ts).
 
 ## Type Semantics
 
-- **Trades** report the taker’s side. Invert maker-side flags. Skip initial trade history when incremental updates are available.
+- **Trades** report the taker’s side. Confirm what a side or maker flag means [against the order book](EXCHANGE_DATA_VALIDATION.md#validate-live-and-replay-output) before copying or inverting it. Skip initial trade history when incremental updates are available.
 - **Book changes** describe absolute amounts per price level. Zero removes a level. Verify what the sign means before converting signed amounts into nonnegative sizes. See [snapshot alignment](#book-snapshot-alignment).
 - **Book tickers** come from a verified native best bid and ask feed. Use a generic ticker only if it is the only source. Emit repeated, one-sided and empty quotes as received. Derive `quotes` from L2.
 - **Derivative tickers** track futures, perpetuals and combinations. Single options belong in option summaries; keep them here only if the exchange has no option summary mapper. Use the exchange’s price for the whole strategy. Keep quantities in exchange units. Exclude spot pairs. `lastPrice` is the last trade price, never a mid or mark price. Express funding as a decimal per period. `fundingRate` applies at the next `fundingTimestamp`, and `predictedFundingRate` estimates the following period. See [cached state](EXCHANGE_NUMERIC_FIELDS.md#cached-state).
