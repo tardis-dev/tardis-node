@@ -9,94 +9,85 @@ export async function* filter<T extends NormalizedData | Disconnect>(messages: A
   }
 }
 
-export function uniqueTradesOnly<T extends NormalizedData | Disconnect>(
-  {
-    maxWindow,
-    onDuplicateFound,
-    skipStaleOlderThanSeconds
-  }: {
-    maxWindow: number
-    skipStaleOlderThanSeconds?: number
-    onDuplicateFound?: (trade: Trade) => void
-  } = {
-    maxWindow: 500
-  }
-) {
-  const perSymbolQueues = {} as {
-    [key: string]: CappedSet<string>
-  }
+export function uniqueTradesOnly<T extends NormalizedData | Disconnect>({
+  maxWindow = 500,
+  onDuplicateFound,
+  skipStaleOlderThanSeconds
+}: {
+  maxWindow?: number
+  skipStaleOlderThanSeconds?: number
+  onDuplicateFound?: (trade: Trade) => void
+} = {}) {
+  const isRepeated = createRepeatCheck(maxWindow)
 
   return (message: T) => {
-    // pass trough any message that is not a trade
+    // pass through any message that is not a trade
     if (message.type !== 'trade') {
       return true
-    } else {
-      const trade = message as unknown as Trade
-      // pass trough trades that can't be uniquely identified
-      // ignore index trades
-      if (trade.id === undefined || trade.symbol.startsWith('.')) {
-        return true
-      } else {
-        let alreadySeenTrades = perSymbolQueues[trade.symbol]
-
-        if (alreadySeenTrades === undefined) {
-          perSymbolQueues[trade.symbol] = new CappedSet<string>(maxWindow)
-          alreadySeenTrades = perSymbolQueues[trade.symbol]
-        }
-
-        const isDuplicate = alreadySeenTrades.has(trade.id)
-        const isStale =
-          skipStaleOlderThanSeconds !== undefined &&
-          trade.localTimestamp.valueOf() - trade.timestamp.valueOf() > skipStaleOlderThanSeconds * 1000
-
-        if (isDuplicate || isStale) {
-          if (onDuplicateFound !== undefined) {
-            onDuplicateFound(trade)
-          }
-          // refresh duplicated key position so it's added back at the beginning of the queue
-          alreadySeenTrades.remove(trade.id)
-          alreadySeenTrades.add(trade.id)
-
-          return false
-        } else {
-          alreadySeenTrades.add(trade.id)
-
-          return true
-        }
-      }
     }
+
+    const trade = message as unknown as Trade
+    // pass through trades that can't be uniquely identified
+    // ignore index trades
+    if (trade.id === undefined || trade.symbol.startsWith('.')) {
+      return true
+    }
+
+    // Gemini and Crypto.com give one ID to several fills of an order, so trades that share only the ID are not duplicates
+    const isDuplicate = isRepeated(trade, `${trade.id},${trade.side},${trade.price},${trade.amount}`)
+    const isStale =
+      skipStaleOlderThanSeconds !== undefined &&
+      trade.localTimestamp.valueOf() - trade.timestamp.valueOf() > skipStaleOlderThanSeconds * 1000
+
+    if (isDuplicate || isStale) {
+      onDuplicateFound?.(trade)
+      return false
+    }
+
+    return true
   }
 }
 
 export function uniqueLiquidationsOnly<T extends NormalizedData | Disconnect>({ maxWindow = 500 }: { maxWindow?: number } = {}) {
-  const queues = new Map<string, CappedSet<string>>()
+  const isRepeated = createRepeatCheck(maxWindow)
 
   return (message: T) => {
+    // pass through any message that is not a liquidation
     if (message.type !== 'liquidation') {
       return true
     }
 
-    const { exchange, symbol, id, side, price, amount, timestamp } = message as unknown as Liquidation
+    const liquidation = message as unknown as Liquidation
     // pass through liquidations that can't be uniquely identified
-    if (id === undefined) {
+    if (liquidation.id === undefined) {
       return true
     }
 
-    // messages of several exchanges can be combined, and some exchanges use the same symbols
+    // Bitfinex reports a position again under the same ID, so the time has to match as well
+    const { id, side, price, amount, timestamp } = liquidation
+    return isRepeated(liquidation, `${id},${side},${price},${amount},${timestamp.valueOf()}`) === false
+  }
+}
+
+function createRepeatCheck(maxWindow: number) {
+  // combined messages of several exchanges can share symbols and IDs
+  const queues = new Map<string, CappedSet<string>>()
+
+  return ({ exchange, symbol }: Trade | Liquidation, key: string) => {
     const queueKey = `${exchange},${symbol}`
-    let alreadySeenLiquidations = queues.get(queueKey)
-    if (alreadySeenLiquidations === undefined) {
-      alreadySeenLiquidations = new CappedSet<string>(maxWindow)
-      queues.set(queueKey, alreadySeenLiquidations)
+    let queue = queues.get(queueKey)
+    if (queue === undefined) {
+      queue = new CappedSet<string>(maxWindow)
+      queues.set(queueKey, queue)
     }
 
-    // exchanges can report one ID again with a new amount, price or time, so only an identical liquidation is a duplicate
-    const key = `${id},${side},${price},${amount},${timestamp.valueOf()}`
-    const isDuplicate = alreadySeenLiquidations.has(key)
-    // refresh duplicated key position so it stays in the queue as long as it is being repeated
-    alreadySeenLiquidations.remove(key)
-    alreadySeenLiquidations.add(key)
+    const isRepeated = queue.has(key)
+    if (isRepeated) {
+      // refresh the key position so it stays in the queue as long as it is being repeated
+      queue.remove(key)
+    }
+    queue.add(key)
 
-    return isDuplicate === false
+    return isRepeated
   }
 }

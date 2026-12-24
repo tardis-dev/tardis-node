@@ -1,7 +1,37 @@
 import { describe, test } from 'node:test'
-import type { Liquidation } from '../dist/index.js'
-import { uniqueLiquidationsOnly } from '../dist/index.js'
+import type { Liquidation, Trade } from '../dist/index.js'
+import { uniqueLiquidationsOnly, uniqueTradesOnly } from '../dist/index.js'
 import { assert } from './assertions.ts'
+
+describe('uniqueTradesOnly', () => {
+  // Crypto.com sent these three fills of one order in one message on 2023-10-01
+  const fills = [0.0141, 0.015, 0.04005].map((amount): Trade => ({
+    type: 'trade',
+    symbol: 'BTC_USD',
+    exchange: 'crypto-com',
+    id: '4611686018460961473',
+    price: 27191.3,
+    amount,
+    side: 'buy',
+    timestamp: new Date('2023-10-01T12:00:00.841Z'),
+    localTimestamp: new Date('2023-10-01T12:00:00.844Z')
+  }))
+
+  test('keeps fills that share an ID and removes them when they are sent again', () => {
+    const duplicates: Trade[] = []
+    const sentAgain = fills.map((fill) => ({ ...fill, localTimestamp: new Date('2023-10-01T12:00:09.000Z') }))
+    const unique = [...fills, ...sentAgain].filter(uniqueTradesOnly({ onDuplicateFound: (trade) => duplicates.push(trade) }))
+
+    assert.deepStrictEqual(unique, fills)
+    assert.deepStrictEqual(duplicates, sentAgain)
+  })
+
+  test('skips stale trades', () => {
+    const stale = { ...fills[0], localTimestamp: new Date('2023-10-01T12:03:01.000Z') }
+
+    assert.deepStrictEqual([stale, fills[1]].filter(uniqueTradesOnly({ skipStaleOlderThanSeconds: 180 })), [fills[1]])
+  })
+})
 
 describe('uniqueLiquidationsOnly', () => {
   test('removes only identical liquidations', () => {
