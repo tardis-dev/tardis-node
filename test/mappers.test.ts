@@ -1812,6 +1812,23 @@ describe('mappers', () => {
     }
   })
 
+  test('map dydx skips updates older than the newest one for their price level', () => {
+    // Recorded on 2023-01-15. Offsets arrive as 452, 355, 420.
+    const messages = [
+      { offset: '11031843452', bids: [['20958', '0']], asks: [] },
+      { offset: '11031843355', bids: [['20958', '1.0433']], asks: [] },
+      { offset: '11031843420', bids: [['20958', '0.05']], asks: [] }
+    ].map((contents) => ({ type: 'channel_data', id: 'BTC-USD', channel: 'v3_orderbook', contents }))
+
+    const localTimestamp = new Date('2023-01-15T00:00:09.220Z')
+    const mapper = normalizeBookChanges('dydx', localTimestamp)
+    const normalized = messages.flatMap((message) => Array.from(mapper.map(message as any, localTimestamp) ?? []))
+    assert.deepStrictEqual(
+      normalized.map(({ bids }) => bids),
+      [[{ price: 20958, amount: 0 }]]
+    )
+  })
+
   test('map deribit skips book updates already covered by the snapshot', () => {
     const localTimestamp = new Date('2026-09-22T00:00:04.107Z')
     const mapper = normalizeBookChanges('deribit', localTimestamp)
