@@ -10,7 +10,8 @@ import { BookChange, BookTicker, OptionSummary, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
-const BINANCE_EUROPEAN_OPTIONS_V2_API_SWITCH_DATE = new Date('2025-12-17T00:00:00.000Z')
+// Recordings change format at 15:07: the last legacy ticker arrives at 15:07:16, the first optionMarkPrice at 15:07:29.
+const BINANCE_EUROPEAN_OPTIONS_V2_API_SWITCH_DATE = new Date('2025-12-17T15:07:00.000Z')
 
 // https://binance-docs.github.io/apidocs/voptions/en/#websocket-market-streams
 
@@ -265,7 +266,7 @@ class BinanceEuropeanOptionSummaryMapper implements Mapper<'binance-european-opt
       openInterest: this._openInterests.get(optionInfo.s),
 
       markPrice: asNonNegativeNumberOrUndefined(optionInfo.mp),
-      markIV: undefined,
+      markIV: asPositiveNumberOrUndefined(optionInfo.vo),
 
       delta: asNumberOrUndefined(optionInfo.d),
       gamma: asNumberOrUndefined(optionInfo.g),

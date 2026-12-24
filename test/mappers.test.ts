@@ -671,8 +671,8 @@ describe('mappers', () => {
   })
 
   test('Binance Options switches book depth and symbol casing together', () => {
-    const before = normalizeBookChanges('binance-european-options', new Date('2025-12-16T23:59:59.999Z'))
-    const after = normalizeBookChanges('binance-european-options', new Date('2025-12-17T00:00:00.000Z'))
+    const before = normalizeBookChanges('binance-european-options', new Date('2025-12-17T15:06:59.999Z'))
+    const after = normalizeBookChanges('binance-european-options', new Date('2025-12-17T15:07:00.000Z'))
     assert.deepStrictEqual(before.getFilters(['btc-251219-89000-c']), [{ channel: 'depth100', symbols: ['BTC-251219-89000-C'] }])
     assert.deepStrictEqual(after.getFilters(['BTC-251219-89000-C']), [{ channel: 'depth20', symbols: ['btc-251219-89000-c'] }])
     assert.strictEqual(before.canHandle({ stream: 'btc-251219-89000-c@depth20@100ms' }), false)
@@ -12304,10 +12304,10 @@ test('map binance-european-options messages v2', () => {
     }
   ]
 
-  const mapper = createMapper('binance-european-options', new Date('2025-12-17T00:00:00.0816546Z'))
+  const mapper = createMapper('binance-european-options', new Date('2025-12-17T15:07:00.0816546Z'))
 
   for (const message of messages) {
-    const mappedMessages = mapper.map(message, new Date('2025-12-17T00:00:00.0816546Z'))
+    const mappedMessages = mapper.map(message, new Date('2025-12-17T15:07:00.0816546Z'))
     snapshot(mappedMessages)
   }
 })
