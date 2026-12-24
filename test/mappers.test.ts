@@ -1740,6 +1740,69 @@ describe('mappers', () => {
             best_bid_amount: 25000.0
           }
         }
+      },
+      // Combo tickers without combo_state and with an inactive one, recorded on 2026-12-01.
+      {
+        jsonrpc: '2.0',
+        method: 'subscription',
+        params: {
+          channel: 'ticker.BTC_USDC-PS-4DEC26-59000_58000.raw',
+          data: {
+            timestamp: 1796083500018,
+            state: 'open',
+            greeks: { delta: -0.12183, gamma: 2.0e-5, vega: 2.00421, theta: -8.4325, rho: -0.69141 },
+            index_price: 59344.05,
+            instrument_name: 'BTC_USDC-PS-4DEC26-59000_58000',
+            last_price: null,
+            min_price: 35.0,
+            max_price: 770.0,
+            mark_price: 350.09,
+            interest_rate: 0.0,
+            best_ask_price: 370.0,
+            best_bid_price: 330.0,
+            implied_ask: 365.0,
+            implied_bid: 325.0,
+            mark_iv: -2.47,
+            bid_iv: 0.0,
+            ask_iv: 0.0,
+            underlying_price: 59344.05,
+            underlying_index: 'index_price',
+            best_ask_amount: 35.0,
+            best_bid_amount: 10.0
+          }
+        }
+      },
+      {
+        jsonrpc: '2.0',
+        method: 'subscription',
+        params: {
+          channel: 'ticker.BTC_USDC-PS-25DEC26-60000_54000.raw',
+          data: {
+            timestamp: 1796083500018,
+            state: 'open',
+            greeks: { delta: -0.27743, gamma: 2.0e-5, vega: 14.86406, theta: -7.57545, rho: -12.34086 },
+            index_price: 59344.05,
+            instrument_name: 'BTC_USDC-PS-25DEC26-60000_54000',
+            last_price: 2045.0,
+            settlement_price: 2017.61253176,
+            min_price: 1210.0,
+            max_price: 2675.0,
+            mark_price: 2019.7,
+            interest_rate: 0.0,
+            best_ask_price: 2050.0,
+            best_bid_price: 1995.0,
+            combo_state: 'inactive',
+            implied_ask: 2060.0,
+            implied_bid: 1980.0,
+            mark_iv: -7.37,
+            bid_iv: 0.0,
+            ask_iv: 0.0,
+            underlying_price: 59344.05,
+            underlying_index: 'index_price',
+            best_ask_amount: 10.0,
+            best_bid_amount: 25.0
+          }
+        }
       }
     ]
     const deribitMapper = createMapper('deribit')
