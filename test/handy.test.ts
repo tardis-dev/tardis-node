@@ -55,3 +55,22 @@ test('mapper requests receive arrays for omitted, empty and explicit symbols', (
   assert.deepEqual(getFilters<'backpack'>([mapper], []), [{ channel: 'trade', symbols: [] }])
   assert.deepEqual(getFilters<'backpack'>([mapper], ['kBONK_USDC_PERP']), [{ channel: 'trade', symbols: ['kBONK_USDC_PERP'] }])
 })
+
+test('merges symbols once when two channels share a symbol list', () => {
+  const symbols = ['BTC']
+  const mapper = {
+    canHandle: () => true,
+    *map() {},
+    getFilters: () => [
+      { channel: 'ticker' as const, symbols },
+      { channel: 'book' as const, symbols },
+      { channel: 'ticker' as const, symbols: ['ETH'] },
+      { channel: 'book' as const, symbols: ['SOL'] },
+      { channel: 'ticker' as const, symbols: ['SOL'] }
+    ]
+  }
+  assert.deepEqual(getFilters<'deribit'>([mapper]), [
+    { channel: 'ticker', symbols: ['BTC', 'ETH', 'SOL'] },
+    { channel: 'book', symbols: ['BTC', 'ETH', 'SOL'] }
+  ])
+})
