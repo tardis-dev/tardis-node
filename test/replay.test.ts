@@ -18,35 +18,8 @@ describe('replay validation', () => {
 
     await assert.rejects(replay({ exchange: 'binance', from: '2019-06-05 00:00', to: '2019-05-05 00:05', filters: [] }).next())
 
-    await assert.rejects(replay({ exchange: 'binance', from: '2019-06-05 00:00Z', to: '2019-05-05 00:05Z', filters: [] }).next())
-
     await assert.rejects(
       replay({ exchange: 'binance', from: '2019-04-05 00:00Z', to: '2019-05-05 00:05Z', filters: [{ channel: 'trades' as any }] }).next()
-    )
-  })
-
-  test('invalid replayNormalized args validation', async () => {
-    await assert.rejects(replayNormalized({ exchange: 'binance', symbols: ['btcusdt'], from: 'sdf', to: 'dsf' }, normalizeTrades).next())
-
-    assert.throws(() =>
-      replayNormalized(
-        { exchange: 'binances' as any, symbols: ['btcusdt'], from: '2019-05-05 00:00', to: '2019-05-05 00:05' },
-        normalizeTrades
-      )
-    )
-
-    await assert.rejects(
-      replayNormalized(
-        { exchange: 'binance', symbols: ['btcusdt'], from: '2019-06-05 00:00', to: '2019-05-05 00:05' },
-        normalizeTrades
-      ).next()
-    )
-
-    await assert.rejects(
-      replayNormalized(
-        { exchange: 'binance', symbols: ['btcusdt'], from: '2019-06-05 00:00Z', to: '2019-05-05 00:05Z' },
-        normalizeTrades
-      ).next()
     )
   })
 

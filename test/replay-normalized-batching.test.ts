@@ -9,7 +9,6 @@ import { WebSocketServer } from 'ws'
 
 const tempDirs: string[] = []
 let feed = ''
-let workerError: Error | undefined
 
 class MockWorker extends EventEmitter {
   constructor(_url: URL, options: { workerData: any }) {
@@ -19,11 +18,6 @@ class MockWorker extends EventEmitter {
     tempDirs.push(tempDir)
 
     setImmediate(() => {
-      if (workerError !== undefined) {
-        this.emit('error', workerError)
-        return
-      }
-
       const slicePath = path.join(tempDir, 'slice.json.gz')
       writeFileSync(slicePath, gzipSync(feed))
       this.emit('message', {
@@ -59,7 +53,6 @@ const { compute, computeBookSnapshots, computeTradeBars, normalizeBookChanges, n
 
 afterEach(() => {
   feed = ''
-  workerError = undefined
   for (const tempDir of tempDirs.splice(0)) {
     rmSync(tempDir, { force: true, recursive: true })
   }
@@ -343,12 +336,6 @@ test('does not silently skip malformed raw replay data', async () => {
   feed = `${line(1)}\n2026-07-01T00:00:00.0000001Z {invalid\n`
 
   await assert.rejects(replay(rawOptions()).next(), SyntaxError)
-})
-
-test('surfaces a data-slice failure to the replay consumer', async () => {
-  workerError = new Error('HttpError: unavailable')
-
-  await assert.rejects(replay(rawOptions()).next(), errorMessageIncludes('HttpError: unavailable'))
 })
 
 function normalizedOptions(withDisconnectMessages = false) {

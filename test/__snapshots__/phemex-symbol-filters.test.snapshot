@@ -77,56 +77,12 @@ exports[`snapshots Phemex routing for ambiguous symbol families 1`] = `
       ]
     },
     {
-      "symbol": "SKHYUSDT",
-      "filters": [
-        {
-          "channel": "trades_p",
-          "symbols": [
-            "SKHYUSDT"
-          ]
-        }
-      ]
-    },
-    {
-      "symbol": "SMCIUSDT",
-      "filters": [
-        {
-          "channel": "trades_p",
-          "symbols": [
-            "SMCIUSDT"
-          ]
-        }
-      ]
-    },
-    {
       "symbol": "SONYUSDT",
       "filters": [
         {
           "channel": "trades_p",
           "symbols": [
             "SONYUSDT"
-          ]
-        }
-      ]
-    },
-    {
-      "symbol": "SQQQUSDT",
-      "filters": [
-        {
-          "channel": "trades_p",
-          "symbols": [
-            "SQQQUSDT"
-          ]
-        }
-      ]
-    },
-    {
-      "symbol": "STRCUSDT",
-      "filters": [
-        {
-          "channel": "trades_p",
-          "symbols": [
-            "STRCUSDT"
           ]
         }
       ]
@@ -176,6 +132,17 @@ exports[`snapshots Phemex routing for ambiguous symbol families 1`] = `
       ]
     },
     {
+      "symbol": "CSOLUSD",
+      "filters": [
+        {
+          "channel": "trades",
+          "symbols": [
+            "cSOLUSD"
+          ]
+        }
+      ]
+    },
+    {
       "symbol": "SIRENPUSD",
       "filters": [
         {
@@ -213,24 +180,7 @@ exports[`snapshots Phemex routing for ambiguous symbol families 1`] = `
     {
       "channel": "trades_p",
       "symbols": [
-        "ANGLERFISHPUSD",
-        "BNBCARDPUSD",
-        "BNBXBTPUSD",
-        "BUTTCOINPUSD",
-        "CRYPTOAIPUSD",
-        "CTDPUSD",
-        "DOGEAIPUSD",
-        "FULLSENDPUSD",
-        "GHIBLIPUSD",
-        "GREED3PUSD",
-        "IMGPUSD",
-        "MCPOSPUSD",
-        "PAINPUSD",
-        "PERRYPUSD",
-        "SIRENPUSD",
-        "TITCOINPUSD",
-        "TOLYPUSD",
-        "WILDNOUTPUSD"
+        "SIRENPUSD"
       ]
     },
     {

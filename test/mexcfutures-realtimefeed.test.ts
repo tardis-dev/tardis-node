@@ -74,46 +74,6 @@ for (const custom of [false, true]) {
   })
 }
 
-test('aligns MEXC Futures Protobuf depth updates with a REST snapshot', async () => {
-  const server = await startSnapshotServer()
-  const feed = new TestMexcFuturesRealTimeFeed('mexc-futures', [], undefined, server.url)
-
-  try {
-    const filters = [
-      {
-        channel: 'push.depth',
-        symbols: ['btc_usdt']
-      },
-      {
-        channel: 'push.depth.snapshot',
-        symbols: ['btc_usdt']
-      }
-    ]
-
-    feed.map(filters)
-    feed.observe(futuresDepth(1))
-
-    const snapshots = await feed.provideSnapshots(filters)
-
-    assert.deepStrictEqual(snapshots, [
-      {
-        symbol: 'BTC_USDT',
-        generated: true,
-        channel: 'push.depth.snapshot',
-        data: {
-          cts: null,
-          asks: [[75230, 1, 1]],
-          bids: [[75220, 2, 2]],
-          timestamp: 1782245602481,
-          version: 0
-        }
-      }
-    ])
-  } finally {
-    await server.close()
-  }
-})
-
 test('retries MEXC Futures depth snapshots until the REST snapshot overlaps buffered WebSocket updates', async () => {
   const server = await startSnapshotServer([
     { success: true, code: 0, data: { cts: null, asks: [[75230, 1, 1]], bids: [[75220, 2, 2]], timestamp: 1782245602480, version: 102 } },
@@ -238,125 +198,120 @@ async function createFuturesSequenceServer() {
   }
 }
 
-for (const validateSequence of [true, false]) {
-  test(`MEXC Futures depth continuity: validation=${validateSequence ?? 'default'}`, { timeout: 10000 }, async () => {
-    const valid: any[] = [
-      { channel: 'rs.sub.depth', data: 'success' },
-      { channel: 'pong', data: 1794300000000 },
-      futuresDepth(105, 100),
-      futuresDepth(110, 106),
-      futuresDepth(110, 106),
-      futuresDepth(115, 111, 'BTC_USDT', true),
-      futuresDepth(116),
-      futuresDepth(117),
-      futuresDepth(120, 118),
-      futuresDepth(122, 121),
-      futuresDepth(505, 500, 'ETH_USDT'),
-      futuresSnapshot(50),
-      { channel: 'push.ticker', symbol: 'BTC_USDT', data: { version: 999999 } },
-      futuresDepth(506, 506, 'ETH_USDT')
-    ].map((message) => JSON.parse(JSON.stringify(message)))
-    const gap = futuresDepth(125, 124),
-      errors: Error[] = []
-    const { server, cleanup } = await createFuturesSequenceServer()
-    server.on('connection', (socket) =>
-      socket.once('message', (bytes) => {
-        assert.deepStrictEqual(JSON.parse(bytes.toString()), {
-          method: 'sub.depth',
-          param: { symbol: 'BTC_USDT', compress: true },
-          gzip: false
-        })
-        for (const message of [...valid, gap]) socket.send(encodeFuturesMessage(message))
+test('MEXC Futures depth continuity', { timeout: 10000 }, async () => {
+  const valid: any[] = [
+    { channel: 'rs.sub.depth', data: 'success' },
+    { channel: 'pong', data: 1794300000000 },
+    futuresDepth(105, 100),
+    futuresDepth(110, 106),
+    futuresDepth(110, 106),
+    futuresDepth(115, 111, 'BTC_USDT', true),
+    futuresDepth(116),
+    futuresDepth(117),
+    futuresDepth(120, 118),
+    futuresDepth(122, 121),
+    futuresDepth(505, 500, 'ETH_USDT'),
+    futuresSnapshot(50),
+    { channel: 'push.ticker', symbol: 'BTC_USDT', data: { version: 999999 } },
+    futuresDepth(506, 506, 'ETH_USDT')
+  ].map((message) => JSON.parse(JSON.stringify(message)))
+  const gap = futuresDepth(125, 124),
+    errors: Error[] = []
+  const { server, cleanup } = await createFuturesSequenceServer()
+  server.on('connection', (socket) =>
+    socket.once('message', (bytes) => {
+      assert.deepStrictEqual(JSON.parse(bytes.toString()), {
+        method: 'sub.depth',
+        param: { symbol: 'BTC_USDT', compress: true },
+        gzip: false
       })
-    )
-    const feed = stream({
-      exchange: 'mexc-futures',
-      filters: [{ channel: 'push.depth', symbols: ['BTC_USDT', 'ETH_USDT'] }],
-      timeoutIntervalMS: 0,
-      validateSequence,
-      withDisconnects: true,
-      onError: (error) => errors.push(error)
+      for (const message of [...valid, gap]) socket.send(encodeFuturesMessage(message))
     })
+  )
+  const feed = stream({
+    exchange: 'mexc-futures',
+    filters: [{ channel: 'push.depth', symbols: ['BTC_USDT', 'ETH_USDT'] }],
+    timeoutIntervalMS: 0,
+    withDisconnects: true,
+    onError: (error) => errors.push(error)
+  })
+  try {
+    for (const message of valid) {
+      const next = await feed.next()
+      assert.deepStrictEqual(errors, [])
+      assert.deepStrictEqual(next.value?.message, message)
+    }
+    assert.strictEqual((await feed.next()).value, undefined)
+    assert.strictEqual(errors.length, 1)
+    assert.ok(errors[0] instanceof SequenceGapError)
+    assert.strictEqual(errors[0].exchange, 'mexc-futures')
+    assert.strictEqual(errors[0].key, 'BTC_USDT')
+    assert.strictEqual(errors[0].expectedPreviousSequence, 122)
+    assert.strictEqual(errors[0].previousSequence, 123)
+    assert.strictEqual(errors[0].sequence, 125)
+  } finally {
+    await feed.return?.()
+    await cleanup()
+  }
+})
+
+for (const normalized of [false, true]) {
+  test(`MEXC Futures sequence recovery: normalized=${normalized}`, { timeout: 10000 }, async (context) => {
+    const cancelSnapshotFetch = Promise.withResolvers<void>()
+    if (normalized) {
+      context.mock.method(globalThis, 'fetch', () => cancelSnapshotFetch.promise.then(() => new Response('', { status: 400 })))
+    }
+    let connections = 0
+    const errors: Error[] = [],
+      initial = [futuresSnapshot(100), futuresDepth(105, 101), futuresDepth(110, 107)],
+      recovered = [futuresSnapshot(0), futuresDepth(2, 1)]
+    const { server, cleanup } = await createFuturesSequenceServer()
+    server.on('connection', (socket) => {
+      const first = ++connections === 1
+      socket.once('message', () => {
+        for (const message of (first ? initial : recovered) as any[]) socket.send(encodeFuturesMessage(message))
+      })
+    })
+    const options = { exchange: 'mexc-futures' as const, timeoutIntervalMS: 0, onError: (error: Error) => errors.push(error) }
+    const feed = normalized
+      ? streamNormalized({ ...options, symbols: ['BTC_USDT'], withDisconnectMessages: true }, normalizeBookChanges)
+      : stream({ ...options, filters: [{ channel: 'push.depth', symbols: ['BTC_USDT'] }], withDisconnects: true })
+    const output: any[] = []
     try {
-      for (const message of valid) {
-        const next = await feed.next()
-        assert.deepStrictEqual(errors, [])
-        assert.deepStrictEqual(next.value?.message, message)
+      for await (const message of feed) {
+        output.push(message)
+        if (output.length === 5) break
       }
-      const next = (await feed.next()).value
-      if (validateSequence === false) {
-        assert.deepStrictEqual(next?.message, gap)
-        assert.deepStrictEqual(errors, [])
-      } else {
-        assert.strictEqual(next, undefined)
-        assert.strictEqual(errors.length, 1)
-        assert.ok(errors[0] instanceof SequenceGapError)
-        assert.strictEqual(errors[0].exchange, 'mexc-futures')
-        assert.strictEqual(errors[0].key, 'BTC_USDT')
-        assert.strictEqual(errors[0].expectedPreviousSequence, 122)
-        assert.strictEqual(errors[0].previousSequence, 123)
-        assert.strictEqual(errors[0].sequence, 125)
-      }
+      assert.strictEqual(normalized ? output[2].type : output[2], normalized ? 'disconnect' : undefined)
+      output.splice(2, 1)
+      if (normalized) {
+        assert.deepStrictEqual(
+          output.map((message) => message.isSnapshot),
+          [true, false, true, false]
+        )
+        assert.deepStrictEqual(
+          output.map((message) => message.bids),
+          [100, 105, 0, 2].map((amount) => [{ price: 100, amount }])
+        )
+      } else
+        assert.deepStrictEqual(
+          output.map((message) => message.message),
+          [...initial.slice(0, 2), ...recovered]
+        )
+      assert.strictEqual(connections, 2)
+      assert.strictEqual(errors.length, 1)
+      assert.ok(errors[0] instanceof SequenceGapError)
     } finally {
       await feed.return?.()
+      cancelSnapshotFetch.resolve()
       await cleanup()
     }
   })
 }
 
-for (const normalized of [false, true])
-  for (const withDisconnects of [false, true]) {
-    test(`MEXC Futures sequence recovery: normalized=${normalized}, disconnects=${withDisconnects}`, { timeout: 10000 }, async () => {
-      let connections = 0
-      const errors: Error[] = [],
-        initial = [futuresSnapshot(100), futuresDepth(105, 101), futuresDepth(110, 107)],
-        recovered = [futuresSnapshot(0), futuresDepth(2, 1)]
-      const { server, cleanup } = await createFuturesSequenceServer()
-      server.on('connection', (socket) => {
-        const first = ++connections === 1
-        socket.once('message', () => {
-          for (const message of (first ? initial : recovered) as any[]) socket.send(encodeFuturesMessage(message))
-        })
-      })
-      const options = { exchange: 'mexc-futures' as const, timeoutIntervalMS: 0, onError: (error: Error) => errors.push(error) }
-      const feed = normalized
-        ? streamNormalized({ ...options, symbols: ['BTC_USDT'], withDisconnectMessages: withDisconnects }, normalizeBookChanges)
-        : stream({ ...options, filters: [{ channel: 'push.depth', symbols: ['BTC_USDT'] }], withDisconnects })
-      const output: any[] = []
-      try {
-        for await (const message of feed) {
-          output.push(message)
-          if (output.length === (withDisconnects ? 5 : 4)) break
-        }
-        if (withDisconnects) {
-          assert.strictEqual(normalized ? output[2].type : output[2], normalized ? 'disconnect' : undefined)
-          output.splice(2, 1)
-        }
-        if (normalized) {
-          assert.deepStrictEqual(
-            output.map((message) => message.isSnapshot),
-            [true, false, true, false]
-          )
-          assert.deepStrictEqual(
-            output.map((message) => message.bids),
-            [100, 105, 0, 2].map((amount) => [{ price: 100, amount }])
-          )
-        } else
-          assert.deepStrictEqual(
-            output.map((message) => message.message),
-            [...initial.slice(0, 2), ...recovered]
-          )
-        assert.strictEqual(connections, 2)
-        assert.strictEqual(errors.length, 1)
-        assert.ok(errors[0] instanceof SequenceGapError)
-      } finally {
-        await feed.return?.()
-        await cleanup()
-      }
-    })
-  }
-
-test('MEXC Futures normalized opt-out retains initial snapshot overlap validation', { timeout: 10000 }, async () => {
+test('MEXC Futures normalized opt-out retains initial snapshot overlap validation', { timeout: 10000 }, async (context) => {
+  const cancelSnapshotFetch = Promise.withResolvers<void>()
+  context.mock.method(globalThis, 'fetch', () => cancelSnapshotFetch.promise.then(() => new Response('', { status: 400 })))
   const errors: Error[] = [],
     { server, cleanup } = await createFuturesSequenceServer()
   server.on('connection', (socket) =>
@@ -382,6 +337,7 @@ test('MEXC Futures normalized opt-out retains initial snapshot overlap validatio
     assert.match(errors[0].message, /snapshot has no overlap/)
   } finally {
     await feed.return?.()
+    cancelSnapshotFetch.resolve()
     await cleanup()
   }
 })

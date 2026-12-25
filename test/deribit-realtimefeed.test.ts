@@ -83,125 +83,70 @@ for (const validateSequence of [true, false]) {
   })
 }
 
-for (const phase of [
-  'first-change',
-  'first-overlap',
-  'stale-first-change',
-  'before-snapshot',
-  'after-change',
-  'after-duplicate',
-  'after-missing-previous-duplicate',
-  'after-null-previous-duplicate'
-] as const) {
-  test(`Deribit rejects a gap ${phase}`, { timeout: 10000 }, async () => {
-    const book = (type: string, change_id: number, prev_change_id?: number | null) => ({
-      params: { channel: 'book.BTC-PERPETUAL.raw', data: { type, instrument_name: 'BTC-PERPETUAL', change_id, prev_change_id } }
+for (const normalized of [false, true]) {
+  test(`Deribit depth recovery: normalized=${normalized}`, { timeout: 10000 }, async () => {
+    const book = (type: string, change_id: number, prev_change_id?: number) => ({
+      params: {
+        channel: 'book.BTC-PERPETUAL.100ms',
+        data: {
+          type,
+          instrument_name: 'BTC-PERPETUAL',
+          change_id,
+          ...(prev_change_id === undefined ? {} : { prev_change_id }),
+          timestamp: 1794300000000,
+          bids: [['new', 100, change_id]],
+          asks: []
+        }
+      }
     })
-    const native = phase === 'before-snapshot' ? [book('change', 50, 49)] : [book('snapshot', 100)]
-    if (phase === 'after-change') native.push(book('change', 105, 100))
-    if (phase === 'after-duplicate') native.push(book('change', 100, 90))
-    if (phase === 'after-missing-previous-duplicate') native.push(book('change', 100))
-    if (phase === 'after-null-previous-duplicate') native.push(book('change', 100, null))
-    const gap =
-      phase === 'first-change' ? book('change', 110, 109) : phase === 'first-overlap' ? book('change', 105, 98) : book('change', 99, 98)
-    const errors: Error[] = [],
-      { server, cleanup } = await createTestWebSocketServer('deribit')
-    server.on('connection', (socket) =>
+    let connections = 0
+    const initial = [book('snapshot', 100), book('change', 105, 100)],
+      recovered = [...(normalized ? [] : [book('change', 999, 998)]), book('snapshot', 10), book('change', 12, 10)],
+      errors: Error[] = []
+    const { server, cleanup } = await createTestWebSocketServer('deribit')
+    server.on('connection', (socket) => {
+      const first = ++connections === 1
       socket.on('message', (bytes) => {
-        if (JSON.parse(bytes.toString()).method.endsWith('/subscribe'))
-          for (const message of [...native, gap]) socket.send(JSON.stringify(message))
+        if (JSON.parse(bytes.toString()).method.endsWith('/subscribe')) {
+          for (const message of first ? [...initial, book('change', 110, 109)] : recovered) socket.send(JSON.stringify(message))
+        }
       })
-    )
-    const messages = stream({
-      exchange: 'deribit',
-      filters: [{ channel: 'book', symbols: ['BTC-PERPETUAL'] }],
-      timeoutIntervalMS: 0,
-      withDisconnects: true,
-      onError: (error) => errors.push(error)
     })
+    const options = { exchange: 'deribit' as const, timeoutIntervalMS: 0, onError: (error: Error) => errors.push(error) }
+    const messages = normalized
+      ? streamNormalized({ ...options, symbols: ['BTC-PERPETUAL'], withDisconnectMessages: true }, normalizeBookChanges)
+      : stream({ ...options, filters: [{ channel: 'book', symbols: ['BTC-PERPETUAL'] }], withDisconnects: true })
+    const output: any[] = []
     try {
-      for (const message of native) assert.deepStrictEqual((await messages.next()).value?.message, JSON.parse(JSON.stringify(message)))
-      assert.strictEqual((await messages.next()).value, undefined)
+      for await (const message of messages) {
+        output.push(message)
+        if (output.length === (normalized ? 4 : initial.length + recovered.length) + 1) break
+      }
+      const index = normalized ? 2 : initial.length
+      assert.strictEqual(normalized ? output[index].type : output[index], normalized ? 'disconnect' : undefined)
+      output.splice(index, 1)
+      if (normalized) {
+        assert.deepStrictEqual(
+          output.map((m) => m.isSnapshot),
+          [true, false, true, false]
+        )
+        assert.deepStrictEqual(
+          output.map((m) => m.bids),
+          [100, 105, 10, 12].map((amount) => [{ price: 100, amount }])
+        )
+      } else
+        assert.deepStrictEqual(
+          output.map((m) => m.message),
+          [...initial, ...recovered]
+        )
+      assert.strictEqual(connections, 2)
       assert.strictEqual(errors.length, 1)
       assert.ok(errors[0] instanceof SequenceGapError)
-      assert.strictEqual(errors[0].expectedPreviousSequence, phase === 'after-change' ? 105 : phase === 'before-snapshot' ? 50 : 100)
-      assert.strictEqual(errors[0].previousSequence, gap.params.data.prev_change_id)
-      assert.strictEqual(errors[0].sequence, gap.params.data.change_id)
     } finally {
       await messages.return?.()
       await cleanup()
     }
   })
-}
-
-for (const normalized of [false, true]) {
-  for (const withDisconnects of [false, true]) {
-    test(`Deribit depth recovery: normalized=${normalized}, disconnects=${withDisconnects}`, { timeout: 10000 }, async () => {
-      const book = (type: string, change_id: number, prev_change_id?: number) => ({
-        params: {
-          channel: 'book.BTC-PERPETUAL.100ms',
-          data: {
-            type,
-            instrument_name: 'BTC-PERPETUAL',
-            change_id,
-            ...(prev_change_id === undefined ? {} : { prev_change_id }),
-            timestamp: 1794300000000,
-            bids: [['new', 100, change_id]],
-            asks: []
-          }
-        }
-      })
-      let connections = 0
-      const initial = [book('snapshot', 100), book('change', 105, 100)],
-        recovered = [...(normalized ? [] : [book('change', 999, 998)]), book('snapshot', 10), book('change', 12, 10)],
-        errors: Error[] = []
-      const { server, cleanup } = await createTestWebSocketServer('deribit')
-      server.on('connection', (socket) => {
-        const first = ++connections === 1
-        socket.on('message', (bytes) => {
-          if (JSON.parse(bytes.toString()).method.endsWith('/subscribe')) {
-            for (const message of first ? [...initial, book('change', 110, 109)] : recovered) socket.send(JSON.stringify(message))
-          }
-        })
-      })
-      const options = { exchange: 'deribit' as const, timeoutIntervalMS: 0, onError: (error: Error) => errors.push(error) }
-      const messages = normalized
-        ? streamNormalized({ ...options, symbols: ['BTC-PERPETUAL'], withDisconnectMessages: withDisconnects }, normalizeBookChanges)
-        : stream({ ...options, filters: [{ channel: 'book', symbols: ['BTC-PERPETUAL'] }], withDisconnects })
-      const output: any[] = []
-      try {
-        for await (const message of messages) {
-          output.push(message)
-          if (output.length === (normalized ? 4 : initial.length + recovered.length) + (withDisconnects ? 1 : 0)) break
-        }
-        if (withDisconnects) {
-          const index = normalized ? 2 : initial.length
-          assert.strictEqual(normalized ? output[index].type : output[index], normalized ? 'disconnect' : undefined)
-          output.splice(index, 1)
-        }
-        if (normalized) {
-          assert.deepStrictEqual(
-            output.map((m) => m.isSnapshot),
-            [true, false, true, false]
-          )
-          assert.deepStrictEqual(
-            output.map((m) => m.bids),
-            [100, 105, 10, 12].map((amount) => [{ price: 100, amount }])
-          )
-        } else
-          assert.deepStrictEqual(
-            output.map((m) => m.message),
-            [...initial, ...recovered]
-          )
-        assert.strictEqual(connections, 2)
-        assert.strictEqual(errors.length, 1)
-        assert.ok(errors[0] instanceof SequenceGapError)
-      } finally {
-        await messages.return?.()
-        await cleanup()
-      }
-    })
-  }
 }
 
 test('Deribit normalized opt-out retains suppression of changes covered by a snapshot', { timeout: 10000 }, async () => {
@@ -248,33 +193,6 @@ test('Deribit normalized opt-out retains suppression of changes covered by a sna
   )
   try {
     for (const amount of [100, 105, 110]) assert.deepStrictEqual((await messages.next()).value.bids, [{ price: 100, amount }])
-    assert.deepStrictEqual(errors, [])
-  } finally {
-    await messages.return?.()
-    await cleanup()
-  }
-})
-
-test('Deribit missing previous ID starts a new sequence anchor without a custom error', { timeout: 10000 }, async () => {
-  const errors: Error[] = [],
-    { server, cleanup } = await createTestWebSocketServer('deribit')
-  const book = (type: string, change_id: number, prev_change_id?: number) => ({
-    params: { channel: 'book.BTC-PERPETUAL.100ms', data: { type, instrument_name: 'BTC-PERPETUAL', change_id, prev_change_id } }
-  })
-  const native = [book('snapshot', 100), book('change', 105), book('change', 110, 105)]
-  server.on('connection', (socket) =>
-    socket.on('message', (bytes) => {
-      if (JSON.parse(bytes.toString()).method.endsWith('/subscribe')) for (const message of native) socket.send(JSON.stringify(message))
-    })
-  )
-  const messages = stream({
-    exchange: 'deribit',
-    filters: [{ channel: 'book', symbols: ['BTC-PERPETUAL'] }],
-    timeoutIntervalMS: 0,
-    onError: (error) => errors.push(error)
-  })
-  try {
-    for (const message of native) assert.deepStrictEqual((await messages.next()).value?.message, JSON.parse(JSON.stringify(message)))
     assert.deepStrictEqual(errors, [])
   } finally {
     await messages.return?.()

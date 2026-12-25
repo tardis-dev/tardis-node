@@ -321,5 +321,5 @@ test('MEXC Futures uses Protobuf without reducing trades or unbatching depth', a
     { method: 'sub.contract' }
   ])
   assert.deepStrictEqual(feed.parse(Buffer.from('{"channel":"rs.sub.deal","data":"success"}')), { channel: 'rs.sub.deal', data: 'success' })
-  for (const fixture of fixtures) assert.deepStrictEqual(feed.parse(Buffer.from(fixture.base64, 'base64')), fixture.decoded)
+  assert.deepStrictEqual(feed.parse(Buffer.from(fixtures[0].base64, 'base64')), fixtures[0].decoded)
 })

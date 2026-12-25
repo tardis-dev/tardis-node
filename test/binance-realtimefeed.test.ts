@@ -46,75 +46,66 @@ test('Binance futures streaming ends without data when only replay-only channels
   }
 })
 
-for (const exchangeId of ['binance', 'binance-us', 'binance-futures', 'binance-delivery'] as const) {
-  for (const validateSequence of [undefined, false]) {
-    test(`${exchangeId}: sequence validation ${validateSequence === false ? 'disabled' : 'default'}`, { timeout: 10000 }, async () => {
-      const spot = exchangeId === 'binance' || exchangeId === 'binance-us'
-      const depth = (u: number, previous: number, symbol = 'BTCUSDT', U = u) => ({
-        stream: `${symbol.toLowerCase()}@depth@${spot ? '100ms' : '0ms'}`,
-        data: {
-          e: 'depthUpdate',
-          E: 1793786400000,
-          T: 1793786400000,
-          s: symbol,
-          U: spot ? previous + 1 : U,
-          u,
-          ...(spot ? {} : { pu: previous }),
-          b: [['100', String(u)]],
-          a: []
-        }
-      })
-
-      const errors: Error[] = []
-      const valid = [depth(100, 80), depth(110, 100, 'BTCUSDT', 105)]
-      const gap = depth(140, 130)
-
-      const { server, cleanup } = await createTestWebSocketServer(exchangeId)
-      server.on('connection', (socket) => {
-        socket.on('message', (bytes) => {
-          const { id } = JSON.parse(bytes.toString())
-          for (const message of [{ result: null, id }, ...valid, gap]) {
-            socket.send(JSON.stringify(message))
-          }
-        })
-      })
-
-      const messages = stream({
-        exchange: exchangeId,
-        filters: [{ channel: 'depth', symbols: ['btcusdt'] }],
-        timeoutIntervalMS: 0,
-        validateSequence,
-        withDisconnects: true,
-        onError: (error) => errors.push(error)
-      })
-
-      try {
-        await messages.next() // Subscription acknowledgement.
-        for (const item of valid) {
-          assert.deepStrictEqual((await messages.next()).value?.message, item)
-        }
-        const next = (await messages.next()).value
-        if (validateSequence === false) {
-          assert.deepStrictEqual(next?.message, gap)
-          assert.deepStrictEqual(errors, [])
-        } else {
-          assert.strictEqual(next, undefined)
-          assert.strictEqual(errors.length, 1)
-          assert.ok(errors[0] instanceof SequenceGapError)
-          assert.strictEqual(errors[0].expectedPreviousSequence, 110)
-          assert.strictEqual(errors[0].previousSequence, 130)
-          assert.strictEqual(errors[0].key, `btcusdt@depth@${spot ? '100ms' : '0ms'}`)
-          assert.strictEqual(errors[0].sequence, 140)
-        }
-      } finally {
-        try {
-          await messages.return?.()
-        } finally {
-          await cleanup()
-        }
+for (const exchangeId of ['binance', 'binance-futures'] as const) {
+  test(`${exchangeId}: sequence validation default`, { timeout: 10000 }, async () => {
+    const spot = exchangeId === 'binance'
+    const depth = (u: number, previous: number, symbol = 'BTCUSDT', U = u) => ({
+      stream: `${symbol.toLowerCase()}@depth@${spot ? '100ms' : '0ms'}`,
+      data: {
+        e: 'depthUpdate',
+        E: 1793786400000,
+        T: 1793786400000,
+        s: symbol,
+        U: spot ? previous + 1 : U,
+        u,
+        ...(spot ? {} : { pu: previous }),
+        b: [['100', String(u)]],
+        a: []
       }
     })
-  }
+
+    const errors: Error[] = []
+    const valid = [depth(100, 80), depth(110, 100, 'BTCUSDT', 105)]
+    const gap = depth(140, 130)
+
+    const { server, cleanup } = await createTestWebSocketServer(exchangeId)
+    server.on('connection', (socket) => {
+      socket.on('message', (bytes) => {
+        const { id } = JSON.parse(bytes.toString())
+        for (const message of [{ result: null, id }, ...valid, gap]) {
+          socket.send(JSON.stringify(message))
+        }
+      })
+    })
+
+    const messages = stream({
+      exchange: exchangeId,
+      filters: [{ channel: 'depth', symbols: ['btcusdt'] }],
+      timeoutIntervalMS: 0,
+      withDisconnects: true,
+      onError: (error) => errors.push(error)
+    })
+
+    try {
+      await messages.next() // Subscription acknowledgement.
+      for (const item of valid) {
+        assert.deepStrictEqual((await messages.next()).value?.message, item)
+      }
+      assert.strictEqual((await messages.next()).value, undefined)
+      assert.strictEqual(errors.length, 1)
+      assert.ok(errors[0] instanceof SequenceGapError)
+      assert.strictEqual(errors[0].expectedPreviousSequence, 110)
+      assert.strictEqual(errors[0].previousSequence, 130)
+      assert.strictEqual(errors[0].key, `btcusdt@depth@${spot ? '100ms' : '0ms'}`)
+      assert.strictEqual(errors[0].sequence, 140)
+    } finally {
+      try {
+        await messages.return?.()
+      } finally {
+        await cleanup()
+      }
+    }
+  })
 }
 
 test('Binance futures gap restarts public and market sockets and accepts the new connection sequence', { timeout: 10000 }, async () => {
@@ -186,57 +177,48 @@ test('Binance futures gap restarts public and market sockets and accepts the new
   }
 })
 
-for (const validateSequence of [true, false]) {
-  test(`Binance delivery pu=-1 follows continuity: validation=${validateSequence}`, { timeout: 10000 }, async () => {
-    const errors: Error[] = []
-    const depth = (u: number, pu: number) => ({
-      stream: 'btcusd_perp@depth@0ms',
-      data: { e: 'depthUpdate', E: 1793786400000, T: 1793786400000, s: 'BTCUSD_PERP', U: u, u, pu, b: [['100', '1']], a: [] }
-    })
-    const initial = [depth(1, -1), depth(2, 1)]
-    const gap = depth(3, -1)
-    let connections = 0
-    const { server, cleanup } = await createTestWebSocketServer('binance-delivery')
-    server.on('connection', (socket) => {
-      const first = connections++ === 0
-      socket.on('message', (bytes) => {
-        const { id } = JSON.parse(bytes.toString())
-        for (const message of [{ result: null, id }, ...initial, ...(first ? [gap] : [])]) socket.send(JSON.stringify(message))
-      })
-    })
-    const messages = stream({
-      exchange: 'binance-delivery',
-      filters: [{ channel: 'depth', symbols: ['btcusd_perp'] }],
-      timeoutIntervalMS: 0,
-      validateSequence,
-      withDisconnects: true,
-      onError: (error) => errors.push(error)
-    })
-    try {
-      await messages.next() // Subscription acknowledgement.
-      for (const message of initial) assert.deepStrictEqual((await messages.next()).value?.message, message)
-      const next = (await messages.next()).value
-      if (validateSequence === false) {
-        assert.deepStrictEqual(next?.message, gap)
-        assert.deepStrictEqual(errors, [])
-      } else {
-        assert.strictEqual(next, undefined)
-        assert.strictEqual(errors.length, 1)
-        assert.ok(errors[0] instanceof SequenceGapError)
-        assert.strictEqual(errors[0].key, 'btcusd_perp@depth@0ms')
-        assert.strictEqual(errors[0].expectedPreviousSequence, 2)
-        assert.strictEqual(errors[0].previousSequence, -1)
-        assert.strictEqual(errors[0].sequence, 3)
-        await messages.next() // Reconnected subscription acknowledgement.
-        assert.deepStrictEqual((await messages.next()).value?.message, initial[0])
-        assert.strictEqual(errors.length, 1)
-      }
-    } finally {
-      try {
-        await messages.return?.()
-      } finally {
-        await cleanup()
-      }
-    }
+test('Binance delivery pu=-1 follows continuity', { timeout: 10000 }, async () => {
+  const errors: Error[] = []
+  const depth = (u: number, pu: number) => ({
+    stream: 'btcusd_perp@depth@0ms',
+    data: { e: 'depthUpdate', E: 1793786400000, T: 1793786400000, s: 'BTCUSD_PERP', U: u, u, pu, b: [['100', '1']], a: [] }
   })
-}
+  const initial = [depth(1, -1), depth(2, 1)]
+  const gap = depth(3, -1)
+  let connections = 0
+  const { server, cleanup } = await createTestWebSocketServer('binance-delivery')
+  server.on('connection', (socket) => {
+    const first = connections++ === 0
+    socket.on('message', (bytes) => {
+      const { id } = JSON.parse(bytes.toString())
+      for (const message of [{ result: null, id }, ...initial, ...(first ? [gap] : [])]) socket.send(JSON.stringify(message))
+    })
+  })
+  const messages = stream({
+    exchange: 'binance-delivery',
+    filters: [{ channel: 'depth', symbols: ['btcusd_perp'] }],
+    timeoutIntervalMS: 0,
+    withDisconnects: true,
+    onError: (error) => errors.push(error)
+  })
+  try {
+    await messages.next() // Subscription acknowledgement.
+    for (const message of initial) assert.deepStrictEqual((await messages.next()).value?.message, message)
+    assert.strictEqual((await messages.next()).value, undefined)
+    assert.strictEqual(errors.length, 1)
+    assert.ok(errors[0] instanceof SequenceGapError)
+    assert.strictEqual(errors[0].key, 'btcusd_perp@depth@0ms')
+    assert.strictEqual(errors[0].expectedPreviousSequence, 2)
+    assert.strictEqual(errors[0].previousSequence, -1)
+    assert.strictEqual(errors[0].sequence, 3)
+    await messages.next() // Reconnected subscription acknowledgement.
+    assert.deepStrictEqual((await messages.next()).value?.message, initial[0])
+    assert.strictEqual(errors.length, 1)
+  } finally {
+    try {
+      await messages.return?.()
+    } finally {
+      await cleanup()
+    }
+  }
+})

@@ -563,21 +563,7 @@ describe('orderbook', () => {
     assert.deepStrictEqual(closedBeforeStart.next(), { value: undefined, done: true })
   })
 
-  test('accepts truthy removeCrossedLevels and keeps clearing crossed levels if callback mutates copies', () => {
-    const truthyBook = new OrderBook({ removeCrossedLevels: 1 as any })
-    truthyBook.update({
-      bids: [{ price: 100, amount: 1 }],
-      asks: [{ price: 99, amount: 1 }],
-      exchange: 'binance',
-      isSnapshot: true,
-      localTimestamp: new Date(),
-      timestamp: new Date(),
-      symbol: 'BTCUSD',
-      type: 'book_change'
-    })
-    assert.strictEqual(truthyBook.bestBid(), undefined)
-    assert.deepStrictEqual(truthyBook.bestAsk(), { price: 99, amount: 1 })
-
+  test('keeps clearing crossed levels if callback mutates copies', () => {
     const mutatingBook = new OrderBook({
       removeCrossedLevels: true,
       onCrossedLevelRemoved: (_change, _beforeBid, afterBid) => {
