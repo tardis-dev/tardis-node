@@ -14,7 +14,7 @@ const kucoinHttpOptions = {
 }
 
 export class KucoinFuturesRealTimeFeed extends MultiConnectionRealTimeFeedBase {
-  private _httpURL = 'https://api-futures.kucoin.com/api'
+  private _httpURL = 'https://api-futures.kucoin.com/api';
 
   protected *_getRealTimeFeeds(
     exchange: string,

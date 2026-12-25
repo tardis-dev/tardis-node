@@ -4,7 +4,7 @@ import { Filter } from '../types.ts'
 import { MultiConnectionRealTimeFeedBase, PoolingClientBase, RealTimeFeedBase, Sequence } from './realtimefeed.ts'
 
 export class WhiteBitRealTimeFeed extends MultiConnectionRealTimeFeedBase {
-  protected readonly httpURL: string = 'https://whitebit.com/api/v4/public'
+  protected readonly httpURL: string = 'https://whitebit.com/api/v4/public';
 
   protected *_getRealTimeFeeds(
     exchange: string,

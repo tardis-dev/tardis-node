@@ -11,7 +11,7 @@ export class PolymarketRealTimeFeed extends MultiConnectionRealTimeFeedBase {
     'new_market',
     'market_resolved'
   ])
-  private readonly sportsChannel = 'sport_result'
+  private readonly sportsChannel = 'sport_result';
 
   protected *_getRealTimeFeeds(
     exchange: string,
