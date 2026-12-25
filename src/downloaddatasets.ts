@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { debug } from './debug.ts'
 import { DatasetType } from './exchangedetails.ts'
 import { forEachConcurrent } from './foreachconcurrent.ts'
-import { addDays, doubleDigit, downloadDatasetFile, parseAsUTCDate, RequestSlots, sequence } from './handy.ts'
+import { addDays, batch, doubleDigit, downloadDatasetFile, parseAsUTCDate, RequestSlots, sequence } from './handy.ts'
 import { getOptions } from './options.ts'
 import { Exchange } from './types.ts'
 
@@ -70,9 +70,8 @@ export async function downloadDatasets(downloadDatasetsOptions: DownloadDatasets
     for (let i = 0; i < datasetsSymbols.length; i++) {
       if (!(await downloadSymbol(datasetsSymbols[i]))) continue
       // A redirect counts the whole file towards the transfer limit. Finish only this batch on error.
-      for (let start = i + 1; start < datasetsSymbols.length; start += concurrency) {
-        const batch = datasetsSymbols.slice(start, start + concurrency)
-        await forEachConcurrent(batch, batch.length, downloadSymbol)
+      for (const group of batch(datasetsSymbols.slice(i + 1), concurrency)) {
+        await forEachConcurrent(group, group.length, downloadSymbol)
       }
       break
     }
