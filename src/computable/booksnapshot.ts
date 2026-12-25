@@ -53,9 +53,9 @@ type GroupedView = {
   lastUpdateTimestamp: Date
   bids: Optional<BookPriceLevel>[]
   asks: Optional<BookPriceLevel>[]
-  // worst grouped price of a full side; changes beyond it cannot affect the view
-  bidBoundary: number | undefined
-  askBoundary: number | undefined
+  // number of populated buckets in bids/asks; when equal to levelCount, the last bucket price is the side boundary
+  bidCount: number
+  askCount: number
   // re-aggregation was deferred until the interval bucket closes
   needsRefresh: boolean
 }
@@ -237,8 +237,8 @@ function createViews(plan: GroupPlan): SnapshotView[] | undefined {
         lastUpdateTimestamp: DATE_MIN,
         bids: createEmptyLevels(spec.levelCount),
         asks: createEmptyLevels(spec.levelCount),
-        bidBoundary: undefined,
-        askBoundary: undefined,
+        bidCount: 0,
+        askCount: 0,
         needsRefresh: false
       }
     }
@@ -296,6 +296,139 @@ function getGroupedPrice(price: number, grouping: number, precisionFactor: numbe
     return Math.round(step * grouping * precisionFactor) / precisionFactor + 0
   }
   return groupedPrice + 0
+}
+
+function findGroupedSlotIndex(
+  groupedLevels: readonly Optional<BookPriceLevel>[],
+  activeCount: number,
+  targetPrice: number,
+  roundUp: boolean
+): number {
+  let low = 0
+  let high = activeCount
+  while (low < high) {
+    const middle = (low + high) >>> 1
+    const price = groupedLevels[middle].price!
+    if (price === targetPrice) {
+      return middle
+    }
+    if (roundUp ? price < targetPrice : price > targetPrice) {
+      low = middle + 1
+    } else {
+      high = middle
+    }
+  }
+  return -1
+}
+
+// Sums every raw level in `tree` that maps to `targetPrice` in exact tree order so floating-point results match a full scan bit for bit.
+function sumGroupedBucket(
+  tree: PriceLevelTree,
+  targetPrice: number,
+  grouping: number,
+  precisionFactor: number,
+  roundUp: boolean
+): number | undefined {
+  const pages = tree.pages
+  const pageCount = pages.length
+  if (pageCount === 0) {
+    return undefined
+  }
+
+  let lowPage = 0
+  let highPage = pageCount
+  while (lowPage < highPage) {
+    const middle = (lowPage + highPage) >>> 1
+    const prices = pages[middle].prices
+    const lastGrouped = getGroupedPrice(prices[prices.length - 1], grouping, precisionFactor, roundUp)
+    if (roundUp ? lastGrouped < targetPrice : lastGrouped > targetPrice) {
+      lowPage = middle + 1
+    } else {
+      highPage = middle
+    }
+  }
+
+  if (lowPage === pageCount) {
+    return undefined
+  }
+
+  let sum = 0
+  let found = false
+
+  const firstPage = pages[lowPage]
+  const firstPrices = firstPage.prices
+  const firstAmounts = firstPage.amounts
+  const firstLen = firstPrices.length
+  const firstStartGrouped = getGroupedPrice(firstPrices[0], grouping, precisionFactor, roundUp)
+  const firstEndGrouped =
+    firstLen === 1 ? firstStartGrouped : getGroupedPrice(firstPrices[firstLen - 1], grouping, precisionFactor, roundUp)
+
+  if (firstStartGrouped === targetPrice && firstEndGrouped === targetPrice) {
+    for (let i = 0; i < firstLen; i++) {
+      sum += firstAmounts[i]
+    }
+    found = true
+  } else {
+    let low = 0
+    let high = firstLen
+    while (low < high) {
+      const middle = (low + high) >>> 1
+      const grouped = getGroupedPrice(firstPrices[middle], grouping, precisionFactor, roundUp)
+      if (roundUp ? grouped < targetPrice : grouped > targetPrice) {
+        low = middle + 1
+      } else {
+        high = middle
+      }
+    }
+
+    if (firstEndGrouped === targetPrice) {
+      for (let i = low; i < firstLen; i++) {
+        sum += firstAmounts[i]
+      }
+      found = low < firstLen
+    } else {
+      for (let i = low; i < firstLen; i++) {
+        if (getGroupedPrice(firstPrices[i], grouping, precisionFactor, roundUp) !== targetPrice) {
+          return found ? sum : undefined
+        }
+        sum += firstAmounts[i]
+        found = true
+      }
+      return found ? sum : undefined
+    }
+  }
+
+  for (let pageIndex = lowPage + 1; pageIndex < pageCount; pageIndex++) {
+    const page = pages[pageIndex]
+    const prices = page.prices
+    const amounts = page.amounts
+    const len = prices.length
+    const startGrouped = getGroupedPrice(prices[0], grouping, precisionFactor, roundUp)
+    if (startGrouped !== targetPrice) {
+      break
+    }
+
+    const endGrouped = len === 1 ? startGrouped : getGroupedPrice(prices[len - 1], grouping, precisionFactor, roundUp)
+    if (endGrouped === targetPrice) {
+      for (let i = 0; i < len; i++) {
+        sum += amounts[i]
+      }
+      found = true
+      continue
+    }
+
+    sum += amounts[0]
+    found = true
+    for (let i = 1; i < len; i++) {
+      if (getGroupedPrice(prices[i], grouping, precisionFactor, roundUp) !== targetPrice) {
+        return sum
+      }
+      sum += amounts[i]
+    }
+    return sum
+  }
+
+  return found ? sum : undefined
 }
 
 function groupedSideMayHaveChanged(
@@ -551,25 +684,133 @@ class BookSnapshotGroup implements Computable<BookSnapshot> {
   private _updateGroupedView(bookChange: BookChange, view: GroupedView, forceFullScan: boolean) {
     const updateBothSides = forceFullScan || bookChange.isSnapshot
 
-    if (updateBothSides || groupedSideMayHaveChanged(bookChange.bids, view.bidBoundary, view.spec, false)) {
-      view.bidBoundary = this._aggregateSide(this._bidsTree, view.bids, false, view)
-    }
-    if (updateBothSides || groupedSideMayHaveChanged(bookChange.asks, view.askBoundary, view.spec, true)) {
-      view.askBoundary = this._aggregateSide(this._asksTree, view.asks, true, view)
-    }
+    view.bidCount = this._updateGroupedSide(this._bidsTree, view.bids, view.bidCount, false, bookChange.bids, view, updateBothSides)
+    view.askCount = this._updateGroupedSide(this._asksTree, view.asks, view.askCount, true, bookChange.asks, view, updateBothSides)
     view.needsRefresh = false
   }
 
-  // Re-aggregates one side into `groupedLevels`, marks the view changed when a level differs, and returns the side's boundary.
-  private _aggregateSide(tree: PriceLevelTree, groupedLevels: Optional<BookPriceLevel>[], roundUp: boolean, view: GroupedView) {
+  // Recomputes only touched existing grouped buckets when an incremental change stays within tracked buckets,
+  // falling back to a full side scan whenever buckets are inserted, emptied, or grouping is non-positive/non-finite.
+  private _updateGroupedSide(
+    tree: PriceLevelTree,
+    groupedLevels: Optional<BookPriceLevel>[],
+    activeCount: number,
+    roundUp: boolean,
+    changes: readonly BookPriceLevel[],
+    view: GroupedView,
+    forceFullScan: boolean
+  ): number {
     const spec = view.spec
     const levelCount = spec.levelCount
     if (levelCount === 0) {
-      return undefined
+      return 0
+    }
+    if (forceFullScan) {
+      return this._aggregateSide(tree, groupedLevels, roundUp, view)
+    }
+    if (changes.length === 0) {
+      return activeCount
     }
 
     const grouping = spec.grouping
     const precisionFactor = spec.groupingPrecisionFactor
+    const boundary = activeCount === levelCount ? groupedLevels[levelCount - 1].price : undefined
+
+    if (tree.pages.length <= 1 || Number.isFinite(grouping) === false || grouping <= 0) {
+      return groupedSideMayHaveChanged(changes, boundary, spec, roundUp)
+        ? this._aggregateSide(tree, groupedLevels, roundUp, view)
+        : activeCount
+    }
+
+    let firstDirtySlot = -1
+    let extraDirtySlots: number[] | undefined
+    const maxDirtySlots = activeCount > 4 ? activeCount >>> 1 : activeCount
+
+    for (let i = 0; i < changes.length; i++) {
+      const groupedPrice = getGroupedPrice(changes[i].price, grouping, precisionFactor, roundUp)
+      if (Number.isFinite(groupedPrice) === false) {
+        return this._aggregateSide(tree, groupedLevels, roundUp, view)
+      }
+      if (boundary !== undefined && (roundUp ? groupedPrice > boundary : groupedPrice < boundary)) {
+        continue
+      }
+
+      const slotIndex = findGroupedSlotIndex(groupedLevels, activeCount, groupedPrice, roundUp)
+      if (slotIndex === -1) {
+        return this._aggregateSide(tree, groupedLevels, roundUp, view)
+      }
+
+      if (firstDirtySlot === -1) {
+        firstDirtySlot = slotIndex
+      } else if (slotIndex !== firstDirtySlot) {
+        if (extraDirtySlots === undefined) {
+          extraDirtySlots = [slotIndex]
+        } else if (extraDirtySlots.includes(slotIndex) === false) {
+          extraDirtySlots.push(slotIndex)
+        }
+        if (1 + extraDirtySlots.length > maxDirtySlots) {
+          return this._aggregateSide(tree, groupedLevels, roundUp, view)
+        }
+      }
+    }
+
+    if (firstDirtySlot === -1) {
+      return activeCount
+    }
+
+    if (extraDirtySlots === undefined) {
+      const existing = groupedLevels[firstDirtySlot]
+      const newAmount = sumGroupedBucket(tree, existing.price!, grouping, precisionFactor, roundUp)
+      if (newAmount === undefined || newAmount <= 0) {
+        return this._aggregateSide(tree, groupedLevels, roundUp, view)
+      }
+      if (existing.amount !== newAmount) {
+        groupedLevels[firstDirtySlot] = { price: existing.price, amount: newAmount }
+        view.bookChanged = true
+      }
+      return activeCount
+    }
+
+    const newAmounts = new Array<number>(1 + extraDirtySlots.length)
+    const firstAmount = sumGroupedBucket(tree, groupedLevels[firstDirtySlot].price!, grouping, precisionFactor, roundUp)
+    if (firstAmount === undefined || firstAmount <= 0) {
+      return this._aggregateSide(tree, groupedLevels, roundUp, view)
+    }
+    newAmounts[0] = firstAmount
+
+    for (let i = 0; i < extraDirtySlots.length; i++) {
+      const amount = sumGroupedBucket(tree, groupedLevels[extraDirtySlots[i]].price!, grouping, precisionFactor, roundUp)
+      if (amount === undefined || amount <= 0) {
+        return this._aggregateSide(tree, groupedLevels, roundUp, view)
+      }
+      newAmounts[i + 1] = amount
+    }
+
+    if (groupedLevels[firstDirtySlot].amount !== newAmounts[0]) {
+      groupedLevels[firstDirtySlot] = { price: groupedLevels[firstDirtySlot].price, amount: newAmounts[0] }
+      view.bookChanged = true
+    }
+    for (let i = 0; i < extraDirtySlots.length; i++) {
+      const slotIndex = extraDirtySlots[i]
+      if (groupedLevels[slotIndex].amount !== newAmounts[i + 1]) {
+        groupedLevels[slotIndex] = { price: groupedLevels[slotIndex].price, amount: newAmounts[i + 1] }
+        view.bookChanged = true
+      }
+    }
+    return activeCount
+  }
+
+  // Re-aggregates one side into `groupedLevels`, marks the view changed when a level differs, and returns the populated bucket count.
+  private _aggregateSide(tree: PriceLevelTree, groupedLevels: Optional<BookPriceLevel>[], roundUp: boolean, view: GroupedView): number {
+    const spec = view.spec
+    const levelCount = spec.levelCount
+    if (levelCount === 0) {
+      return 0
+    }
+
+    const grouping = spec.grouping
+    const precisionFactor = spec.groupingPrecisionFactor
+    const monotonic = Number.isFinite(grouping) && grouping > 0
     let currentGroupedPrice: number | undefined = undefined
     let aggregatedAmount = 0
     let currentDepth = 0
@@ -577,8 +818,38 @@ class BookSnapshotGroup implements Computable<BookSnapshot> {
     for (const page of tree.pages) {
       const prices = page.prices
       const amounts = page.amounts
+      const len = prices.length
 
-      for (let pageLevelIndex = 0; pageLevelIndex < prices.length; pageLevelIndex++) {
+      if (monotonic && len > 2) {
+        const firstGrouped = getGroupedPrice(prices[0], grouping, precisionFactor, roundUp)
+        const lastGrouped = getGroupedPrice(prices[len - 1], grouping, precisionFactor, roundUp)
+        if (firstGrouped === lastGrouped) {
+          if (currentGroupedPrice === undefined) {
+            currentGroupedPrice = firstGrouped
+          } else if (currentGroupedPrice !== firstGrouped) {
+            const existing = groupedLevels[currentDepth]
+            if (existing.amount !== aggregatedAmount || existing.price !== currentGroupedPrice) {
+              groupedLevels[currentDepth] = { price: currentGroupedPrice, amount: aggregatedAmount }
+              view.bookChanged = true
+            }
+
+            currentDepth++
+            if (currentDepth === levelCount) {
+              return currentDepth
+            }
+
+            currentGroupedPrice = firstGrouped
+            aggregatedAmount = 0
+          }
+
+          for (let pageLevelIndex = 0; pageLevelIndex < len; pageLevelIndex++) {
+            aggregatedAmount += amounts[pageLevelIndex]
+          }
+          continue
+        }
+      }
+
+      for (let pageLevelIndex = 0; pageLevelIndex < len; pageLevelIndex++) {
         const groupedPrice = getGroupedPrice(prices[pageLevelIndex], grouping, precisionFactor, roundUp)
 
         if (currentGroupedPrice === undefined) {
@@ -594,7 +865,7 @@ class BookSnapshotGroup implements Computable<BookSnapshot> {
 
           currentDepth++
           if (currentDepth === levelCount) {
-            return currentGroupedPrice
+            return currentDepth
           }
 
           currentGroupedPrice = groupedPrice
@@ -622,7 +893,7 @@ class BookSnapshotGroup implements Computable<BookSnapshot> {
       }
     }
 
-    return currentDepth === levelCount ? currentGroupedPrice : undefined
+    return currentDepth
   }
 
   private _buildUngroupedSnapshot(bookChange: BookChange, spec: ViewSpec, timestamp: Date): BookSnapshot {

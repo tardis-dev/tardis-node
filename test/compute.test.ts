@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test'
 import { assert, snapshot } from './assertions.ts'
-import { compute, computeBookSnapshots, computeTradeBars } from '../dist/index.js'
+import { compute, computeBookSnapshots, computeTradeBars, OrderBook } from '../dist/index.js'
 import type { BookChange, Trade, Disconnect } from '../dist/index.js'
 
 const createBookChange = (bids: BookChange['bids'], asks: BookChange['asks'], isSnapshot = false): BookChange => ({
@@ -1097,6 +1097,186 @@ describe('compute(messages, types)', () => {
     assert.strictEqual(computedSnapshots.length, 1)
     assert.strictEqual(computedSnapshots[0].depth, 1)
     assert.strictEqual(computedSnapshots[0].bids.length, 1)
+  })
+
+  test('matches naive grouped aggregation bit-for-bit across deep multi-page books, depletions, refills, and fractional groupings', async () => {
+    const emptyLevel = { price: undefined, amount: undefined }
+    const refGroupPrice = (price: number, grouping: number, roundUp: boolean) => {
+      const decimals = String(grouping).includes('.') ? String(grouping).split('.')[1].length : 0
+      const factor = Math.pow(10, decimals)
+      let step = Math.round(price / grouping)
+      const grouped = Math.round(step * grouping * factor) / factor
+      if (roundUp ? grouped < price : grouped > price) {
+        step += roundUp ? 1 : -1
+        return Math.round(step * grouping * factor) / factor + 0
+      }
+      return grouped + 0
+    }
+    const refAggregate = (entries: Iterable<{ price: number; amount: number }>, depth: number, grouping: number, roundUp: boolean) => {
+      const levels: { price: number | undefined; amount: number | undefined }[] = []
+      let curPrice: number | undefined
+      let curAmount = 0
+      for (const { price, amount } of entries) {
+        const gp = refGroupPrice(price, grouping, roundUp)
+        if (curPrice === undefined) {
+          curPrice = gp
+        }
+        if (curPrice !== gp) {
+          levels.push({ price: curPrice, amount: curAmount })
+          if (levels.length === depth) {
+            return levels
+          }
+          curPrice = gp
+          curAmount = 0
+        }
+        curAmount += amount
+      }
+      if (levels.length < depth && curAmount > 0) {
+        levels.push({ price: curPrice, amount: curAmount })
+      }
+      while (levels.length < depth) {
+        levels.push(emptyLevel)
+      }
+      return levels
+    }
+
+    let seed = 0x5eed1234
+    const nextRand = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+      return seed
+    }
+
+    const initialBids: BookChange['bids'] = []
+    const initialAsks: BookChange['asks'] = []
+    // Populate 600 levels per side (~10 PriceLevelTree pages each) spanning multiple homogeneous pages per bucket
+    for (let i = 0; i < 600; i++) {
+      const bp = Number((1000 - i * 0.1).toFixed(1))
+      const ap = Number((1000.1 + i * 0.1).toFixed(1))
+      const ba = 0.1 + (nextRand() % 50) * 0.13
+      const aa = 0.1 + (nextRand() % 50) * 0.13
+      initialBids.push({ price: bp, amount: ba })
+      initialAsks.push({ price: ap, amount: aa })
+    }
+
+    const changes: BookChange[] = [
+      { ...createBookChange(initialBids, initialAsks, true), timestamp: new Date(0), localTimestamp: new Date(0) }
+    ]
+
+    for (let step = 1; step <= 260; step++) {
+      const ts = new Date(step * 10)
+      const bids: BookChange['bids'] = []
+      const asks: BookChange['asks'] = []
+
+      if (step === 60) {
+        // Deplete an entire tracked bid bucket [990..999.9] to force refill from deeper pages
+        for (let i = 0; i < 100; i++) {
+          bids.push({ price: Number((999.9 - i * 0.1).toFixed(1)), amount: 0 })
+        }
+      } else if (step === 90) {
+        // Re-insert a brand new best bid inside the previously emptied top bucket
+        bids.push({ price: 999.7, amount: 3.7 })
+      } else if (step === 120) {
+        // Two raw updates in the same bucket whose delta nets to exact 0 (must not emit spurious change)
+        bids.push({ price: 985.2, amount: 1.5 }, { price: 985.3, amount: 1.5 })
+      } else if (step === 121) {
+        bids.push({ price: 985.2, amount: 2.0 }, { price: 985.3, amount: 1.0 })
+      } else if (step === 150) {
+        // Crossed bid removing several ask levels
+        bids.push({ price: 1005.5, amount: 4.2 })
+      } else if (step === 200) {
+        // Mid-stream snapshot reset to a sparse 2-level book
+        changes.push({
+          ...createBookChange(
+            [
+              { price: 500.4, amount: 1.25 },
+              { price: 490.2, amount: 2.5 }
+            ],
+            [
+              { price: 501.1, amount: 3.75 },
+              { price: 511.9, amount: 4.1 }
+            ],
+            true
+          ),
+          timestamp: ts,
+          localTimestamp: ts
+        })
+        continue
+      } else {
+        // Mix of single-bucket, multi-bucket, delete, and out-of-boundary updates
+        const count = 1 + (nextRand() % 4)
+        for (let k = 0; k < count; k++) {
+          const isBid = (nextRand() & 1) === 0
+          const offset = nextRand() % 600
+          const price = isBid ? Number((1000 - offset * 0.1).toFixed(1)) : Number((1000.1 + offset * 0.1).toFixed(1))
+          const amount = nextRand() % 7 === 0 ? 0 : 0.1 + (nextRand() % 80) * 0.07
+          if (isBid) {
+            bids.push({ price, amount })
+          } else {
+            asks.push({ price, amount })
+          }
+        }
+      }
+
+      changes.push({ ...createBookChange(bids, asks, false), timestamp: ts, localTimestamp: ts })
+    }
+
+    const specs = [
+      { name: 'g05_d5', depth: 5, grouping: 0.5, interval: 0, removeCrossedLevels: true },
+      { name: 'g10_d8', depth: 8, grouping: 10, interval: 0, removeCrossedLevels: true },
+      { name: 'g25_d4', depth: 4, grouping: 25, interval: 0, removeCrossedLevels: true }
+    ]
+
+    const actualByName = new Map<string, { ts: number; bids: any[]; asks: any[] }[]>()
+    for (const s of specs) {
+      actualByName.set(s.name, [])
+    }
+
+    const stream = async function* (): AsyncIterableIterator<BookChange> {
+      for (const change of changes) {
+        yield change
+      }
+    }
+
+    for await (const msg of compute(stream(), ...specs.map((s) => computeBookSnapshots(s)))) {
+      if (msg.type === 'book_snapshot') {
+        actualByName.get(msg.name)!.push({ ts: msg.timestamp.valueOf(), bids: msg.bids, asks: msg.asks })
+      }
+    }
+
+    // Independent reference simulation using OrderBook + naive full-book grouping
+    const refBook = new OrderBook({ removeCrossedLevels: true })
+    const prevByName = new Map<string, { bids: any[]; asks: any[] }>()
+    const expectedByName = new Map<string, { ts: number; bids: any[]; asks: any[] }[]>()
+    for (const s of specs) {
+      expectedByName.set(s.name, [])
+    }
+
+    for (const change of changes) {
+      refBook.update(change)
+
+      for (const s of specs) {
+        const nextBids = refAggregate(refBook.bids(), s.depth, s.grouping, false)
+        const nextAsks = refAggregate(refBook.asks(), s.depth, s.grouping, true)
+        const prev = prevByName.get(s.name)
+        const differs =
+          prev === undefined ||
+          nextBids.some((l, idx) => l.price !== prev.bids[idx].price || l.amount !== prev.bids[idx].amount) ||
+          nextAsks.some((l, idx) => l.price !== prev.asks[idx].price || l.amount !== prev.asks[idx].amount)
+        if (differs) {
+          prevByName.set(s.name, { bids: nextBids, asks: nextAsks })
+          expectedByName.get(s.name)!.push({ ts: change.timestamp.valueOf(), bids: nextBids, asks: nextAsks })
+        }
+      }
+    }
+
+    for (const s of specs) {
+      const actual = actualByName.get(s.name)!
+      const expected = expectedByName.get(s.name)!
+      assert.strictEqual(actual.length, expected.length, `${s.name}: snapshot count mismatch`)
+      for (let i = 0; i < expected.length; i++) {
+        assert.deepStrictEqual(actual[i], expected[i], `${s.name}: snapshot #${i} mismatch`)
+      }
+    }
   })
 })
 
