@@ -104,6 +104,135 @@ test('follows one download redirect without forwarding authorization to another 
   }
 })
 
+test(
+  'reuses keep-alive sockets across consecutive 302 redirects with empty and small bodies while stripping cross-origin authorization',
+  { timeout: 5000 },
+  async () => {
+    const sourceSockets = new Set<unknown>()
+    const targetSockets = new Set<unknown>()
+    const sourceAuthorizations: (string | undefined)[] = []
+    const targetAuthorizations: (string | undefined)[] = []
+
+    const target = await startServer((request, response) => {
+      targetSockets.add(request.socket)
+      targetAuthorizations.push(request.headers.authorization)
+      response.writeHead(200).end(`payload:${request.url}`)
+    })
+    const source = await startServer((request, response) => {
+      sourceSockets.add(request.socket)
+      sourceAuthorizations.push(request.headers.authorization)
+      const location = `${target.url}${request.url}`
+      if (request.url === '/small-cl') {
+        const body = 'Found. Redirecting to storage.'
+        response.writeHead(302, { Location: location, 'Content-Length': String(Buffer.byteLength(body)) }).end(body)
+        return
+      }
+      if (request.url === '/small-chunked') {
+        response.writeHead(302, { Location: location, 'Transfer-Encoding': 'chunked' })
+        response.write('Found. ')
+        response.end('Redirecting.')
+        return
+      }
+      response.writeHead(302, { Location: location }).end()
+    })
+    const tempDir = mkdtempSync(path.join(os.tmpdir(), 'tardis-node-http-'))
+
+    try {
+      const paths = ['/empty-1', '/small-cl', '/small-chunked', '/empty-2']
+      for (const [index, requestPath] of paths.entries()) {
+        const downloadPath = path.join(tempDir, `data-${index}.bin`)
+        await download({ url: `${source.url}${requestPath}`, downloadPath, userAgent: 'tardis-node-test', apiKey: 'secret' })
+        assert.strictEqual(readFileSync(downloadPath, 'utf8'), `payload:${requestPath}`)
+      }
+
+      assert.strictEqual(sourceSockets.size, 1)
+      assert.strictEqual(targetSockets.size, 1)
+      assert.deepStrictEqual(sourceAuthorizations, ['Bearer secret', 'Bearer secret', 'Bearer secret', 'Bearer secret'])
+      assert.deepStrictEqual(targetAuthorizations, [undefined, undefined, undefined, undefined])
+    } finally {
+      rmSync(tempDir, { force: true, recursive: true })
+      await source.close()
+      await target.close()
+    }
+  }
+)
+
+test('reuses a keep-alive socket across a same-origin 302 redirect while keeping authorization', { timeout: 5000 }, async () => {
+  const sockets = new Set<unknown>()
+  const authorizations: (string | undefined)[] = []
+  const server = await startServer((request, response) => {
+    sockets.add(request.socket)
+    authorizations.push(request.headers.authorization)
+    if (request.url === '/redirect') {
+      response.writeHead(302, { Location: '/data' }).end('Moved')
+      return
+    }
+    response.writeHead(200).end('same-origin data')
+  })
+  const tempDir = mkdtempSync(path.join(os.tmpdir(), 'tardis-node-http-'))
+  const downloadPath = path.join(tempDir, 'data.bin')
+
+  try {
+    await download({ url: `${server.url}/redirect`, downloadPath, userAgent: 'tardis-node-test', apiKey: 'secret' })
+
+    assert.strictEqual(readFileSync(downloadPath, 'utf8'), 'same-origin data')
+    assert.strictEqual(sockets.size, 1)
+    assert.deepStrictEqual(authorizations, ['Bearer secret', 'Bearer secret'])
+  } finally {
+    rmSync(tempDir, { force: true, recursive: true })
+    await server.close()
+  }
+})
+
+test('destroys oversized or stalled 302 bodies without reusing or leaking sockets', { timeout: 10_000 }, async () => {
+  const oversizedBody = Buffer.alloc(256 * 1024, 'x')
+  const sourceSockets: unknown[] = []
+  const targetAuthorizations: (string | undefined)[] = []
+  const target = await startServer((request, response) => {
+    targetAuthorizations.push(request.headers.authorization)
+    response.writeHead(200).end(`ok:${request.url}`)
+  })
+  const source = await startServer((request, response) => {
+    sourceSockets.push(request.socket)
+    if (request.url === '/huge-cl') {
+      response.writeHead(302, { Location: `${target.url}/huge-cl`, 'Content-Length': String(oversizedBody.length) })
+      response.end(oversizedBody)
+      return
+    }
+    if (request.url === '/stalled-chunked') {
+      response.writeHead(302, { Location: `${target.url}/stalled-chunked`, 'Transfer-Encoding': 'chunked' })
+      response.write('partial')
+      return
+    }
+    response.writeHead(302, { Location: `${target.url}${request.url}` }).end()
+  })
+  const tempDir = mkdtempSync(path.join(os.tmpdir(), 'tardis-node-http-'))
+
+  try {
+    for (const [index, requestPath] of ['/huge-cl', '/after-huge', '/stalled-chunked', '/after-stalled'].entries()) {
+      const downloadPath = path.join(tempDir, `large-${index}.bin`)
+      await download({
+        url: `${source.url}${requestPath}`,
+        downloadPath,
+        userAgent: 'tardis-node-test',
+        apiKey: 'secret',
+        attemptTimeoutMS: 200
+      })
+      assert.strictEqual(readFileSync(downloadPath, 'utf8'), `ok:${requestPath}`)
+    }
+
+    // Both destroyed redirect responses must drop their connections instead of returning them to the keep-alive pool.
+    assert.ok(sourceSockets[0] !== sourceSockets[1], 'expected oversized redirect to drop its connection')
+    assert.ok(sourceSockets[1] === sourceSockets[2], 'expected drained redirect to reuse its connection')
+    assert.ok(sourceSockets[2] !== sourceSockets[3], 'expected stalled redirect to drop its connection')
+    assert.deepStrictEqual(targetAuthorizations, [undefined, undefined, undefined, undefined])
+  } finally {
+    rmSync(tempDir, { force: true, recursive: true })
+    await source.close()
+    await target.close()
+  }
+})
+
 test('stores zstd responses with the standard zst extension', async () => {
   const server = await startServer((_request, response) => {
     response.writeHead(200, { 'Content-Encoding': 'zstd' }).end('payload')
