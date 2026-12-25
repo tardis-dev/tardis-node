@@ -1,77 +1,66 @@
 import { closeIterator, isManagedRealTimeIterator, mergeRealTime } from './realtimeiterator.ts'
 
-type NextMessageResultWithIndex = {
-  index: number
-  result: IteratorResult<Combinable, Combinable>
-}
-
 type Combinable = { localTimestamp: Date }
-
-const DATE_MAX = new Date(8640000000000000)
+type Head = { index: number; message: Combinable }
 
 type OffsetMS = number | ((message: Combinable) => number)
 type IteratorPayload = AsyncIterableIterator<Combinable>[] | { stream: AsyncIterableIterator<Combinable>; offsetMS: OffsetMS }[]
+const streamsWithOffsets = new WeakSet<AsyncIterableIterator<Combinable>>()
+
+function canShiftTime(source: IteratorPayload[number]): boolean {
+  if ('offsetMS' in source) return source.offsetMS !== 0 || streamsWithOffsets.has(source.stream)
+  return streamsWithOffsets.has(source)
+}
+
 type CombinedMessage<T> = T extends AsyncIterableIterator<infer U>[]
   ? U
   : T extends { stream: AsyncIterableIterator<infer U> }[]
     ? U
     : never
 
-async function nextWithIndex(
-  iterator: AsyncIterableIterator<Combinable> | { stream: AsyncIterableIterator<Combinable>; offsetMS: OffsetMS },
-  index: number
-): Promise<NextMessageResultWithIndex> {
+async function nextHead(iterator: IteratorPayload[number], index: number): Promise<Head | undefined> {
+  const result = await ('offsetMS' in iterator ? iterator.stream : iterator).next()
+  if (result.done) {
+    return
+  }
+
+  const message = result.value
   if ('offsetMS' in iterator) {
-    const result = await iterator.stream.next()
-
-    if (!result.done) {
-      const offsetMS = typeof iterator.offsetMS === 'function' ? iterator.offsetMS(result.value) : iterator.offsetMS
-
-      if (offsetMS !== 0) {
-        result.value.localTimestamp.setUTCMilliseconds(result.value.localTimestamp.getUTCMilliseconds() + offsetMS)
-      }
-    }
-
-    return {
-      result,
-      index
-    }
-  } else {
-    const result = await iterator.next()
-
-    return {
-      result,
-      index
+    const offsetMS = typeof iterator.offsetMS === 'function' ? iterator.offsetMS(message) : iterator.offsetMS
+    if (offsetMS !== 0) {
+      message.localTimestamp.setUTCMilliseconds(message.localTimestamp.getUTCMilliseconds() + offsetMS)
     }
   }
+
+  return { index, message }
 }
 
-function findOldestResult(oldest: NextMessageResultWithIndex, current: NextMessageResultWithIndex) {
-  if (oldest.result.done) {
-    return oldest
-  }
+function earlier(a: Head, b: Head) {
+  const left = a.message.localTimestamp
+  const right = b.message.localTimestamp
+  return (left.valueOf() - right.valueOf() || (left.μs || 0) - (right.μs || 0) || a.index - b.index) < 0
+}
 
-  if (current.result.done) {
-    return current
-  }
-
-  const currentTimestamp = current.result.value.localTimestamp.valueOf()
-  const oldestTimestamp = oldest.result.value.localTimestamp.valueOf()
-
-  if (currentTimestamp < oldestTimestamp) {
-    return current
-  }
-
-  if (currentTimestamp === oldestTimestamp) {
-    const currentTimestampMicroSeconds = current.result.value.localTimestamp.μs || 0
-    const oldestTimestampMicroSeconds = oldest.result.value.localTimestamp.μs || 0
-
-    if (currentTimestampMicroSeconds < oldestTimestampMicroSeconds) {
-      return current
+function siftDown(heap: Head[], parent: number) {
+  const head = heap[parent]
+  while (2 * parent + 1 < heap.length) {
+    let child = 2 * parent + 1
+    if (child + 1 < heap.length && earlier(heap[child + 1], heap[child])) {
+      child++
     }
+    if (!earlier(heap[child], head)) {
+      break
+    }
+    heap[parent] = heap[child]
+    parent = child
   }
+  heap[parent] = head
+}
 
-  return oldest
+function heapify(heap: Head[]) {
+  for (let i = Math.floor(heap.length / 2) - 1; i >= 0; i--) {
+    siftDown(heap, i)
+  }
 }
 
 // combines multiple iterators from for example multiple exchanges
@@ -87,47 +76,30 @@ export function combine<T extends IteratorPayload>(...iteratorsPayload: T): Asyn
     return mergeRealTime(iterators) as AsyncIterableIterator<CombinedMessage<T>>
   }
 
-  return combineHistorical(iteratorsPayload) as AsyncIterableIterator<CombinedMessage<T>>
+  const combined = combineHistorical(iteratorsPayload)
+  if (iteratorsPayload.some(canShiftTime)) streamsWithOffsets.add(combined)
+  return combined as AsyncIterableIterator<CombinedMessage<T>>
 }
 
-async function* combineHistorical(
-  iterators: AsyncIterableIterator<Combinable>[] | { stream: AsyncIterableIterator<Combinable>; offsetMS: OffsetMS }[]
-) {
-  if (iterators.length === 0) {
-    return
-  }
-
+async function* combineHistorical(iterators: IteratorPayload) {
   try {
-    // wait for all results to resolve
-    const results = await Promise.all(iterators.map(nextWithIndex))
-    let aliveIteratorsCount = results.length
-    do {
-      // if we're dealing with historical data replay
-      // and need to return combined messages iterable sorted by local timestamp in ascending order
+    const heap = (await Promise.all(iterators.map(nextHead))).filter((head) => head !== undefined)
+    heapify(heap)
 
-      // find resolved one that is the 'oldest'
-      const oldestResult = results.reduce(findOldestResult, results[0])
-      const { result, index } = oldestResult
+    while (heap.length > 0) {
+      const { index, message } = heap[0]
+      yield message
 
-      if (result.done) {
-        aliveIteratorsCount--
-
-        // we don't want finished iterators to every be considered 'oldest' again
-        // hence provide them with result that has local timestamp set to DATE_MAX
-        // and that is not done
-
-        results[index].result = {
-          done: false,
-          value: {
-            localTimestamp: DATE_MAX
-          }
-        }
-      } else {
-        // yield oldest value and replace with next value from iterable for given index
-        yield result.value
-        results[index] = await nextWithIndex(iterators[index], index)
+      // When a stream ends, fill its slot with the last active head.
+      const source = iterators[index]
+      const replacement = (await nextHead(source, index)) ?? heap.pop()!
+      if (heap.length > 0) {
+        heap[0] = replacement
+        // Even a nested combine can shift a Date shared with another pending message.
+        if (canShiftTime(source)) heapify(heap)
+        else siftDown(heap, 0)
       }
-    } while (aliveIteratorsCount > 0)
+    }
   } finally {
     await Promise.all(iterators.map((iterator) => closeIterator('stream' in iterator ? iterator.stream : iterator)))
   }
