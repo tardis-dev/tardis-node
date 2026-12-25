@@ -90,7 +90,7 @@ describe('downloadDatasets', () => {
       init({ datasetsEndpoint: api.url })
       const symbols = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE']
       writeFileSync(path.join(tempDir, 'deribit_trades_2024-01-01_BTC.csv.gz'), 'cached')
-      await downloadDatasets({ ...LIVE_DATASET, symbols, concurrency: 2, downloadDir: tempDir })
+      await downloadDatasets({ ...LIVE_DATASET, symbols, concurrentSymbols: true, concurrency: 2, downloadDir: tempDir })
       assert.strictEqual(timedOut, false)
       assert.strictEqual(requests[0], 'ETH.csv.gz')
       assert.strictEqual(requests.length, 4)
@@ -138,10 +138,38 @@ describe('downloadDatasets', () => {
     try {
       init({ datasetsEndpoint: api.url })
       writeFileSync(path.join(tempDir, 'deribit_trades_2024-01-01_BTC.csv.gz'), 'cached')
-      await assert.rejects(downloadDatasets({ ...LIVE_DATASET, symbols: ['BTC', 'ETH', 'SOL', 'XRP'], downloadDir: tempDir }), {
-        status: 401
-      })
+      await assert.rejects(
+        downloadDatasets({ ...LIVE_DATASET, symbols: ['BTC', 'ETH', 'SOL', 'XRP'], concurrentSymbols: true, downloadDir: tempDir }),
+        {
+          status: 401
+        }
+      )
       assert.strictEqual(requests, 1)
+    } finally {
+      init()
+      rmSync(tempDir, { force: true, recursive: true })
+      await api.close()
+    }
+  })
+
+  test('stops at a denied symbol by default and finishes only the current batch when opted in', async () => {
+    const tempDir = createTempDir()
+    const requests: string[] = []
+    const api = await listen((request, response) => {
+      const file = path.basename(request.url!)
+      requests.push(file)
+      if (file === 'ETH.csv.gz') response.writeHead(403).end()
+      else response.end(file)
+    })
+    try {
+      init({ datasetsEndpoint: api.url })
+      const options = { ...LIVE_DATASET, symbols: ['BTC', 'ETH', 'SOL', 'XRP'], concurrency: 2, downloadDir: tempDir }
+      await assert.rejects(downloadDatasets(options), { status: 403 })
+      assert.deepStrictEqual(requests, ['BTC.csv.gz', 'ETH.csv.gz'])
+      requests.length = 0
+      await assert.rejects(downloadDatasets({ ...options, concurrentSymbols: true, skipIfExists: false }), { status: 403 })
+      assert.deepStrictEqual(requests.sort(), ['BTC.csv.gz', 'ETH.csv.gz', 'SOL.csv.gz'])
+      assert.strictEqual(readFileSync(path.join(tempDir, 'deribit_trades_2024-01-01_SOL.csv.gz'), 'utf8'), 'SOL.csv.gz')
     } finally {
       init()
       rmSync(tempDir, { force: true, recursive: true })

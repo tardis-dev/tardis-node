@@ -57,24 +57,24 @@ export async function downloadDatasets(downloadDatasetsOptions: DownloadDatasets
 
   // Custom names and symbols that sanitize to the same filename need ordered writes.
   if (
+    downloadDatasetsOptions.concurrentSymbols &&
     concurrency > 1 &&
     datasetsSymbols.length > 2 &&
     daysCountToFetch === 1 &&
     dataTypes.length === 1 &&
     getFilename === getFilenameDefault &&
-    new Set(datasetsSymbols.values().map((symbol) => sanitizeForFilename(symbol).normalize())).size === datasetsSymbols.length
+    new Set(datasetsSymbols.map((symbol) => sanitizeForFilename(symbol).normalize())).size === datasetsSymbols.length
   ) {
-    const downloadSymbol = (index: number) => download(datasetsSymbols[index], dataTypes[0], startDate)
+    const downloadSymbol = (symbol: string) => download(symbol, dataTypes[0], startDate)
     // Check access with the first missing file before starting the rest.
     for (let i = 0; i < datasetsSymbols.length; i++) {
-      if (await downloadSymbol(i)) {
-        await forEachConcurrent(
-          sequence(datasetsSymbols.length, i + 1),
-          Math.min(concurrency, datasetsSymbols.length - i - 1),
-          downloadSymbol
-        )
-        break
+      if (!(await downloadSymbol(datasetsSymbols[i]))) continue
+      // A redirect counts the whole file towards the transfer limit. Finish only this batch on error.
+      for (let start = i + 1; start < datasetsSymbols.length; start += concurrency) {
+        const batch = datasetsSymbols.slice(start, start + concurrency)
+        await forEachConcurrent(batch, batch.length, downloadSymbol)
       }
+      break
     }
     return
   }
@@ -201,4 +201,6 @@ type DownloadDatasetsOptions = {
   skipIfExists?: boolean
   verifyMd5?: boolean
   concurrency?: number
+  /** Download distinct, default-named symbols in batches for one day and one data type. Off by default. */
+  concurrentSymbols?: boolean
 }
