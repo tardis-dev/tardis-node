@@ -3,7 +3,7 @@ import { createReadStream, createWriteStream, mkdirSync, rmSync } from 'node:fs'
 import { rename } from 'node:fs/promises'
 import { Agent as HttpAgent, request as httpRequest, type IncomingMessage } from 'node:http'
 import { Agent as HttpsAgent, request as httpsRequest, type RequestOptions } from 'node:https'
-import { pipeline } from 'node:stream/promises'
+import { finished, pipeline } from 'node:stream/promises'
 import path from 'path'
 import { debug } from './debug.ts'
 import { forEachConcurrent } from './foreachconcurrent.ts'
@@ -516,6 +516,9 @@ function sendHttpRequest(url: string | URL, options: RequestOptions, body?: stri
   })
 }
 
+const MAX_REDIRECT_BODY_BYTES = 64 * 1024
+const REDIRECT_DRAIN_TIMEOUT_MS = 1000
+
 async function openDownloadResponse(url: string, options: DownloadRequestOptions) {
   const response = await sendHttpRequest(url, options)
   const statusCode = response.statusCode ?? 0
@@ -524,7 +527,15 @@ async function openDownloadResponse(url: string, options: DownloadRequestOptions
     return { response }
   }
 
-  response.destroy()
+  // Keep a no-op error listener on the discarded redirect response so late resets after destroy never crash.
+  response.on('error', () => {})
+  if (Number(response.headers['content-length']) > MAX_REDIRECT_BODY_BYTES) {
+    response.destroy()
+  } else {
+    await finished(response.resume(), { signal: AbortSignal.timeout(Math.min(options.timeout, REDIRECT_DRAIN_TIMEOUT_MS)) }).catch(() => {
+      response.destroy()
+    })
+  }
   const sourceUrl = new URL(url)
   const redirectUrl = new URL(location, sourceUrl)
   const headers: Record<string, string> = { ...options.headers }
@@ -648,9 +659,25 @@ export async function download({
   )
 }
 
+const MAX_RETRY_AFTER_MS = 300 * ONE_SEC_IN_MS
+
+function isNonRetryableDownloadError(error: unknown) {
+  const unsupportedDataFeedEncoding = error instanceof Error && error.message.startsWith('Unsupported data feed content encoding')
+  const nonRetryableHttpError =
+    error instanceof HttpError &&
+    ((error.status === 400 && error.message.includes('ISO 8601 format') === false) ||
+      error.status === 401 ||
+      error.status === 403 ||
+      error.status === 404 ||
+      error.status === 416)
+  const retryAfterMS = error instanceof HttpError && error.status === 429 ? error.retryAfterMS : undefined
+  const retryAfterTooLong = retryAfterMS !== undefined && retryAfterMS > MAX_RETRY_AFTER_MS
+
+  return unsupportedDataFeedEncoding || error instanceof DatasetMismatchError || nonRetryableHttpError || retryAfterTooLong
+}
+
 async function withDownloadRetries<T>(url: string, downloadPath: string, attempt: (attemptUrl: string) => Promise<T>) {
   const MAX_ATTEMPTS = 30
-  const MAX_RETRY_AFTER_MS = 300 * ONE_SEC_IN_MS
   let attempts = 0
 
   while (true) {
@@ -660,26 +687,11 @@ async function withDownloadRetries<T>(url: string, downloadPath: string, attempt
       const addRetryAttempt = attempts - 1 > 0 && url.endsWith('gz')
       return await attempt(addRetryAttempt ? `${url}?retryAttempt=${attempts - 1}` : url)
     } catch (error) {
-      const unsupportedDataFeedEncoding = error instanceof Error && error.message.startsWith('Unsupported data feed content encoding')
-      const nonRetryableHttpError =
-        error instanceof HttpError &&
-        ((error.status === 400 && error.message.includes('ISO 8601 format') === false) ||
-          error.status === 401 ||
-          error.status === 403 ||
-          error.status === 404 ||
-          error.status === 416)
       const tooManyRequests = error instanceof HttpError && error.status === 429
       const retryAfterMS = tooManyRequests ? error.retryAfterMS : undefined
-      const retryAfterTooLong = retryAfterMS !== undefined && retryAfterMS > MAX_RETRY_AFTER_MS
       const internalServiceError = error instanceof HttpError && error.status === 500
       // do not retry when we've got bad or unauthorized request, too long Retry-After or enough attempts
-      if (
-        unsupportedDataFeedEncoding ||
-        error instanceof DatasetMismatchError ||
-        nonRetryableHttpError ||
-        retryAfterTooLong ||
-        attempts === MAX_ATTEMPTS
-      ) {
+      if (isNonRetryableDownloadError(error) || attempts === MAX_ATTEMPTS) {
         throw error
       }
 
@@ -918,14 +930,21 @@ async function downloadDatasetRanges(
       // redirect it gets replaces the URL. The others wait for it and retry with the new URL, or fail this attempt
       // with its error.
       if (renewal === undefined && storageUrl === rangeUrl) {
-        renewal = downloadDatasetRange(attemptUrl, apiRequestOptions, tmpFilePath, start, rangeSize, datasetSize, first.md5)
-          .then((renewedRange) => {
+        renewal = downloadDatasetRange(attemptUrl, apiRequestOptions, tmpFilePath, start, rangeSize, datasetSize, first.md5).then(
+          (renewedRange) => {
             storageUrl = renewedRange.redirectUrl
-            return renewedRange
-          })
-          .finally(() => {
             renewal = undefined
-          })
+            return renewedRange
+          },
+          (renewalError) => {
+            // Keep a non-retryable rejection in place so concurrent ranges fail immediately without retrying renewal.
+            if (!isNonRetryableDownloadError(renewalError)) {
+              renewal = undefined
+            }
+            throw renewalError
+          }
+        )
+        renewal.catch(() => {})
         return await renewal
       }
       await renewal
