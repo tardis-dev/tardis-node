@@ -6,7 +6,7 @@ import { batch, getJSON } from '../handy.ts'
 
 abstract class FTXRealTimeFeedBase extends MultiConnectionRealTimeFeedBase {
   protected abstract wssURL: string
-  protected abstract httpURL: string
+  protected abstract httpURL: string;
 
   protected *_getRealTimeFeeds(
     exchange: string,

@@ -51,7 +51,7 @@ abstract class BinanceRealTimeFeedBase extends MultiConnectionRealTimeFeedBase {
   protected abstract httpURL: string
   protected abstract suffixes: { [key: string]: string }
   protected abstract depthRequestRequestWeight: number
-  protected depthSnapshotLimit = 1000
+  protected depthSnapshotLimit = 1000;
 
   protected *_getRealTimeFeeds(
     exchange: string,
@@ -490,7 +490,7 @@ export class BinanceFuturesRealTimeFeed extends BinanceRealTimeFeedBase {
     markPrice: '1s'
   }
 
-  protected depthRequestRequestWeight = 20
+  protected depthRequestRequestWeight = 20;
 
   protected *_getRealTimeFeeds(
     exchange: string,

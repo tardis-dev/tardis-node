@@ -9,7 +9,7 @@ Use the Node.js version from `.nvmrc` and its bundled npm.
 ```bash
 npm run build        # tsc
 npm test             # build + node:test
-npm run check-format # prettier check
+npm run check-format # oxfmt check
 ```
 
 The default suite includes one short, fixed replay through the public Tardis API. Use `RUN_LIVE_TESTS=1 npm test` only when the change or investigation depends on broader external exchange or Tardis API behavior.
@@ -32,7 +32,7 @@ The default suite includes one short, fixed replay through the public Tardis API
 
 - For new exchange support and behavior-changing mapper, real-time feed, filter, or upstream API version changes, follow the evidence checklist in [ADD_NEW_EXCHANGE.md](docs/ADD_NEW_EXCHANGE.md) and check raw and normalized output using [Exchange Data Validation](docs/EXCHANGE_DATA_VALIDATION.md); mapper snapshots alone are not enough.
 - For source, test, dependency, or build configuration changes, run `npm test`.
-- For files covered by Prettier, run `npm run check-format`.
+- For files covered by `oxfmt`, run `npm run check-format`.
 - Manual `replay()` / `replayNormalized()` checks must run from a real `.mjs`/`.js` file, not from `node --input-type=module` or STDIN. Replay uses worker threads, and workers inherit `execArgv`; `--input-type` makes Node reject the worker file with `ERR_INPUT_TYPE_NOT_ALLOWED`.
 
 ## Operational Docs

@@ -10,7 +10,7 @@ abstract class HuobiRealTimeFeedBase extends MultiConnectionRealTimeFeedBase {
   protected abstract suffixes: { [key: string]: string }
 
   private _marketDataChannels = ['depth', 'detail', 'trade', 'bbo']
-  private _notificationsChannels = ['funding_rate', 'liquidation_orders', 'contract_info']
+  private _notificationsChannels = ['funding_rate', 'liquidation_orders', 'contract_info'];
 
   protected *_getRealTimeFeeds(
     exchange: string,

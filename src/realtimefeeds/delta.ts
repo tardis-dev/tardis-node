@@ -2,7 +2,7 @@ import { Filter } from '../types.ts'
 import { MultiConnectionRealTimeFeedBase, RealTimeFeedBase, type Sequence } from './realtimefeed.ts'
 
 abstract class RealTimeFeed extends MultiConnectionRealTimeFeedBase {
-  protected abstract readonly wssURL: string
+  protected abstract readonly wssURL: string;
 
   protected *_getRealTimeFeeds(
     exchange: string,

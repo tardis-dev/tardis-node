@@ -76,7 +76,7 @@ class BingxFuturesWebSocketFeed extends BingxRealTimeFeed {
 }
 
 export class BingxFuturesRealTimeFeed extends MultiConnectionRealTimeFeedBase {
-  protected readonly httpURL: string = 'https://open-api.bingx.com'
+  protected readonly httpURL: string = 'https://open-api.bingx.com';
 
   protected *_getRealTimeFeeds(
     exchange: string,
