@@ -34,8 +34,8 @@
     "test": "npm run build && tsc -p test/tsconfig.json && node test/run.ts",
     "test:update-snapshots": "npm run build && tsc -p test/tsconfig.json && node test/run.ts --test-update-snapshots",
     "prepare": "npm run build",
-    "format": "prettier --write .",
-    "check-format": "prettier --check ."
+    "format": "prettier --write --cache --cache-strategy content .",
+    "check-format": "prettier --check --cache --cache-strategy content ."
   },
   "files": [
     "src",
