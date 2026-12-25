@@ -347,7 +347,7 @@ function buildSnapshot(
   }
 }
 
-class BookSnapshotGroup implements Computable<BookSnapshot> {
+export class BookSnapshotGroup implements Computable<BookSnapshot> {
   public readonly sourceDataTypes = ['book_change']
   private readonly _plan: GroupPlan
   private readonly _bidsTree = new PriceLevelTree(-1)
@@ -370,7 +370,52 @@ class BookSnapshotGroup implements Computable<BookSnapshot> {
     this._views = createViews(plan)
   }
 
+  public computeRealtimeInto(bookChange: BookChange, out: BookSnapshot[]): boolean {
+    if (this._views !== undefined) {
+      return false
+    }
+    if (bookChange.isSnapshot) {
+      this._receivedInitialSnapshot = true
+    } else if (this._receivedInitialSnapshot === false) {
+      return true
+    }
+
+    const plan = this._plan
+    const crossedLevelsRemoved = updateOrderBookTrees(
+      this._bidsTree,
+      this._asksTree,
+      bookChange,
+      plan.removeCrossedLevels,
+      plan.onCrossedLevelRemovedCallbacks
+    )
+
+    const maxDepth = plan.maxUngroupedDepth
+    const firstChangedDepth = maxDepth > 0 ? this._syncTopLevels(bookChange, crossedLevelsRemoved, maxDepth) : maxDepth
+    if (firstChangedDepth === maxDepth) {
+      return true
+    }
+
+    const timestamp = bookChange.timestamp
+    const specs = plan.specs
+    for (let i = 0; i < specs.length; i++) {
+      const spec = specs[i]
+      if (firstChangedDepth < spec.levelCount) {
+        out.push(this._buildUngroupedSnapshot(bookChange, spec, timestamp))
+      }
+    }
+    return true
+  }
+
   public *compute(bookChange: BookChange): IterableIterator<BookSnapshot> {
+    if (this._views === undefined) {
+      const batch: BookSnapshot[] = []
+      this.computeRealtimeInto(bookChange, batch)
+      for (let i = 0; i < batch.length; i++) {
+        yield batch[i]
+      }
+      return
+    }
+
     if (bookChange.isSnapshot) {
       this._receivedInitialSnapshot = true
     } else if (this._receivedInitialSnapshot === false) {
@@ -381,7 +426,7 @@ class BookSnapshotGroup implements Computable<BookSnapshot> {
     const views = this._views
     const timestamp = bookChange.timestamp
 
-    const closedBucketSnapshots = views === undefined ? undefined : this._buildClosedBucketSnapshots(bookChange, views)
+    const closedBucketSnapshots = this._buildClosedBucketSnapshots(bookChange, views)
     // Emit view 0's closed-bucket snapshot before updating the book so non-throwing crossed-level callbacks see the same order as standalone views.
     if (closedBucketSnapshots !== undefined && closedBucketSnapshots[0] !== undefined) {
       yield closedBucketSnapshots[0]
@@ -399,18 +444,6 @@ class BookSnapshotGroup implements Computable<BookSnapshot> {
     const maxDepth = plan.maxUngroupedDepth
     // index of the first top level that changed with this message; maxDepth when none did
     const firstChangedDepth = maxDepth > 0 ? this._syncTopLevels(bookChange, crossedLevelsRemoved, maxDepth) : maxDepth
-
-    if (views === undefined) {
-      if (firstChangedDepth === maxDepth) {
-        return
-      }
-      for (const spec of plan.specs) {
-        if (firstChangedDepth < spec.levelCount) {
-          yield this._buildUngroupedSnapshot(bookChange, spec, timestamp)
-        }
-      }
-      return
-    }
 
     for (let viewIndex = 0; viewIndex < views.length; viewIndex++) {
       const view = views[viewIndex]
