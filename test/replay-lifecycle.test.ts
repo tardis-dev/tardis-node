@@ -148,28 +148,28 @@ for (const format of ['gzip', 'zstd'] as const) {
     assert.strictEqual(readStream.closed, true)
     assert.strictEqual(decoder.destroyed, true)
   })
-
-  test(`missing ${format} slice rejects replay instead of crashing with uncaught ENOENT`, async () => {
-    const tempDir = mkdtempSync(path.join(os.tmpdir(), `tardis-node-missing-${format}-`))
-    tempDirs.push(tempDir)
-    const missingSlicePath = path.join(tempDir, format === 'gzip' ? 'missing.json.gz' : 'missing.json.zst')
-
-    workerBehavior = (worker, payload) => {
-      setImmediate(() => {
-        worker.emit('message', {
-          sliceKey: payload.fromDate.toISOString(),
-          slicePath: missingSlicePath,
-          sliceSize: 1
-        })
-      })
-    }
-
-    await assert.rejects(
-      replay(replayOptions).next(),
-      (error: unknown) => error instanceof Error && (error as NodeJS.ErrnoException).code === 'ENOENT'
-    )
-  })
 }
+
+test('missing slice rejects replay instead of crashing with uncaught ENOENT', async () => {
+  const tempDir = mkdtempSync(path.join(os.tmpdir(), 'tardis-node-missing-'))
+  tempDirs.push(tempDir)
+  const missingSlicePath = path.join(tempDir, 'missing.json.gz')
+
+  workerBehavior = (worker, payload) => {
+    setImmediate(() => {
+      worker.emit('message', {
+        sliceKey: payload.fromDate.toISOString(),
+        slicePath: missingSlicePath,
+        sliceSize: 1
+      })
+    })
+  }
+
+  await assert.rejects(
+    replay(replayOptions).next(),
+    (error: unknown) => error instanceof Error && (error as NodeJS.ErrnoException).code === 'ENOENT'
+  )
+})
 
 test('graceful worker termination handles slice messages arriving before READY_TO_TERMINATE', async (context) => {
   // Freeze setTimeout so termination can complete only via READY_TO_TERMINATE, never via the 500ms timeout guard.

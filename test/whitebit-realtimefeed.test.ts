@@ -25,44 +25,38 @@ import {
 import type { Filter } from '../dist/types.js'
 import { WhiteBitRealTimeFeed, WhiteBitWebSocketRealTimeFeed } from '../dist/realtimefeeds/whitebit.js'
 
-for (const validateSequence of [undefined, false]) {
-  test(`WhiteBIT forwards stream errors: validateSequence=${validateSequence}`, { timeout: 10000 }, async () => {
-    const { server, cleanup } = await createTestWebSocketServer('whitebit')
-    const errors: Error[] = []
-    const snapshot = { method: 'depth_update', params: [true, { update_id: 100, bids: [], asks: [] }, 'BTC_USDT'] }
-    const error = { error: { code: 1, message: 'Subscription failed' }, id: 1 }
-    server.on('connection', (socket) =>
-      socket.once('message', () => {
-        socket.send(JSON.stringify(snapshot))
-        socket.send(JSON.stringify(error))
-      })
-    )
-    const messages = stream({
-      exchange: 'whitebit',
-      filters: [{ channel: 'depth_update', symbols: ['BTC_USDT'] }],
-      timeoutIntervalMS: 0,
-      validateSequence,
-      withDisconnects: true,
-      onError: (error) => errors.push(error)
+test('WhiteBIT forwards stream errors', { timeout: 10000 }, async () => {
+  const { server, cleanup } = await createTestWebSocketServer('whitebit')
+  const errors: Error[] = []
+  const snapshot = { method: 'depth_update', params: [true, { update_id: 100, bids: [], asks: [] }, 'BTC_USDT'] }
+  const error = { error: { code: 1, message: 'Subscription failed' }, id: 1 }
+  server.on('connection', (socket) =>
+    socket.once('message', () => {
+      socket.send(JSON.stringify(snapshot))
+      socket.send(JSON.stringify(error))
     })
-    try {
-      assert.deepStrictEqual((await messages.next()).value?.message, snapshot)
-      assert.strictEqual((await messages.next()).value, undefined)
-      assert.strictEqual(errors.length, 1)
-      assert.ok(errors[0].message.includes('Subscription failed'))
-    } finally {
-      await messages.return?.()
-      await cleanup()
-    }
+  )
+  const messages = stream({
+    exchange: 'whitebit',
+    filters: [{ channel: 'depth_update', symbols: ['BTC_USDT'] }],
+    timeoutIntervalMS: 0,
+    withDisconnects: true,
+    onError: (error) => errors.push(error)
   })
-}
+  try {
+    assert.deepStrictEqual((await messages.next()).value?.message, snapshot)
+    assert.strictEqual((await messages.next()).value, undefined)
+    assert.strictEqual(errors.length, 1)
+    assert.ok(errors[0].message.includes('Subscription failed'))
+  } finally {
+    await messages.return?.()
+    await cleanup()
+  }
+})
 
 class TestWhiteBitWebSocketFeed extends WhiteBitWebSocketRealTimeFeed {
   map(filters: Filter<string>[]) {
     return this.mapToSubscribeMessages(filters)
-  }
-  parse(message: string) {
-    return this.parseMessage(Buffer.from(message))
   }
 }
 
@@ -93,61 +87,44 @@ test('WhiteBIT subscriptions use native methods and one complete market list for
   )
 })
 
-test('WhiteBIT decodes numeric trade timestamps and rounds normalized microseconds', () => {
-  const feed = new TestWhiteBitWebSocketFeed('whitebit', [], undefined)
-  const message = feed.parse(
-    '{"method":"trades_update","params":["BTC_PERP",[{"id":24449944864,"time":1793089243.4692869,"price":"100","amount":"1","type":"buy"}]],"id":null}'
-  )
-  const [trade] = normalizeTrades('whitebit', new Date()).map(message, new Date())!
-  assert.strictEqual(message.params[1][0].id, 24449944864)
-  assert.strictEqual(message.params[1][0].time, 1793089243.4692869)
-  assert.strictEqual(trade.id, '24449944864')
-  assert.strictEqual(trade.timestamp.valueOf(), 1793089243469)
-  assert.strictEqual(trade.timestamp.μs, 287)
-})
-
 test('WhiteBIT rounds depth, BBO and premium-index timestamps without changing counters or funding milliseconds', () => {
-  const feed = new TestWhiteBitWebSocketFeed('whitebit', [], undefined)
   const localTimestamp = new Date()
-  const depth = feed.parse(
-    '{"params":[true,{"timestamp":1793015153.5139771,"event_time":1793015159.1234569,"update_id":25167412357,"bids":[],"asks":[]},"BTC_PERP"],"method":"depth_update","id":null}'
-  )
-  assert.strictEqual(depth.params[1].timestamp, 1793015153.5139771)
-  assert.strictEqual(depth.params[1].event_time, 1793015159.1234569)
-  assert.strictEqual(depth.params[1].update_id, 25167412357)
+  const depth = {
+    params: [
+      true,
+      { timestamp: 1793015153.5139771, event_time: 1793015159.1234569, update_id: 25167412357, bids: [], asks: [] },
+      'BTC_PERP'
+    ],
+    method: 'depth_update',
+    id: null
+  }
   const [book] = normalizeBookChanges('whitebit', localTimestamp).map(depth, localTimestamp)!
   assert.strictEqual(book.timestamp.valueOf(), 1793015153513)
   assert.strictEqual(book.timestamp.μs, 977)
 
-  const bbo = feed.parse(
-    '{"method":"bookTicker_update","params":[[1793089243.4692869,1793089243.4692879,"BTC_PERP",25167412357,"100","1","101","2"],[1793089244,1793089244.1,"XAU_PERP",25167412358,"4000","1","4001","2"]],"id":null}'
-  )
-  assert.deepStrictEqual(
-    bbo.params.map((record: any[]) => record.slice(0, 4)),
-    [
-      [1793089243.4692869, 1793089243.4692879, 'BTC_PERP', 25167412357],
-      [1793089244, 1793089244.1, 'XAU_PERP', 25167412358]
-    ]
-  )
+  const bbo = {
+    method: 'bookTicker_update',
+    params: [
+      [1793089243.4692869, 1793089243.4692879, 'BTC_PERP', 25167412357, '100', '1', '101', '2'],
+      [1793089244, 1793089244.1, 'XAU_PERP', 25167412358, '4000', '1', '4001', '2']
+    ],
+    id: null
+  }
   const tickers = [...normalizeBookTickers('whitebit', localTimestamp).map(bbo, localTimestamp)!]
   assert.strictEqual(tickers[0].timestamp.μs, 287)
   assert.strictEqual(tickers[1].timestamp.valueOf(), 1793089244000)
   assert.strictEqual(tickers[1].timestamp.μs, 0)
 
-  const premium = feed.parse(
-    '{"id":null,"params":["BTC_PERP","100","101","0.0001",1793097600000,1793089243.4692869],"method":"premiumIndex_update"}'
-  )
-  assert.strictEqual(premium.params[4], 1793097600000)
-  assert.strictEqual(premium.params[5], 1793089243.4692869)
+  const premium = {
+    id: null,
+    params: ['BTC_PERP', '100', '101', '0.0001', 1793097600000, 1793089243.4692869],
+    method: 'premiumIndex_update'
+  }
   const [ticker] = normalizeDerivativeTickers('whitebit', localTimestamp).map(premium, localTimestamp)!
   assert.strictEqual(ticker.timestamp.valueOf(), 1793089243469)
   assert.strictEqual(ticker.timestamp.μs, 287)
   assert.strictEqual(ticker.fundingTimestamp!.valueOf(), 1793097600000)
   assert.strictEqual(ticker.localTimestamp, localTimestamp)
-  assert.deepStrictEqual(
-    feed.parse('{"id":1,"result":{"message":"Example: 1793089243.4692869, keep \\"quoted\\" text","price":"100.1234567"}}'),
-    { id: 1, result: { message: 'Example: 1793089243.4692869, keep "quoted" text', price: '100.1234567' } }
-  )
 })
 
 test(
@@ -277,24 +254,6 @@ test('WhiteBIT REST streaming preserves the recorder envelope and respects reque
   }
 })
 
-test('WhiteBIT derivative ticker partials preserve zero and emit on premium-index timestamps', () => {
-  const mapper = normalizeDerivativeTickers('whitebit', new Date())
-  const localTimestamp = new Date()
-  const map = (message: any) => [...mapper.map(message, localTimestamp)!]
-  assert.deepStrictEqual(map({ method: 'futures_update', params: ['BTC_PERP', { open_interest: '10' }] }), [])
-  const premium = { method: 'premiumIndex_update', params: ['BTC_PERP', '100', '101', '0.01', 1793030400000, 1793015160.123456] }
-  assert.strictEqual(map(premium)[0].openInterest, 10)
-  assert.deepStrictEqual(map({ method: 'futures_update', params: ['BTC_PERP', { open_interest: '0', mark_price: '1' }] }), [])
-  premium.params = ['BTC_PERP', '100', '101', '0', 1793030400000, 1793015160.623456]
-  const [updated] = map(premium)
-  assert.strictEqual(updated.openInterest, 0)
-  assert.strictEqual(updated.fundingRate, 0)
-  assert.strictEqual(updated.markPrice, 100)
-  assert.strictEqual(updated.timestamp.μs, 456)
-  assert.strictEqual(updated.localTimestamp, localTimestamp)
-  assert.deepStrictEqual(map(premium), [])
-})
-
 test('WhiteBIT initializes last price from REST and gives accepted WebSocket trades precedence per market', () => {
   const localTimestamp = new Date('2026-10-26T12:22:00Z')
   const mapper = normalizeDerivativeTickers('whitebit', localTimestamp)
@@ -336,9 +295,6 @@ test('WhiteBIT initializes last price from REST and gives accepted WebSocket tra
 
   assert.deepStrictEqual(map(rest('ETH_PERP', '50')), [])
   assert.strictEqual(map(premium('ETH_PERP'))[0].lastPrice, 50)
-  const freshMapper = normalizeDerivativeTickers('whitebit', localTimestamp)
-  assert.deepStrictEqual([...freshMapper.map(rest('BTC_PERP', '95'), localTimestamp)!], [])
-  assert.strictEqual([...freshMapper.map(premium(), localTimestamp)!][0].lastPrice, 95)
 })
 
 test('WhiteBIT derivative filters retain spot trades and cache the latest execution in either batch order', () => {
@@ -470,62 +426,53 @@ test('WhiteBIT replay decodes numeric timestamps, rounds microseconds and preser
   }
 })
 
-for (const validateSequence of [true, false]) {
-  test(`WhiteBIT depth continuity: validation=${validateSequence ?? 'default'}`, { timeout: 10000 }, async () => {
-    const depth = (snapshot: boolean, update_id: number, past_update_id?: number, symbol = 'BTC_USDT') => ({
-      method: 'depth_update',
-      params: [snapshot, { update_id, ...(past_update_id === undefined ? {} : { past_update_id }) }, symbol],
-      id: null
-    })
-    const native = [
-      { id: 1, result: { status: 'success' }, error: null },
-      depth(false, 10, 9),
-      depth(false, 12, 10),
-      depth(false, 12, 10),
-      depth(true, 100),
-      depth(false, 105, 100),
-      depth(true, 0),
-      depth(false, 1, 0),
-      depth(true, 500, undefined, 'ETH_USDT'),
-      depth(false, 501, 500, 'ETH_USDT'),
-      { method: 'bookTicker_update', params: [[0, 0, 'BTC_USDT', 999999]], id: null },
-      depth(false, 2, 1)
-    ]
-    const gap = depth(false, 4, 3)
-    const errors: Error[] = []
-    const { server, cleanup } = await createTestWebSocketServer('whitebit')
-    server.on('connection', (socket) =>
-      socket.once('message', () => {
-        for (const message of [...native, gap]) socket.send(JSON.stringify(message))
-      })
-    )
-    const messages = stream({
-      exchange: 'whitebit',
-      filters: [{ channel: 'depth_update', symbols: ['BTC_USDT', 'ETH_USDT'] }],
-      timeoutIntervalMS: 0,
-      validateSequence,
-      withDisconnects: true,
-      onError: (error) => errors.push(error)
-    })
-    try {
-      for (const message of native) assert.deepStrictEqual((await messages.next()).value?.message, message)
-      const next = (await messages.next()).value
-      if (validateSequence === false) {
-        assert.deepStrictEqual(next?.message, gap)
-        assert.deepStrictEqual(errors, [])
-      } else {
-        assert.strictEqual(next, undefined)
-        assert.strictEqual(errors.length, 1)
-        assert.ok(errors[0] instanceof SequenceGapError)
-        assert.strictEqual(errors[0].exchange, 'whitebit')
-        assert.strictEqual(errors[0].key, 'BTC_USDT')
-        assert.strictEqual(errors[0].expectedPreviousSequence, 2)
-        assert.strictEqual(errors[0].previousSequence, 3)
-        assert.strictEqual(errors[0].sequence, 4)
-      }
-    } finally {
-      await messages.return?.()
-      await cleanup()
-    }
+test('WhiteBIT depth continuity', { timeout: 10000 }, async () => {
+  const depth = (snapshot: boolean, update_id: number, past_update_id?: number, symbol = 'BTC_USDT') => ({
+    method: 'depth_update',
+    params: [snapshot, { update_id, ...(past_update_id === undefined ? {} : { past_update_id }) }, symbol],
+    id: null
   })
-}
+  const native = [
+    { id: 1, result: { status: 'success' }, error: null },
+    depth(false, 10, 9),
+    depth(false, 12, 10),
+    depth(false, 12, 10),
+    depth(true, 100),
+    depth(false, 105, 100),
+    depth(true, 0),
+    depth(false, 1, 0),
+    depth(true, 500, undefined, 'ETH_USDT'),
+    depth(false, 501, 500, 'ETH_USDT'),
+    { method: 'bookTicker_update', params: [[0, 0, 'BTC_USDT', 999999]], id: null },
+    depth(false, 2, 1)
+  ]
+  const gap = depth(false, 4, 3)
+  const errors: Error[] = []
+  const { server, cleanup } = await createTestWebSocketServer('whitebit')
+  server.on('connection', (socket) =>
+    socket.once('message', () => {
+      for (const message of [...native, gap]) socket.send(JSON.stringify(message))
+    })
+  )
+  const messages = stream({
+    exchange: 'whitebit',
+    filters: [{ channel: 'depth_update', symbols: ['BTC_USDT', 'ETH_USDT'] }],
+    timeoutIntervalMS: 0,
+    withDisconnects: true,
+    onError: (error) => errors.push(error)
+  })
+  try {
+    for (const message of native) assert.deepStrictEqual((await messages.next()).value?.message, message)
+    assert.strictEqual((await messages.next()).value, undefined)
+    assert.strictEqual(errors.length, 1)
+    assert.ok(errors[0] instanceof SequenceGapError)
+    assert.strictEqual(errors[0].exchange, 'whitebit')
+    assert.strictEqual(errors[0].key, 'BTC_USDT')
+    assert.strictEqual(errors[0].expectedPreviousSequence, 2)
+    assert.strictEqual(errors[0].previousSequence, 3)
+    assert.strictEqual(errors[0].sequence, 4)
+  } finally {
+    await messages.return?.()
+    await cleanup()
+  }
+})

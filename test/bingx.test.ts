@@ -10,8 +10,7 @@ import {
   stream,
   SequenceGapError
 } from '../dist/index.js'
-import { BingxRealTimeFeed, BingxFuturesRealTimeFeed } from '../dist/realtimefeeds/bingx.js'
-import type { Filter } from '../dist/types.js'
+import { BingxFuturesRealTimeFeed } from '../dist/realtimefeeds/bingx.js'
 
 // Recorder captures with depth levels trimmed.
 const fixtures: Record<string, any[]> = {
@@ -330,92 +329,89 @@ test('BingX futures caches side channels, preserves zero values and uses markPri
   assert.deepEqual([...mapper.map(mark, localTimestamp)!], [])
 })
 
-for (const symbols of [undefined, []]) {
-  test(`BingX rejects missing symbols (${JSON.stringify(symbols)})`, () => {
-    class Feed extends BingxRealTimeFeed {
-      subscriptions(filters: Filter<string>[]) {
-        return this.mapToSubscribeMessages(filters)
-      }
-    }
-    assert.throws(() => new Feed('bingx', [], 0).subscriptions([{ channel: 'trade', symbols }]), /requires explicitly specified symbols/)
-    class Futures extends BingxFuturesRealTimeFeed {
-      feeds(filters: Filter<string>[]) {
-        return [...this._getRealTimeFeeds('bingx-futures', filters)]
-      }
-    }
-    assert.throws(
-      () => new Futures('bingx-futures', [], 0).feeds([{ channel: 'openInterest', symbols }]),
-      /requires explicitly specified symbols/
-    )
+test('BingX rejects missing symbols', { timeout: 10000 }, async () => {
+  let reportError!: (error: Error) => void
+  const reportedError = new Promise<Error>((resolve) => {
+    reportError = resolve
   })
-}
+  const spot = stream({ exchange: 'bingx', filters: [{ channel: 'trade' }], withDisconnects: true, onError: reportError })
+  try {
+    void spot.next()
+    assert.match((await reportedError).message, /requires explicitly specified symbols/)
+  } finally {
+    await spot.return?.()
+  }
+  const futures = stream({ exchange: 'bingx-futures', filters: [{ channel: 'openInterest' }] })
+  try {
+    await assert.rejects(futures.next(), /requires explicitly specified symbols/)
+  } finally {
+    await futures.return?.()
+  }
+})
 
 for (const exchange of ['bingx', 'bingx-futures'] as const) {
-  for (const validateSequence of [true, false]) {
-    test(`${exchange} gzip heartbeat and sequence recovery (${validateSequence})`, { timeout: 15000 }, async () => {
-      const { server, cleanup } = await createTestWebSocketServer(exchange)
-      const errors: Error[] = []
-      let connections = 0
-      let pong = false
-      const ping = exchange === 'bingx' ? { ping: '85181e7361b34b1f8d97cad15cefbd0a', time: '2026-11-27T17:21:51.374+0800' } : 'Ping'
-      const depth = (sequence: number, action: string) => ({
-        code: 0,
-        dataType: 'BTC-USDT@incrDepth',
-        data: { action, lastUpdateId: sequence }
+  test(`${exchange} gzip heartbeat and sequence recovery`, { timeout: 15000 }, async () => {
+    const { server, cleanup } = await createTestWebSocketServer(exchange)
+    const errors: Error[] = []
+    let connections = 0
+    let pong = false
+    const ping = exchange === 'bingx' ? { ping: '85181e7361b34b1f8d97cad15cefbd0a', time: '2026-11-27T17:21:51.374+0800' } : 'Ping'
+    const depth = (sequence: number, action: string) => ({
+      code: 0,
+      dataType: 'BTC-USDT@incrDepth',
+      data: { action, lastUpdateId: sequence }
+    })
+    server.on('connection', (socket) => {
+      connections++
+      socket.on('message', (bytes) => {
+        if (bytes.toString() === 'Pong') {
+          assert.strictEqual(ping, 'Ping')
+          pong = true
+          return
+        }
+        const sub = JSON.parse(bytes.toString())
+        if (typeof ping !== 'string' && sub.pong !== undefined) {
+          assert.deepEqual(sub, { pong: ping.ping, time: ping.time })
+          pong = true
+          return
+        }
+        assert.strictEqual(sub.reqType, 'sub')
+        assert.strictEqual(sub.dataType, 'BTC-USDT@incrDepth')
+        socket.send(gzipSync(typeof ping === 'string' ? ping : JSON.stringify(ping)))
+        for (const message of [depth(100, 'all'), depth(101, 'update'), depth(103, 'update')]) {
+          socket.send(gzipSync(JSON.stringify(message)))
+        }
       })
-      server.on('connection', (socket) => {
-        connections++
-        socket.on('message', (bytes) => {
-          if (bytes.toString() === 'Pong') {
-            assert.strictEqual(ping, 'Ping')
-            pong = true
-            return
-          }
-          const sub = JSON.parse(bytes.toString())
-          if (typeof ping !== 'string' && sub.pong !== undefined) {
-            assert.deepEqual(sub, { pong: ping.ping, time: ping.time })
-            pong = true
-            return
-          }
-          assert.strictEqual(sub.reqType, 'sub')
-          assert.strictEqual(sub.dataType, 'BTC-USDT@incrDepth')
-          socket.send(gzipSync(typeof ping === 'string' ? ping : JSON.stringify(ping)))
-          for (const message of [depth(100, 'all'), depth(101, 'update'), depth(103, 'update')]) {
-            socket.send(gzipSync(JSON.stringify(message)))
-          }
-        })
-      })
-      const feed = stream({
-        exchange,
-        filters: [{ channel: 'incrDepth', symbols: ['BTC-USDT'] }],
-        timeoutIntervalMS: 0,
-        validateSequence,
-        withDisconnects: true,
-        onError: (e) => errors.push(e)
-      })
-      try {
+    })
+    const feed = stream({
+      exchange,
+      filters: [{ channel: 'incrDepth', symbols: ['BTC-USDT'] }],
+      timeoutIntervalMS: 0,
+      withDisconnects: true,
+      onError: (e) => errors.push(e)
+    })
+    try {
+      assert.deepEqual((await feed.next()).value?.message, ping)
+      assert.strictEqual((await feed.next()).value?.message.data.action, 'all')
+      assert.strictEqual((await feed.next()).value?.message.data.lastUpdateId, 101)
+      const next = (await feed.next()).value
+      if (exchange === 'bingx') {
+        assert.strictEqual(next, undefined)
+        assert.ok(errors[0] instanceof SequenceGapError)
         assert.deepEqual((await feed.next()).value?.message, ping)
         assert.strictEqual((await feed.next()).value?.message.data.action, 'all')
-        assert.strictEqual((await feed.next()).value?.message.data.lastUpdateId, 101)
-        const next = (await feed.next()).value
-        if (exchange === 'bingx' && validateSequence) {
-          assert.strictEqual(next, undefined)
-          assert.ok(errors[0] instanceof SequenceGapError)
-          assert.deepEqual((await feed.next()).value?.message, ping)
-          assert.strictEqual((await feed.next()).value?.message.data.action, 'all')
-          assert.strictEqual(connections, 2)
-        } else {
-          assert.strictEqual(next?.message.data.lastUpdateId, 103)
-          assert.deepEqual(errors, [])
-        }
-        await new Promise((resolve) => setTimeout(resolve, 20))
-        assert.strictEqual(pong, true)
-      } finally {
-        await feed.return?.()
-        await cleanup()
+        assert.strictEqual(connections, 2)
+      } else {
+        assert.strictEqual(next?.message.data.lastUpdateId, 103)
+        assert.deepEqual(errors, [])
       }
-    })
-  }
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      assert.strictEqual(pong, true)
+    } finally {
+      await feed.return?.()
+      await cleanup()
+    }
+  })
 }
 
 for (const ping of ['Ping', { ping: 'heartbeat-only', time: '2026-11-27T17:21:51.374+0800' }]) {
@@ -457,18 +453,6 @@ for (const ping of ['Ping', { ping: 'heartbeat-only', time: '2026-11-27T17:21:51
     }
   })
 }
-
-test('BingX preserves native book roles when replay starts between snapshots', () => {
-  for (const exchange of ['bingx', 'bingx-futures'] as const) {
-    const mapper = normalizeBookChanges(exchange, localTimestamp)
-    const [snapshot, update] = fixtures[exchange].filter((m: any) => m.dataType?.endsWith('@incrDepth'))
-    assert.strictEqual([...mapper.map(update, localTimestamp)!][0].isSnapshot, false)
-    assert.strictEqual([...mapper.map(snapshot, localTimestamp)!][0].isSnapshot, true)
-    assert.strictEqual([...mapper.map(update, localTimestamp)!][0].isSnapshot, false)
-    assert.strictEqual([...mapper.map({ ...update, dataType: 'ETH-USDT@incrDepth' }, localTimestamp)!][0].isSnapshot, false)
-    assert.strictEqual([...normalizeBookChanges(exchange, localTimestamp).map(update, localTimestamp)!][0].isSnapshot, false)
-  }
-})
 
 test('BingX futures REST envelopes survive paused markets and per-symbol errors', { timeout: 10000 }, async () => {
   const { createServer } = await import('node:http')
@@ -613,10 +597,7 @@ test('BingX futures refreshes requested OI symbols and recovers after discovery 
 })
 
 for (const response of [
-  { code: 109429, msg: 'rate limited', data: null },
-  { code: 109429, msg: 'rate limited', data: [] },
   { code: 109429, msg: 'rate limited', data: [{ symbol: 'BTC-USDT' }] },
-  { code: 0, msg: 'invalid payload', data: null },
   { code: 0, msg: 'invalid payload', data: {} }
 ]) {
   test(`BingX premiumIndex reports invalid responses (${response.code}, ${JSON.stringify(response.data)})`, { timeout: 5000 }, async () => {

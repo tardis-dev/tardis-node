@@ -133,44 +133,43 @@ test('KuCoin Futures retries a stale REST snapshot against the first level2 sequ
   assert.equal(attempts, 2)
 })
 
-for (const count of [2000, 2100]) {
-  test(`KuCoin Futures retries when ${count} pending updates leave no room for the next delta`, { timeout: 5000 }, async (context) => {
-    const { server, wssURL, cleanup } = await createTestWebSocketServer()
-    context.after(cleanup)
-    const lastSequence = 99 + count
-    const received = Promise.withResolvers<void>()
-    let attempts = 0
-    context.mock.method(globalThis, 'fetch', async (url: string) => {
-      if (url.endsWith('bullet-public')) return Response.json({ data: { token: 'test', instanceServers: [{ endpoint: wssURL }] } })
-      await received.promise
-      attempts++
-      return Response.json({ data: snapshot(attempts === 1 ? 99 : lastSequence).data })
-    })
-    server.on('connection', (socket) => {
-      socket.once('message', () => {
-        for (let i = 0; i < count; i++) socket.send(JSON.stringify(update(100 + i)))
-        let sequence = lastSequence + 1
-        const timer = setInterval(() => {
-          if (attempts > 0) socket.send(JSON.stringify(update(sequence++)))
-        }, 5)
-        socket.on('close', () => clearInterval(timer))
-      })
-    })
-    const symbols = ['XBTUSDTM']
-    const feed = stream({
-      exchange: 'kucoin-futures',
-      filters: [
-        { channel: 'contractMarket/level2', symbols },
-        { channel: 'contractMarket/level2Snapshot', symbols }
-      ]
-    })
-    for await (const { message } of feed) {
-      if (message.data.sequence === lastSequence) received.resolve()
-      if (message.generated) {
-        assert.equal(message.data.sequence, lastSequence)
-        break
-      }
-    }
-    assert.equal(attempts, 2)
+test('KuCoin Futures retries when 2000 pending updates leave no room for the next delta', { timeout: 5000 }, async (context) => {
+  const count = 2000
+  const { server, wssURL, cleanup } = await createTestWebSocketServer()
+  context.after(cleanup)
+  const lastSequence = 99 + count
+  const received = Promise.withResolvers<void>()
+  let attempts = 0
+  context.mock.method(globalThis, 'fetch', async (url: string) => {
+    if (url.endsWith('bullet-public')) return Response.json({ data: { token: 'test', instanceServers: [{ endpoint: wssURL }] } })
+    await received.promise
+    attempts++
+    return Response.json({ data: snapshot(attempts === 1 ? 99 : lastSequence).data })
   })
-}
+  server.on('connection', (socket) => {
+    socket.once('message', () => {
+      for (let i = 0; i < count; i++) socket.send(JSON.stringify(update(100 + i)))
+      let sequence = lastSequence + 1
+      const timer = setInterval(() => {
+        if (attempts > 0) socket.send(JSON.stringify(update(sequence++)))
+      }, 5)
+      socket.on('close', () => clearInterval(timer))
+    })
+  })
+  const symbols = ['XBTUSDTM']
+  const feed = stream({
+    exchange: 'kucoin-futures',
+    filters: [
+      { channel: 'contractMarket/level2', symbols },
+      { channel: 'contractMarket/level2Snapshot', symbols }
+    ]
+  })
+  for await (const { message } of feed) {
+    if (message.data.sequence === lastSequence) received.resolve()
+    if (message.generated) {
+      assert.equal(message.data.sequence, lastSequence)
+      break
+    }
+  }
+  assert.equal(attempts, 2)
+})

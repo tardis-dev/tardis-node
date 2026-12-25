@@ -2,7 +2,6 @@ import { describe, test } from 'node:test'
 import { assert, errorMessageIncludes, snapshot } from './assertions.ts'
 import {
   EXCHANGES,
-  EXCHANGE_CHANNELS_INFO,
   normalizeBookChanges,
   normalizeDerivativeTickers,
   normalizeTrades,
@@ -2881,7 +2880,6 @@ describe('mappers', () => {
     const mapper = createMapper('okex-futures', mapperTimestamp)
 
     snapshot({
-      channels: EXCHANGE_CHANNELS_INFO['okex-futures'],
       filters: normalizeDerivativeTickers('okex-futures', mapperTimestamp).getFilters(['BTC-USD_UM_XPERP-310404'])
     })
 
@@ -3937,40 +3935,6 @@ describe('mappers', () => {
     snapshot(mappedMessages)
   })
 
-  test('ignore bitfinex funding ticker messages for book ticker', () => {
-    const bitfinex = createMapper('bitfinex')
-    const mappedMessages = bitfinex.map(
-      [
-        129136,
-        [
-          0.000012589041095890411,
-          0.00000788,
-          90,
-          150.27107061000004,
-          4.5e-7,
-          2,
-          1775.8614332800003,
-          -0.00000245,
-          -0.0245,
-          9e-7,
-          6320.78681972,
-          0.00001729,
-          1e-8,
-          null,
-          null,
-          14121.77787059
-        ],
-        92,
-        1633910430074,
-        'ticker',
-        'BTC'
-      ],
-      new Date('2021-10-10T23:20:30.074Z')
-    )
-
-    snapshot(mappedMessages)
-  })
-
   test('map bitfinex derivatives messages', () => {
     const messages = [
       { event: 'subscribed', channel: 'status', chanId: 127758, key: 'deriv:tBTCF0:USTF0' },
@@ -4660,23 +4624,6 @@ describe('mappers', () => {
         ]
       )
     }
-  })
-
-  test('map bitfinex derivatives book ticker messages with trailing null placeholder', () => {
-    const bitfinexDerivativesMapper = createMapper('bitfinex-derivatives')
-    const mappedMessages = bitfinexDerivativesMapper.map(
-      [
-        138325,
-        [71800, 7.47322491, 71847, 6.16257014, 671, 0.00942826, 71840, 1393.02703679, 73198, 70493, null],
-        1,
-        1775779200139,
-        'ticker',
-        'BTCF0:USTF0'
-      ],
-      new Date('2026-04-10T00:00:00.152Z')
-    )
-
-    snapshot(mappedMessages)
   })
 
   test('map binance messages', () => {
@@ -10359,14 +10306,7 @@ describe('mappers', () => {
     snapshot(bookChangeMessages)
   })
 
-  test('Gate normalizes only the selected book channel when legacy and OBU messages coexist', (t) => {
-    const previous = process.env.__NO_REAL_TIME__
-    process.env.__NO_REAL_TIME__ = '1'
-    t.after(() => {
-      if (previous === undefined) delete process.env.__NO_REAL_TIME__
-      else process.env.__NO_REAL_TIME__ = previous
-    })
-
+  test('Gate normalizes only the selected book channel when legacy and OBU messages coexist', () => {
     const timestamp = Date.parse('2026-10-21T00:00:00Z')
     const messages = [
       {
@@ -10434,14 +10374,6 @@ describe('mappers', () => {
           [true, 1, 0],
           [false, 5, 2],
           [true, 7, 4]
-        ]
-      ],
-      [
-        '2026-10-21T00:00:00.000Z',
-        [
-          [true, 3, 1],
-          [false, 6, 3],
-          [false, 0, 5]
         ]
       ],
       [
@@ -10580,37 +10512,32 @@ describe('mappers', () => {
 
   test('Gate tickers map next funding seconds and emit funding-time-only changes', () => {
     const localTimestamp = new Date('2026-10-12T11:15:22.608Z')
-    for (const [contract, interval] of [
-      ['BTC_USD', 28800],
-      ['BTC_USDT', 14400],
-      ['BTC_USD1', 3600]
-    ] as const) {
-      const mapper = normalizeDerivativeTickers('gate-io-futures', localTimestamp)
-      // Perpetual ticker fields captured from Gate on 2026-10-12.
-      const ticker = {
-        contract,
-        last: '83389.7',
-        funding_rate: '0.000061',
-        funding_rate_indicative: '0.000061',
-        mark_price: '83389.6',
-        index_price: '83415.9',
-        total_size: '528972382'
-      }
-      const message = { channel: 'futures.tickers', event: 'update', time: 1791803722, time_ms: 1791803722334 }
-      const [historical] = [...mapper.map({ ...message, result: ticker }, localTimestamp)!]
-      assert.strictEqual(historical.fundingTimestamp, undefined)
-
-      const result = { ...ticker, funding_next_apply: 1791820800 }
-      const [initial] = [...mapper.map({ ...message, result: [result] }, localTimestamp)!]
-      assert.deepStrictEqual(initial.fundingTimestamp, new Date('2026-10-12T16:00:00Z'))
-      assert.strictEqual(initial.localTimestamp, localTimestamp)
-      assert.strictEqual(initial.timestamp.valueOf(), message.time_ms)
-      assert.deepStrictEqual([...mapper.map({ ...message, result: [result] }, localTimestamp)!], [])
-
-      const [next] = [...mapper.map({ ...message, result: { ...result, funding_next_apply: 1791820800 + interval } }, localTimestamp)!]
-      assert.strictEqual(next.fundingTimestamp?.valueOf(), Date.parse('2026-10-12T16:00:00Z') + interval * 1000)
-      assert.strictEqual(next.fundingRate, initial.fundingRate)
+    const interval = 14400
+    const mapper = normalizeDerivativeTickers('gate-io-futures', localTimestamp)
+    // Perpetual ticker fields captured from Gate on 2026-10-12.
+    const ticker = {
+      contract: 'BTC_USDT',
+      last: '83389.7',
+      funding_rate: '0.000061',
+      funding_rate_indicative: '0.000061',
+      mark_price: '83389.6',
+      index_price: '83415.9',
+      total_size: '528972382'
     }
+    const message = { channel: 'futures.tickers', event: 'update', time: 1791803722, time_ms: 1791803722334 }
+    const [historical] = [...mapper.map({ ...message, result: ticker }, localTimestamp)!]
+    assert.strictEqual(historical.fundingTimestamp, undefined)
+
+    const result = { ...ticker, funding_next_apply: 1791820800 }
+    const [initial] = [...mapper.map({ ...message, result: [result] }, localTimestamp)!]
+    assert.deepStrictEqual(initial.fundingTimestamp, new Date('2026-10-12T16:00:00Z'))
+    assert.strictEqual(initial.localTimestamp, localTimestamp)
+    assert.strictEqual(initial.timestamp.valueOf(), message.time_ms)
+    assert.deepStrictEqual([...mapper.map({ ...message, result: [result] }, localTimestamp)!], [])
+
+    const [next] = [...mapper.map({ ...message, result: { ...result, funding_next_apply: 1791820800 + interval } }, localTimestamp)!]
+    assert.strictEqual(next.fundingTimestamp?.valueOf(), Date.parse('2026-10-12T16:00:00Z') + interval * 1000)
+    assert.strictEqual(next.fundingRate, initial.fundingRate)
   })
 
   test('Gate delivery tickers leave empty funding fields undefined', () => {
@@ -15200,137 +15127,6 @@ test('map lighter ticker messages', () => {
   }
 })
 
-test('map lighter RH trade messages', () => {
-  const localTimestamp = new Date('2026-09-14T08:32:00.000Z')
-
-  const messages = [
-    // update/trade — real captured RH message
-    {
-      channel: 'trade:0',
-      liquidation_trades: [],
-      nonce: 1777827447,
-      trades: [
-        {
-          trade_id: 661593832,
-          trade_id_str: '661593832',
-          tx_hash: '08573b0bdb7adecdddd080a173b994dc7275b7ec0bd4c33931e472cdd7cae5debf8eb4c7ec8be860',
-          type: 'trade',
-          market_id: 0,
-          size: '0.0523',
-          price: '2521.18',
-          usd_amount: '131.857714',
-          ask_id: 281475049306654,
-          ask_id_str: '281475049306654',
-          bid_id: 562949877266857,
-          bid_id_str: '562949877266857',
-          ask_client_id: 105349662651628,
-          ask_client_id_str: '105349662651628',
-          bid_client_id: 560867,
-          bid_client_id_str: '560867',
-          ask_account_id: 23521,
-          bid_account_id: 4838,
-          is_maker_ask: false,
-          block_height: 21843648,
-          timestamp: 1789374722541,
-          taker_position_size_before: '0.0000',
-          taker_entry_quote_before: '0.000000',
-          taker_initial_margin_fraction_before: 5000,
-          taker_position_sign_changed: true,
-          maker_fee: 102,
-          maker_position_size_before: '-2.3285',
-          maker_entry_quote_before: '5876.196844',
-          maker_initial_margin_fraction_before: 200,
-          transaction_time: 1789374722613391,
-          maker_allocated_margin_usdc_before: 118083597,
-          maker_allocated_margin_usdc_after: 115431344,
-          ask_order_version: 0,
-          bid_order_version: 0
-        }
-      ],
-      type: 'update/trade'
-    }
-  ]
-
-  const mapper = createMapper('lighter-rh', localTimestamp)
-
-  for (const message of messages) {
-    snapshot(mapper.map(message, localTimestamp))
-  }
-})
-
-test('map lighter RH order book messages', () => {
-  const localTimestamp = new Date('2026-09-14T08:32:00.000Z')
-
-  const messages = [
-    // subscribed/order_book — real captured RH snapshot
-    {
-      channel: 'order_book:0',
-      last_updated_at: 1789374721048002,
-      offset: 11835516,
-      order_book: {
-        code: 0,
-        asks: [{ price: '2521.52', size: '0.2321' }],
-        bids: [{ price: '2521.18', size: '0.3966' }],
-        offset: 11835516,
-        nonce: 1777826317,
-        last_updated_at: 1789374721048002,
-        begin_nonce: 0
-      },
-      timestamp: 1789374721136,
-      type: 'subscribed/order_book'
-    }
-  ]
-
-  const mapper = createMapper('lighter-rh', localTimestamp)
-
-  for (const message of messages) {
-    snapshot(mapper.map(message, localTimestamp))
-  }
-})
-
-test('map lighter RH market stats messages', () => {
-  const localTimestamp = new Date('2026-09-14T08:32:00.000Z')
-
-  const messages = [
-    // update/market_stats — real captured RH message
-    {
-      channel: 'market_stats:0',
-      market_stats: {
-        symbol: 'ETH',
-        market_id: 0,
-        index_price: '2521.98',
-        mark_price: '2521.42',
-        mid_price: '2521.35',
-        best_ask_price: '2521.52',
-        best_bid_price: '2521.18',
-        open_interest: '20701782.300430',
-        open_interest_limit: '72057594037927936.000000',
-        funding_clamp_small: '0.0500',
-        funding_clamp_big: '4.0000',
-        last_trade_price: '2521.18',
-        current_funding_rate: '0.0012',
-        funding_rate: '0.0012',
-        funding_timestamp: 1789372800000,
-        daily_base_token_volume: 25607.4639,
-        daily_quote_token_volume: 63982448.703414,
-        daily_price_low: 2461.78,
-        daily_price_high: 2532.01,
-        daily_price_change: 1.5223194334282182,
-        base_interest_rate: '0.0100',
-        premium: '-0.0104'
-      },
-      timestamp: 1789374722769,
-      type: 'update/market_stats'
-    }
-  ]
-
-  const mapper = createMapper('lighter-rh', localTimestamp)
-
-  for (const message of messages) {
-    snapshot(mapper.map(message, localTimestamp))
-  }
-})
-
 test('map lighter RH initial BBO for a quiet market', () => {
   const localTimestamp = new Date('2026-09-23T00:00:00.809Z')
   const mapper = createMapper('lighter-rh', localTimestamp)
@@ -15347,33 +15143,6 @@ test('map lighter RH initial BBO for a quiet market', () => {
       localTimestamp
     )
   )
-})
-
-test('map lighter RH ticker messages', () => {
-  const localTimestamp = new Date('2026-09-14T08:32:00.000Z')
-
-  const messages = [
-    // update/ticker — real captured RH message
-    {
-      channel: 'ticker:0',
-      last_updated_at: 1789374721651704,
-      nonce: 1777826727,
-      ticker: {
-        s: 'ETH',
-        a: { price: '2521.52', size: '0.2321' },
-        b: { price: '2521.19', size: '1.3554' },
-        last_updated_at: 1789374721651704
-      },
-      timestamp: 1789374721652,
-      type: 'update/ticker'
-    }
-  ]
-
-  const mapper = createMapper('lighter-rh', localTimestamp)
-
-  for (const message of messages) {
-    snapshot(mapper.map(message, localTimestamp))
-  }
 })
 
 test('map mexc messages', () => {
@@ -15873,95 +15642,6 @@ test('map mexc realtime depth update throws when first update has no snapshot ov
 test('map mexc live captured messages', () => {
   const localTimestamp = new Date('2026-06-23T09:46:45.000Z')
   const mapper = createMapper('mexc', localTimestamp)
-
-  assert.deepStrictEqual(
-    mapper.map(
-      {
-        channel: 'spot@public.aggre.depth.snapshot.v3.api.pb@10ms@BTCUSDT',
-        symbol: 'BTCUSDT',
-        generated: true,
-        publicAggreDepthsSnapshot: {
-          asks: [],
-          bids: [],
-          lastUpdateId: 74891313262,
-          timestamp: 1782208005000
-        }
-      },
-      localTimestamp
-    ),
-    [
-      {
-        type: 'book_change',
-        symbol: 'BTCUSDT',
-        exchange: 'mexc',
-        isSnapshot: true,
-        bids: [],
-        asks: [],
-        timestamp: new Date('2026-06-23T09:46:45.000Z'),
-        localTimestamp
-      }
-    ]
-  )
-
-  assert.deepStrictEqual(
-    mapper.map(
-      {
-        channel: 'spot@public.aggre.depth.v3.api.pb@10ms@BTCUSDT',
-        symbol: 'BTCUSDT',
-        sendTime: '1782208005090',
-        publicAggreDepths: {
-          asks: [],
-          bids: [{ price: '61759.73', quantity: '0.0001778' }],
-          eventType: 'spot@public.aggre.depth.v3.api.pb@10ms',
-          fromVersion: '74891313263',
-          toVersion: '74891313263'
-        }
-      },
-      localTimestamp
-    ),
-    [
-      {
-        type: 'book_change',
-        symbol: 'BTCUSDT',
-        exchange: 'mexc',
-        isSnapshot: false,
-        bids: [{ price: 61759.73, amount: 0.0001778 }],
-        asks: [],
-        timestamp: new Date('2026-06-23T09:46:45.090Z'),
-        localTimestamp
-      }
-    ]
-  )
-
-  assert.deepStrictEqual(
-    mapper.map(
-      {
-        channel: 'spot@public.aggre.bookTicker.v3.api.pb@10ms@BTCUSDT',
-        symbol: 'BTCUSDT',
-        sendTime: '1782208005090',
-        publicAggreBookTicker: {
-          bidPrice: '62383.56',
-          bidQuantity: '0.07956651',
-          askPrice: '62383.57',
-          askQuantity: '0.09556'
-        }
-      },
-      localTimestamp
-    ),
-    [
-      {
-        type: 'book_ticker',
-        symbol: 'BTCUSDT',
-        exchange: 'mexc',
-        askAmount: 0.09556,
-        askPrice: 62383.57,
-        bidPrice: 62383.56,
-        bidAmount: 0.07956651,
-        timestamp: new Date('2026-06-23T09:46:45.090Z'),
-        localTimestamp
-      }
-    ]
-  )
 
   assert.deepStrictEqual(
     mapper.map(

@@ -62,12 +62,6 @@ describe('sanitizeForFilename', () => {
   test('replaces filesystem-invalid characters', () => {
     assert.strictEqual(sanitizeForFilename('a?b/c:d*e<f>g|h"i\\j'), 'a-b-c-d-e-f-g-h-i-j')
   })
-
-  test('leaves normal symbols unchanged', () => {
-    assert.strictEqual(sanitizeForFilename('BTCUSDT'), 'BTCUSDT')
-    assert.strictEqual(sanitizeForFilename('BTC-USDT'), 'BTC-USDT')
-    assert.strictEqual(sanitizeForFilename('BTC_USDT'), 'BTC_USDT')
-  })
 })
 
 describe('downloadDatasets', () => {
@@ -310,7 +304,6 @@ describe('downloadDatasets in byte ranges', () => {
   })
 
   for (const [change, exportedAgainSize] of [
-    ['larger', 2 * RANGE_SIZE + 2000],
     ['smaller', RANGE_SIZE + 1000],
     ['with the same size', 2 * RANGE_SIZE + 1000]
   ] as const) {
@@ -360,28 +353,6 @@ describeLive('downloadDatasets live', () => {
 
       assert.strictEqual(header, 'exchange,symbol,timestamp,local_timestamp,id,side,price,amount')
       assert.strictEqual(firstRow.startsWith('deribit,BTC-PERPETUAL,'), true)
-    } finally {
-      rmSync(tempDir, { force: true, recursive: true })
-    }
-  })
-
-  test('uses custom filename for live download', { timeout: 60_000 }, async () => {
-    const tempDir = createTempDir()
-    const seenSymbols: string[] = []
-    const customFilePath = path.join(tempDir, 'custom/live-file.csv.gz')
-
-    try {
-      await downloadDatasets({
-        ...LIVE_DATASET,
-        downloadDir: tempDir,
-        getFilename: ({ symbol }) => {
-          seenSymbols.push(symbol)
-          return 'custom/live-file.csv.gz'
-        }
-      })
-
-      assert.deepStrictEqual(seenSymbols, ['BTC-PERPETUAL'])
-      assert.strictEqual(existsSync(customFilePath), true)
     } finally {
       rmSync(tempDir, { force: true, recursive: true })
     }

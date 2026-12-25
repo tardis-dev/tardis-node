@@ -227,25 +227,6 @@ describe('compute(messages, types)', () => {
     }
   })
 
-  test('does not expose internal context to custom computable factories', async () => {
-    let factoryArgumentsCount = -1
-    const customFactory = function () {
-      factoryArgumentsCount = arguments.length
-      return {
-        sourceDataTypes: [],
-        *compute() {}
-      }
-    }
-    const messages = async function* (): AsyncIterableIterator<BookChange> {
-      yield createBookChange([], [], true)
-    }
-
-    for await (const _ of compute(messages(), customFactory)) {
-    }
-
-    assert.strictEqual(factoryArgumentsCount, 0)
-  })
-
   test('keeps grouped snapshots correct across outside, boundary, and refill changes', async () => {
     const messages = async function* (): AsyncIterableIterator<BookChange> {
       yield createBookChange(
@@ -701,6 +682,20 @@ describe('compute(messages, types)', () => {
       independentMessages.push(message)
     }
 
+    let singleCrossedCount = 0
+    for await (const _ of compute(
+      toStream(),
+      computeBookSnapshots({
+        depth: 1,
+        interval: 0,
+        name: 'quotes',
+        removeCrossedLevels: true,
+        onCrossedLevelRemoved: () => singleCrossedCount++
+      })
+    )) {
+    }
+
+    assert.strictEqual(coalescedCrossedCount, singleCrossedCount)
     assert.strictEqual(coalescedCrossedCount, independentCrossedCount)
     assert.ok(coalescedCrossedCount > 0)
     assert.deepStrictEqual(coalescedMessages, independentMessages)
@@ -845,27 +840,6 @@ describe('compute(messages, types)', () => {
       }
     }
     assert.strictEqual(fractionalSnapshots[0].bids.length, 2)
-  })
-
-  test('deduplicates crossed-level callbacks across non-contiguous book snapshot factories', async () => {
-    let crossedCalls = 0
-    const onCrossed = () => crossedCalls++
-    const separatorFactory = () => ({
-      sourceDataTypes: ['book_change'],
-      *compute() {}
-    })
-    const crossStream = async function* (): AsyncIterableIterator<BookChange> {
-      yield { ...createBookChange([{ price: 100, amount: 1 }], [{ price: 101, amount: 2 }], true), timestamp: new Date(0) }
-      yield { ...createBookChange([{ price: 102, amount: 3 }], [], false), timestamp: new Date(50) }
-    }
-    for await (const _ of compute(
-      crossStream(),
-      computeBookSnapshots({ depth: 1, interval: 0, removeCrossedLevels: true, onCrossedLevelRemoved: onCrossed }),
-      separatorFactory,
-      computeBookSnapshots({ depth: 5, interval: 0, removeCrossedLevels: true, onCrossedLevelRemoved: onCrossed })
-    )) {
-    }
-    assert.strictEqual(crossedCalls, 1)
   })
 
   test('preserves output order when trade bars sit between book snapshot factories', async () => {

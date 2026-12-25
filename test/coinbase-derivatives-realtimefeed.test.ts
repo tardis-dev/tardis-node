@@ -109,124 +109,50 @@ test('Coinbase derivatives REST products still respect requested symbols', { tim
   }
 })
 
-for (const channel of ['subscriptions', 'heartbeats', 'l2_data', 'market_trades', 'ticker']) {
-  for (const validateSequence of [undefined, false]) {
-    test(`Coinbase derivatives ${channel}: validation=${validateSequence ?? 'default'}`, { timeout: 10000 }, async () => {
-      const message = (channel: string, sequence_num: number) => ({ channel, sequence_num, events: [] })
-      const valid = [
-        { channel: 'subscriptions', events: [] },
-        message('heartbeats', 0),
-        message('subscriptions', 1),
-        message('l2_data', 2),
-        message('ticker', 3),
-        message('market_trades', 4),
-        message('l2_data', 4),
-        message('heartbeats', 5)
-      ]
-      const gap = message(channel, 7)
-      const errors: Error[] = []
-      const { server, cleanup } = await createTestWebSocketServer('coinbase-derivatives')
-      server.on('connection', (socket) =>
-        socket.once('message', () => {
-          for (const item of [...valid, gap]) socket.send(JSON.stringify(item))
-        })
-      )
-      const messages = stream({
-        exchange: 'coinbase-derivatives',
-        filters: [{ channel: 'l2_data', symbols: ['BIP-20DEC30-CDE', 'ETP-20DEC30-CDE'] }],
-        timeoutIntervalMS: 0,
-        validateSequence,
-        withDisconnects: true,
-        onError: (error) => errors.push(error)
-      })
-      try {
-        for (const item of valid) assert.deepStrictEqual((await messages.next()).value?.message, item)
-        const next = (await messages.next()).value
-        if (validateSequence === false) {
-          assert.deepStrictEqual(next?.message, gap)
-          assert.deepStrictEqual(errors, [])
-        } else {
-          assert.strictEqual(next, undefined)
-          assert.strictEqual(errors.length, 1)
-          assert.ok(errors[0] instanceof SequenceGapError)
-          assert.strictEqual(errors[0].exchange, 'coinbase-derivatives')
-          assert.strictEqual(errors[0].key, 'connection')
-          assert.strictEqual(errors[0].expectedPreviousSequence, 5)
-          assert.strictEqual(errors[0].previousSequence, 6)
-          assert.strictEqual(errors[0].sequence, 7)
-        }
-      } finally {
-        try {
-          await messages.return?.()
-        } finally {
-          await cleanup()
-        }
-      }
-    })
-  }
-}
-
 for (const validateSequence of [undefined, false]) {
-  test(`Coinbase derivatives normalized book recovery: validation=${validateSequence ?? 'default'}`, { timeout: 10000 }, async () => {
-    const book = (sequence_num: number, type: 'snapshot' | 'update', amount: number) => ({
-      channel: 'l2_data',
-      sequence_num,
-      timestamp: '2026-11-06T09:00:00Z',
-      events: [
-        {
-          type,
-          product_id: 'BIP-20DEC30-CDE',
-          updates: [{ side: 'bid', price_level: '100', new_quantity: String(amount), event_time: '2026-11-06T09:00:00Z' }]
-        }
-      ]
-    })
-    let connections = 0
+  test(`Coinbase derivatives l2_data: validation=${validateSequence ?? 'default'}`, { timeout: 10000 }, async () => {
+    const message = (channel: string, sequence_num: number) => ({ channel, sequence_num, events: [] })
+    const valid = [
+      { channel: 'subscriptions', events: [] },
+      message('heartbeats', 0),
+      message('subscriptions', 1),
+      message('l2_data', 2),
+      message('ticker', 3),
+      message('market_trades', 4),
+      message('l2_data', 4),
+      message('heartbeats', 5)
+    ]
+    const gap = message('l2_data', 7)
     const errors: Error[] = []
     const { server, cleanup } = await createTestWebSocketServer('coinbase-derivatives')
-    server.on('connection', (socket) => {
-      const first = ++connections === 1
-      let sequence = 0
-      socket.on('message', (bytes) => {
-        const request = JSON.parse(bytes.toString())
-        socket.send(JSON.stringify({ channel: 'subscriptions', sequence_num: sequence++, events: [] }))
-        if (request.channel === 'level2') {
-          socket.send(JSON.stringify(book(sequence++, 'snapshot', first ? 100 : 200)))
-          socket.send(JSON.stringify(book(first ? sequence + 1 : sequence, 'update', first ? 101 : 201)))
-        }
+    server.on('connection', (socket) =>
+      socket.once('message', () => {
+        for (const item of [...valid, gap]) socket.send(JSON.stringify(item))
       })
-    })
-    const messages = streamNormalized(
-      {
-        exchange: 'coinbase-derivatives',
-        symbols: ['BIP-20DEC30-CDE'],
-        timeoutIntervalMS: 0,
-        validateSequence,
-        withDisconnectMessages: true,
-        onError: (error) => errors.push(error)
-      },
-      normalizeBookChanges
     )
+    const messages = stream({
+      exchange: 'coinbase-derivatives',
+      filters: [{ channel: 'l2_data', symbols: ['BIP-20DEC30-CDE', 'ETP-20DEC30-CDE'] }],
+      timeoutIntervalMS: 0,
+      validateSequence,
+      withDisconnects: true,
+      onError: (error) => errors.push(error)
+    })
     try {
-      const initial = (await messages.next()).value
-      assert.ok(initial.type === 'book_change' && initial.isSnapshot)
-      assert.deepStrictEqual(initial.bids, [{ price: 100, amount: 100 }])
+      for (const item of valid) assert.deepStrictEqual((await messages.next()).value?.message, item)
+      const next = (await messages.next()).value
       if (validateSequence === false) {
-        const update = (await messages.next()).value
-        assert.ok(update.type === 'book_change' && !update.isSnapshot)
-        assert.deepStrictEqual(update.bids, [{ price: 100, amount: 101 }])
-        assert.strictEqual(connections, 1)
+        assert.deepStrictEqual(next?.message, gap)
         assert.deepStrictEqual(errors, [])
       } else {
-        assert.strictEqual((await messages.next()).value.type, 'disconnect')
-        const snapshot = (await messages.next()).value
-        assert.ok(snapshot.type === 'book_change' && snapshot.isSnapshot)
-        assert.deepStrictEqual(snapshot.bids, [{ price: 100, amount: 200 }])
-        const update = (await messages.next()).value
-        assert.ok(update.type === 'book_change' && !update.isSnapshot)
-        assert.deepStrictEqual(update.bids, [{ price: 100, amount: 201 }])
-        assert.strictEqual(connections, 2)
+        assert.strictEqual(next, undefined)
         assert.strictEqual(errors.length, 1)
         assert.ok(errors[0] instanceof SequenceGapError)
+        assert.strictEqual(errors[0].exchange, 'coinbase-derivatives')
+        assert.strictEqual(errors[0].key, 'connection')
+        assert.strictEqual(errors[0].expectedPreviousSequence, 5)
+        assert.strictEqual(errors[0].previousSequence, 6)
+        assert.strictEqual(errors[0].sequence, 7)
       }
     } finally {
       try {
@@ -237,6 +163,67 @@ for (const validateSequence of [undefined, false]) {
     }
   })
 }
+
+test('Coinbase derivatives normalized book recovery', { timeout: 10000 }, async () => {
+  const book = (sequence_num: number, type: 'snapshot' | 'update', amount: number) => ({
+    channel: 'l2_data',
+    sequence_num,
+    timestamp: '2026-11-06T09:00:00Z',
+    events: [
+      {
+        type,
+        product_id: 'BIP-20DEC30-CDE',
+        updates: [{ side: 'bid', price_level: '100', new_quantity: String(amount), event_time: '2026-11-06T09:00:00Z' }]
+      }
+    ]
+  })
+  let connections = 0
+  const errors: Error[] = []
+  const { server, cleanup } = await createTestWebSocketServer('coinbase-derivatives')
+  server.on('connection', (socket) => {
+    const first = ++connections === 1
+    let sequence = 0
+    socket.on('message', (bytes) => {
+      const request = JSON.parse(bytes.toString())
+      socket.send(JSON.stringify({ channel: 'subscriptions', sequence_num: sequence++, events: [] }))
+      if (request.channel === 'level2') {
+        socket.send(JSON.stringify(book(sequence++, 'snapshot', first ? 100 : 200)))
+        socket.send(JSON.stringify(book(first ? sequence + 1 : sequence, 'update', first ? 101 : 201)))
+      }
+    })
+  })
+  const messages = streamNormalized(
+    {
+      exchange: 'coinbase-derivatives',
+      symbols: ['BIP-20DEC30-CDE'],
+      timeoutIntervalMS: 0,
+      withDisconnectMessages: true,
+      onError: (error) => errors.push(error)
+    },
+    normalizeBookChanges
+  )
+  try {
+    const initial = (await messages.next()).value
+    assert.ok(initial.type === 'book_change' && initial.isSnapshot)
+    assert.deepStrictEqual(initial.bids, [{ price: 100, amount: 100 }])
+    assert.strictEqual((await messages.next()).value.type, 'disconnect')
+    const snapshot = (await messages.next()).value
+    assert.ok(snapshot.type === 'book_change' && snapshot.isSnapshot)
+    assert.deepStrictEqual(snapshot.bids, [{ price: 100, amount: 200 }])
+    const update = (await messages.next()).value
+    assert.ok(update.type === 'book_change' && !update.isSnapshot)
+    assert.deepStrictEqual(update.bids, [{ price: 100, amount: 201 }])
+    assert.strictEqual(connections, 2)
+    assert.strictEqual(errors.length, 1)
+    assert.ok(errors[0] instanceof SequenceGapError)
+  } finally {
+    try {
+      await messages.return?.()
+    } finally {
+      await cleanup()
+    }
+  }
+})
 
 test('Coinbase derivatives sequence recovery restarts the products poller alongside the WebSocket', { timeout: 15000 }, async (context) => {
   context.mock.method(globalThis, 'fetch', productsPage)

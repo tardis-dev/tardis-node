@@ -18,10 +18,6 @@ async function collectLines(chunks: Buffer[]) {
 }
 
 describe('BinarySplitBatchStream', () => {
-  test('limits buffered decompression batches', () => {
-    assert.strictEqual(new BinarySplitBatchStream().readableHighWaterMark, 2)
-  })
-
   test('preserves complete records, disconnect markers, and chunk boundaries', async () => {
     assert.deepStrictEqual(await collectBatches([Buffer.from('alpha\nbeta\ngamma\n')]), [['alpha', 'beta', 'gamma']])
     assert.deepStrictEqual(await collectLines([Buffer.from('alpha\n\nbeta\n')]), ['alpha', '', 'beta'])

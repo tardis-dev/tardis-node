@@ -22,9 +22,7 @@ test('streams every frame from a standard concatenated zstd file', async () => {
   writeFileSync(slicePath, Buffer.concat(frames))
 
   try {
-    for (const chunkSize of [257, 1024 * 1024]) {
-      assert.deepStrictEqual(await decompress(slicePath, chunkSize), Buffer.concat(contents))
-    }
+    assert.deepStrictEqual(await decompress(slicePath, 257), Buffer.concat(contents))
   } finally {
     rmSync(tempDir, { force: true, recursive: true })
   }

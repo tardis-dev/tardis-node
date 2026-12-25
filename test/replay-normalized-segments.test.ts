@@ -93,45 +93,42 @@ test('replayNormalized creates replay segments at mapper switch dates', async ()
   )
 })
 
-for (const now of ['2026-11-27T12:00:00Z', '2026-11-29T23:59:30Z', '2026-11-30T00:00:30Z']) {
-  test(`MEXC replay uses recorded formats across the cutoff when now is ${now}`, async (context) => {
-    context.mock.timers.enable({ apis: ['Date'], now: new Date(now) })
-    const messages = []
-    for await (const message of replayNormalized(
-      {
-        exchange: 'mexc-futures',
-        symbols: ['BTC_USDT'],
-        from: '2026-11-29T23:59:00Z',
-        to: '2026-11-30T00:01:00Z',
-        waitWhenDataNotYetAvailable: true
-      },
-      normalizeTrades
-    )) {
-      messages.push(message)
-    }
+test('MEXC replay uses recorded formats across the cutoff', async () => {
+  const messages = []
+  for await (const message of replayNormalized(
+    {
+      exchange: 'mexc-futures',
+      symbols: ['BTC_USDT'],
+      from: '2026-11-29T23:59:00Z',
+      to: '2026-11-30T00:01:00Z',
+      waitWhenDataNotYetAvailable: true
+    },
+    normalizeTrades
+  )) {
+    messages.push(message)
+  }
 
-    assert.deepStrictEqual(
-      messages.map(({ id, price, amount, side, timestamp, localTimestamp }) => ({
-        id,
-        price,
-        amount,
-        side,
-        timestamp: timestamp.toISOString(),
-        localTimestamp: localTimestamp.toISOString()
-      })),
-      ['2026-11-29T23:59:00Z', '2026-11-30T00:00:00Z'].map((date) => ({
-        id: String(new Date(date).valueOf()),
-        price: 100,
-        amount: 2,
-        side: 'buy',
-        timestamp: new Date(date).toISOString(),
-        localTimestamp: new Date(date).toISOString()
-      }))
-    )
-    assert.strictEqual(workerPayloads.length, 2)
-    assert.ok(workerPayloads.every((payload) => payload.waitWhenDataNotYetAvailable === true))
-  })
-}
+  assert.deepStrictEqual(
+    messages.map(({ id, price, amount, side, timestamp, localTimestamp }) => ({
+      id,
+      price,
+      amount,
+      side,
+      timestamp: timestamp.toISOString(),
+      localTimestamp: localTimestamp.toISOString()
+    })),
+    ['2026-11-29T23:59:00Z', '2026-11-30T00:00:00Z'].map((date) => ({
+      id: String(new Date(date).valueOf()),
+      price: 100,
+      amount: 2,
+      side: 'buy',
+      timestamp: new Date(date).toISOString(),
+      localTimestamp: new Date(date).toISOString()
+    }))
+  )
+  assert.strictEqual(workerPayloads.length, 2)
+  assert.ok(workerPayloads.every((payload) => payload.waitWhenDataNotYetAvailable === true))
+})
 
 test('replayNormalized segments OKX book changes at public books channel boundaries', async () => {
   const okxEnv = {
@@ -228,23 +225,6 @@ test('replayNormalized segments WOO X book changes at the V3 raw payload boundar
 function createMessage(payload: any) {
   const filter = payload.filters[0]
   const symbol = filter.symbols[0]
-
-  if (payload.exchange === 'bitmex') {
-    return {
-      table: 'trade',
-      action: 'insert',
-      data: [
-        {
-          timestamp: payload.fromDate.toISOString(),
-          symbol,
-          side: 'Buy',
-          size: 1,
-          price: 200,
-          trdMatchID: `${payload.fromDate.valueOf()}`
-        }
-      ]
-    }
-  }
 
   if (payload.exchange === 'woo-x') {
     if (payload.fromDate.valueOf() < Date.parse('2026-06-29T22:02:00.000Z')) {

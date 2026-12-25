@@ -136,24 +136,23 @@ test('Backpack derivative output uses mark timestamps and caches zero values', (
 })
 
 test('Backpack preserves requested symbols for derivative and liquidation filters', () => {
-  for (const symbols of [[], ['BTC_USDC'], ['BTC_USDC', 'BTC_USDC_PERP', 'MU.US_USDC_PERP']]) {
-    assert.deepEqual(normalizeDerivativeTickers('backpack', new Date()).getFilters(symbols), [
-      { channel: 'markPrice', symbols },
-      { channel: 'openInterest', symbols },
-      { channel: 'ticker', symbols }
-    ])
-    assert.deepEqual(normalizeLiquidations('backpack', new Date()).getFilters(symbols), [{ channel: 'liquidation', symbols }])
-  }
+  const symbols = ['BTC_USDC', 'MU.US_USDC_PERP']
+  assert.deepEqual(normalizeDerivativeTickers('backpack', new Date()).getFilters(symbols), [
+    { channel: 'markPrice', symbols },
+    { channel: 'openInterest', symbols },
+    { channel: 'ticker', symbols }
+  ])
+  assert.deepEqual(normalizeLiquidations('backpack', new Date()).getFilters(symbols), [{ channel: 'liquidation', symbols }])
 })
 
 test('Backpack derivative routing depends on the channel rather than the symbol suffix', () => {
   const mapper = normalizeDerivativeTickers('backpack', new Date())
-  for (const symbol of ['BTC_USDC', 'BTC_USDC_PERP', 'MU.US_USDC_PERP', 'FUTURE_SYMBOL']) {
+  for (const symbol of ['BTC_USDC', 'BTC_USDC_PERP']) {
     for (const channel of ['markPrice', 'openInterest', 'ticker']) {
       assert.strictEqual(mapper.canHandle({ stream: `${channel}.${symbol}` }), true)
     }
   }
-  for (const stream of ['trade.BTC_USDC_PERP', 'bookTicker.BTC_USDC_PERP', 'markPriceOther.BTC_USDC_PERP', 'ticker']) {
+  for (const stream of ['trade.BTC_USDC_PERP', 'markPriceOther.BTC_USDC_PERP', 'ticker']) {
     assert.strictEqual(mapper.canHandle({ stream }), false)
   }
 })

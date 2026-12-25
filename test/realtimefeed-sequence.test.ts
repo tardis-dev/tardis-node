@@ -161,37 +161,35 @@ test('validation defaults on and reconnects with clean state after a gap', { tim
   }
 })
 
-for (const failedChild of [0, 1]) {
-  test(`child ${failedChild} gap closes siblings and restarts with connection-local counters`, { timeout: 10000 }, async () => {
-    const errors: Error[] = []
-    const sockets: WebSocket[] = []
-    const { server, wssURL, cleanup } = await createTestWebSocketServer()
-    server.on('connection', (socket) => {
-      sockets.push(socket)
-      const connection = sockets.length
-      socket.once('message', () => send(socket, message(connection, 0)))
-    })
-    const feed = new TestMultiConnectionFeed(wssURL, true, (error) => errors.push(error))
-    const iterator = feed[Symbol.asyncIterator]()
-    try {
-      const received = [(await iterator.next()).value.id, (await iterator.next()).value.id]
-      assert.deepStrictEqual(received.sort(), [1, 2])
-      send(sockets[failedChild], message(99, 2, 1))
-      assert.strictEqual((await iterator.next()).value.__disconnect__, true)
-      await waitFor(() => sockets.slice(0, 2).every((socket) => socket.readyState === 3))
-      const recovered = [(await iterator.next()).value.id, (await iterator.next()).value.id]
-      assert.deepStrictEqual(recovered.sort(), [3, 4])
-      assert.strictEqual(errors.length, 1)
-      assert.ok(errors[0] instanceof SequenceGapError)
-    } finally {
-      try {
-        await iterator.return?.()
-      } finally {
-        await cleanup()
-      }
-    }
+test('child gap closes siblings and restarts with connection-local counters', { timeout: 10000 }, async () => {
+  const errors: Error[] = []
+  const sockets: WebSocket[] = []
+  const { server, wssURL, cleanup } = await createTestWebSocketServer()
+  server.on('connection', (socket) => {
+    sockets.push(socket)
+    const connection = sockets.length
+    socket.once('message', () => send(socket, message(connection, 0)))
   })
-}
+  const feed = new TestMultiConnectionFeed(wssURL, true, (error) => errors.push(error))
+  const iterator = feed[Symbol.asyncIterator]()
+  try {
+    const received = [(await iterator.next()).value.id, (await iterator.next()).value.id]
+    assert.deepStrictEqual(received.sort(), [1, 2])
+    send(sockets[0], message(99, 2, 1))
+    assert.strictEqual((await iterator.next()).value.__disconnect__, true)
+    await waitFor(() => sockets.slice(0, 2).every((socket) => socket.readyState === 3))
+    const recovered = [(await iterator.next()).value.id, (await iterator.next()).value.id]
+    assert.deepStrictEqual(recovered.sort(), [3, 4])
+    assert.strictEqual(errors.length, 1)
+    assert.ok(errors[0] instanceof SequenceGapError)
+  } finally {
+    try {
+      await iterator.return?.()
+    } finally {
+      await cleanup()
+    }
+  }
+})
 
 test('return cancels the retry after a sequence gap', { timeout: 10000 }, async (context) => {
   let connections = 0

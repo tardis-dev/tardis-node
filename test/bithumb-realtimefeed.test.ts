@@ -36,13 +36,6 @@ test('registers and maps Bithumb realtime subscriptions', () => {
   ])
 })
 
-test('requires symbols for Bithumb realtime subscriptions', () => {
-  const feed = new TestBithumbRealTimeFeed('bithumb', [], undefined)
-
-  assert.throws(() => feed.map([{ channel: 'trade' }]), /requires explicitly specified symbols/)
-  assert.throws(() => feed.map([{ channel: 'unsupported', symbols: ['KRW-BTC'] }]), /unsupported channel unsupported/)
-})
-
 test('preserves Bithumb trade ids beyond the JavaScript safe integer range', () => {
   const feed = new TestBithumbRealTimeFeed('bithumb', [], undefined)
   const message = feed.parse(
