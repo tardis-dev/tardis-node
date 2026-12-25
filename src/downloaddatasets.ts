@@ -26,93 +26,74 @@ export async function downloadDatasets(downloadDatasetsOptions: DownloadDatasets
     throw new Error('Invalid "concurrency" argument. Please provide value greater than 0.')
   }
 
+  if (symbols.length === 0 || dataTypes.length === 0) return
   const requestSlots = new RequestSlots(concurrency)
 
   // in case someone provided 'api/exchange' symbol, transform it to symbol that is accepted by datasets API
   const datasetsSymbols = symbols.map((s) => s.replace(/\/|:/g, '-').toUpperCase())
 
+  const { daysCountToFetch, startDate } = getDownloadDateRange(downloadDatasetsOptions)
+  const download = async (symbol: string, dataType: DatasetType, date: Date) => {
+    const file = getDownloadOptions({
+      exchange,
+      symbol,
+      apiKey,
+      datasetsEndpoint: options.datasetsEndpoint,
+      userAgent: options._userAgent,
+      downloadDir,
+      dataType,
+      format,
+      getFilename,
+      verifyMd5,
+      date
+    })
+    if (skipIfExists && existsSync(file.downloadPath)) {
+      debug('dataset %s already exists, skipping download', file.downloadPath)
+      return false
+    }
+    await downloadDatasetFile({ ...file, requestSlots })
+    return true
+  }
+
+  // Custom names and symbols that sanitize to the same filename need ordered writes.
+  if (
+    concurrency > 1 &&
+    datasetsSymbols.length > 2 &&
+    daysCountToFetch === 1 &&
+    dataTypes.length === 1 &&
+    getFilename === getFilenameDefault &&
+    new Set(datasetsSymbols.values().map((symbol) => sanitizeForFilename(symbol).normalize())).size === datasetsSymbols.length
+  ) {
+    const downloadSymbol = (index: number) => download(datasetsSymbols[index], dataTypes[0], startDate)
+    // Check access with the first missing file before starting the rest.
+    for (let i = 0; i < datasetsSymbols.length; i++) {
+      if (await downloadSymbol(i)) {
+        await forEachConcurrent(
+          sequence(datasetsSymbols.length, i + 1),
+          Math.min(concurrency, datasetsSymbols.length - i - 1),
+          downloadSymbol
+        )
+        break
+      }
+    }
+    return
+  }
+
   for (const symbol of datasetsSymbols) {
     for (const dataType of dataTypes) {
-      const { daysCountToFetch, startDate } = getDownloadDateRange(downloadDatasetsOptions)
-      const startTimestamp = new Date().valueOf()
+      const startTimestamp = Date.now()
       debug('dataset download started for %s %s %s from %s to %s', exchange, dataType, symbol, from, to)
 
-      if (daysCountToFetch > 1) {
-        // start with downloading last day of the range, validates is API key has access to the end range of requested data
-        await downloadDataSet(
-          getDownloadOptions({
-            exchange,
-            symbol,
-            apiKey,
-            datasetsEndpoint: options.datasetsEndpoint,
-            userAgent: options._userAgent,
-            downloadDir,
-            dataType,
-            format,
-            getFilename,
-            verifyMd5,
-            date: addDays(startDate, daysCountToFetch - 1)
-          }),
-          skipIfExists,
-          requestSlots
-        )
-      }
-
-      // then download the first day of the range, validates is API key has access to the start range of requested data
-      await downloadDataSet(
-        getDownloadOptions({
-          exchange,
-          symbol,
-          apiKey,
-          datasetsEndpoint: options.datasetsEndpoint,
-          userAgent: options._userAgent,
-          downloadDir,
-          dataType,
-          format,
-          getFilename,
-          verifyMd5,
-          date: startDate
-        }),
-        skipIfExists,
-        requestSlots
+      // Check access at both ends of each range before downloading the intervening days.
+      if (daysCountToFetch > 1) await download(symbol, dataType, addDays(startDate, daysCountToFetch - 1))
+      await download(symbol, dataType, new Date(startDate))
+      await forEachConcurrent(sequence(daysCountToFetch - 1, 1), concurrency, (offset) =>
+        download(symbol, dataType, addDays(startDate, offset))
       )
 
-      // download the rest concurrently up to the concurrency limit
-      await forEachConcurrent(
-        sequence(daysCountToFetch - 1, 1), // this will produce Iterable sequence from 1 to daysCountToFetch - 1 (as we already downloaded data for the first and last day)
-        concurrency,
-        (offset) =>
-          downloadDataSet(
-            getDownloadOptions({
-              exchange,
-              symbol,
-              apiKey,
-              datasetsEndpoint: options.datasetsEndpoint,
-              userAgent: options._userAgent,
-              downloadDir,
-              dataType,
-              format,
-              getFilename,
-              verifyMd5,
-              date: addDays(startDate, offset)
-            }),
-            skipIfExists,
-            requestSlots
-          )
-      )
-      const elapsedSeconds = (new Date().valueOf() - startTimestamp) / 1000
-
+      const elapsedSeconds = (Date.now() - startTimestamp) / 1000
       debug('dataset download finished for %s %s %s from %s to %s, time: %s seconds', exchange, dataType, symbol, from, to, elapsedSeconds)
     }
-  }
-}
-
-async function downloadDataSet(downloadOptions: DownloadOptions, skipIfExists: boolean, requestSlots: RequestSlots) {
-  if (skipIfExists && existsSync(downloadOptions.downloadPath)) {
-    debug('dataset %s already exists, skipping download', downloadOptions.downloadPath)
-    return
-  } else {
-    return await downloadDatasetFile({ ...downloadOptions, requestSlots })
   }
 }
 
