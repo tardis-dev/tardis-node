@@ -36,4 +36,39 @@ describe('BinarySplitBatchStream', () => {
   test('drops final partial line when stream ends without trailing newline', async () => {
     assert.deepStrictEqual(await collectLines([Buffer.from('alpha\nbeta'), Buffer.from('\ngamma')]), ['alpha', 'beta'])
   })
+
+  test('reassembles multi-megabyte lines split across hundreds of small chunks and handles empty chunks', async () => {
+    const chunkSize = 16 * 1024
+    const payload = Buffer.alloc(2 * 1024 * 1024, 97)
+    for (let i = 0; i < payload.length; i += 4096) payload[i] = 65 + (i % 26)
+    const chunks: Buffer[] = [Buffer.alloc(0)]
+    for (let off = 0; off < payload.length; off += chunkSize) {
+      chunks.push(payload.subarray(off, Math.min(off + chunkSize, payload.length)))
+    }
+    chunks.push(Buffer.from('\nsecond\n'))
+
+    const lines = await collectLines(chunks)
+    assert.strictEqual(lines.length, 2)
+    assert.strictEqual(lines[0], payload.toString('utf8'))
+    assert.strictEqual(lines[1], 'second')
+  })
+
+  test('propagates destroy error without emitting incomplete partial line', async () => {
+    const splitter = new BinarySplitBatchStream()
+    const emitted: string[] = []
+    splitter.on('data', (batch: Buffer[]) => {
+      for (const line of batch) emitted.push(line.toString('utf8'))
+    })
+    const errorPromise = new Promise<Error>((resolve) => splitter.once('error', resolve))
+    const closePromise = new Promise<void>((resolve) => splitter.once('close', resolve))
+
+    splitter.write(Buffer.from('complete\npartial-1'))
+    splitter.write(Buffer.from('-partial-2'))
+    splitter.destroy(new Error('connection dropped'))
+
+    const err = await errorPromise
+    await closePromise
+    assert.strictEqual(err.message, 'connection dropped')
+    assert.deepStrictEqual(emitted, ['complete'])
+  })
 })
