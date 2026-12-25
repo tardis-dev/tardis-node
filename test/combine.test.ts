@@ -69,6 +69,56 @@ describe('combine(...asyncIterators)', () => {
     snapshot(bufferedMessages)
   })
 
+  test('orders microseconds and keeps input order for ties as streams finish', async () => {
+    async function* messages(name: string, ...ticks: number[]) {
+      for (const tick of ticks) {
+        const localTimestamp = new Date(0)
+        localTimestamp.μs = tick
+        yield { name, localTimestamp }
+      }
+    }
+
+    const combined = combine(messages('empty'), messages('a', 2, 2), messages('b', 1, 2), messages('c', 2), messages('d', 0, 2))
+    assert.deepEqual(await Array.fromAsync(combined, (message) => message.name), ['d', 'b', 'a', 'a', 'b', 'c', 'd'])
+  })
+
+  test('keeps a shared timestamp in order when another stream shifts it', async () => {
+    async function* messages(...times: Date[]) {
+      for (const localTimestamp of times) yield { localTimestamp }
+    }
+
+    const shared = new Date(10)
+    const combined = combine(
+      { stream: messages(new Date(-20), shared), offsetMS: 20 },
+      { stream: messages(shared), offsetMS: 0 },
+      { stream: messages(new Date(40)), offsetMS: 0 },
+      { stream: messages(new Date(15)), offsetMS: 0 }
+    )
+    assert.deepEqual(await Array.fromAsync(combined, (message) => message.localTimestamp.valueOf()), [0, 15, 30, 30, 40])
+  })
+
+  test('waits for demand before advancing and closes peers on a read error', async () => {
+    const failure = new Error('read failed')
+    const resumed: number[] = []
+    let closed = 0
+    async function* messages(time: number) {
+      try {
+        yield { localTimestamp: new Date(time) }
+        resumed.push(time)
+        throw failure
+      } finally {
+        closed++
+      }
+    }
+
+    const combined = combine(messages(1), messages(0))
+    assert.deepEqual((await combined.next()).value, { localTimestamp: new Date(0) })
+    assert.deepEqual(resumed, [])
+    await assert.rejects(combined.next(), failure)
+    assert.deepEqual(resumed, [0])
+    assert.equal(closed, 2)
+  })
+
   test('applies descriptor offsets and completes without cleanup errors', async () => {
     async function* messages(name: string, localTimestamp: string) {
       yield { name, localTimestamp: new Date(localTimestamp) }
