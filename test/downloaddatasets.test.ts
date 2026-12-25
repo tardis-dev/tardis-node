@@ -71,6 +71,112 @@ describe('sanitizeForFilename', () => {
 })
 
 describe('downloadDatasets', () => {
+  test('checks the first missing file before sharing the request limit across symbols', async () => {
+    const tempDir = createTempDir()
+    const requests: string[] = []
+    const overlap = Promise.withResolvers<void>()
+    let timedOut = false
+    const timeout = setTimeout(() => {
+      timedOut = true
+      overlap.resolve()
+    }, 5000)
+    const api = await listen((request, response) => {
+      requests.push(path.basename(request.url!))
+      if (requests.length === 3) overlap.resolve()
+      if (requests.length === 2) void overlap.promise.then(() => response.end(request.url))
+      else response.end(request.url)
+    })
+    try {
+      init({ datasetsEndpoint: api.url })
+      const symbols = ['BTC', 'ETH', 'SOL', 'XRP', 'DOGE']
+      writeFileSync(path.join(tempDir, 'deribit_trades_2024-01-01_BTC.csv.gz'), 'cached')
+      await downloadDatasets({ ...LIVE_DATASET, symbols, concurrentSymbols: true, concurrency: 2, downloadDir: tempDir })
+      assert.strictEqual(timedOut, false)
+      assert.strictEqual(requests[0], 'ETH.csv.gz')
+      assert.strictEqual(requests.length, 4)
+      for (const symbol of symbols.slice(1)) {
+        const file = path.join(tempDir, `deribit_trades_2024-01-01_${symbol}.csv.gz`)
+        assert.strictEqual(readFileSync(file, 'utf8'), `/deribit/trades/2024/01/01/${symbol}.csv.gz`)
+      }
+    } finally {
+      clearTimeout(timeout)
+      init()
+      rmSync(tempDir, { force: true, recursive: true })
+      await api.close()
+    }
+  })
+
+  test('keeps the requested day when a custom filename changes its date', async () => {
+    const tempDir = createTempDir()
+    const api = await listen((request, response) => response.end(request.url))
+    try {
+      init({ datasetsEndpoint: api.url })
+      await downloadDatasets({
+        ...LIVE_DATASET,
+        symbols: ['BTC', 'ETH'],
+        downloadDir: tempDir,
+        getFilename: ({ symbol, date }) => {
+          date.setUTCDate(date.getUTCDate() + 1)
+          return symbol
+        }
+      })
+      assert.strictEqual(readFileSync(path.join(tempDir, 'ETH'), 'utf8'), '/deribit/trades/2024/01/01/ETH.csv.gz')
+    } finally {
+      init()
+      rmSync(tempDir, { force: true, recursive: true })
+      await api.close()
+    }
+  })
+
+  test('does not start the rest of a one-day batch when access is denied', async () => {
+    const tempDir = createTempDir()
+    let requests = 0
+    const api = await listen((_request, response) => {
+      requests++
+      response.writeHead(401).end()
+    })
+    try {
+      init({ datasetsEndpoint: api.url })
+      writeFileSync(path.join(tempDir, 'deribit_trades_2024-01-01_BTC.csv.gz'), 'cached')
+      await assert.rejects(
+        downloadDatasets({ ...LIVE_DATASET, symbols: ['BTC', 'ETH', 'SOL', 'XRP'], concurrentSymbols: true, downloadDir: tempDir }),
+        {
+          status: 401
+        }
+      )
+      assert.strictEqual(requests, 1)
+    } finally {
+      init()
+      rmSync(tempDir, { force: true, recursive: true })
+      await api.close()
+    }
+  })
+
+  test('stops at a denied symbol by default and finishes only the current batch when opted in', async () => {
+    const tempDir = createTempDir()
+    const requests: string[] = []
+    const api = await listen((request, response) => {
+      const file = path.basename(request.url!)
+      requests.push(file)
+      if (file === 'ETH.csv.gz') response.writeHead(403).end()
+      else response.end(file)
+    })
+    try {
+      init({ datasetsEndpoint: api.url })
+      const options = { ...LIVE_DATASET, symbols: ['BTC', 'ETH', 'SOL', 'XRP'], concurrency: 2, downloadDir: tempDir }
+      await assert.rejects(downloadDatasets(options), { status: 403 })
+      assert.deepStrictEqual(requests, ['BTC.csv.gz', 'ETH.csv.gz'])
+      requests.length = 0
+      await assert.rejects(downloadDatasets({ ...options, concurrentSymbols: true, skipIfExists: false }), { status: 403 })
+      assert.deepStrictEqual(requests.sort(), ['BTC.csv.gz', 'ETH.csv.gz', 'SOL.csv.gz'])
+      assert.strictEqual(readFileSync(path.join(tempDir, 'deribit_trades_2024-01-01_SOL.csv.gz'), 'utf8'), 'SOL.csv.gz')
+    } finally {
+      init()
+      rmSync(tempDir, { force: true, recursive: true })
+      await api.close()
+    }
+  })
+
   test('uses a filesystem-safe symbol and leaves an existing file untouched', async () => {
     const tempDir = createTempDir()
     const existingFile = path.join(tempDir, 'deribit_trades_2024-01-01_BTC-USD.csv.gz')

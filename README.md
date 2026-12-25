@@ -29,6 +29,12 @@ for await (const message of messages) {
 
 <br/>
 
+## Downloading many small CSV files
+
+`downloadDatasets` downloads symbols in order by default. For one day and one data type, set `concurrentSymbols: true` to download distinct default filenames in batches. The first uncached file checks access on its own. Files and byte ranges share the `concurrency` limit (default 20).
+
+If a symbol fails, the current batch finishes, including retries, before the call rejects. Storage redirects count the entire file toward your transfer limit. Keep the default order for large files, slow links or a tight transfer budget.
+
 ## Features
 
 - historical tick-level [market data replay](https://docs.tardis.dev/node-client/replaying-historical-data) backed by [tardis.dev HTTP API](https://docs.tardis.dev/api/http-api-reference#data-feeds-exchange) — includes full order book depth snapshots plus incremental updates, tick-by-tick trades, historical open interest, funding, index, mark prices, liquidations and more
