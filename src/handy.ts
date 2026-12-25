@@ -1063,6 +1063,8 @@ export class CircularBuffer<T> {
 
 export class CappedSet<T> {
   private _set = new Set<T>()
+  private _keys?: SetIterator<T>
+
   constructor(private readonly _maxSize: number) {}
 
   public has(value: T) {
@@ -1070,13 +1072,17 @@ export class CappedSet<T> {
   }
 
   public add(value: T) {
-    if (this._set.size >= this._maxSize) {
-      this._set.delete(this._set.keys().next().value!)
+    if (this._set.size > 0 && this._set.size >= this._maxSize) {
+      // Set iterators see later additions, so evictions can skip the deleted prefix.
+      this._keys ??= this._set.keys()
+      this._set.delete(this._keys.next().value!)
     }
     this._set.add(value)
   }
 
   public remove(value: T) {
+    // Repeated refreshes without eviction can otherwise keep old Set tables alive.
+    this._keys = undefined
     this._set.delete(value)
   }
 
