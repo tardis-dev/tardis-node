@@ -42,6 +42,7 @@ jobs:
         run: npm audit --package-lock-only --audit-level=high
 
       - name: Check Code Format
+        if: strategy.job-index == 0
         run: npm run check-format
 
       - name: Run Tests
