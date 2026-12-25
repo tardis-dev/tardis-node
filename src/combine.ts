@@ -5,6 +5,13 @@ type Head = { index: number; message: Combinable }
 
 type OffsetMS = number | ((message: Combinable) => number)
 type IteratorPayload = AsyncIterableIterator<Combinable>[] | { stream: AsyncIterableIterator<Combinable>; offsetMS: OffsetMS }[]
+const streamsWithOffsets = new WeakSet<AsyncIterableIterator<Combinable>>()
+
+function canShiftTime(source: IteratorPayload[number]): boolean {
+  if ('offsetMS' in source) return source.offsetMS !== 0 || streamsWithOffsets.has(source.stream)
+  return streamsWithOffsets.has(source)
+}
+
 type CombinedMessage<T> = T extends AsyncIterableIterator<infer U>[]
   ? U
   : T extends { stream: AsyncIterableIterator<infer U> }[]
@@ -69,7 +76,9 @@ export function combine<T extends IteratorPayload>(...iteratorsPayload: T): Asyn
     return mergeRealTime(iterators) as AsyncIterableIterator<CombinedMessage<T>>
   }
 
-  return combineHistorical(iteratorsPayload) as AsyncIterableIterator<CombinedMessage<T>>
+  const combined = combineHistorical(iteratorsPayload)
+  if (iteratorsPayload.some(canShiftTime)) streamsWithOffsets.add(combined)
+  return combined as AsyncIterableIterator<CombinedMessage<T>>
 }
 
 async function* combineHistorical(iterators: IteratorPayload) {
@@ -86,8 +95,8 @@ async function* combineHistorical(iterators: IteratorPayload) {
       const replacement = (await nextHead(source, index)) ?? heap.pop()!
       if (heap.length > 0) {
         heap[0] = replacement
-        // Offsets mutate a Date that another stream may share.
-        if ('offsetMS' in source && source.offsetMS !== 0) heapify(heap)
+        // Even a nested combine can shift a Date shared with another pending message.
+        if (canShiftTime(source)) heapify(heap)
         else siftDown(heap, 0)
       }
     }

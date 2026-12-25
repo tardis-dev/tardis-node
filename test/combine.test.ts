@@ -87,14 +87,17 @@ describe('combine(...asyncIterators)', () => {
       for (const localTimestamp of times) yield { localTimestamp }
     }
 
-    const shared = new Date(10)
-    const combined = combine(
-      { stream: messages(new Date(-20), shared), offsetMS: 20 },
-      { stream: messages(shared), offsetMS: 0 },
-      { stream: messages(new Date(40)), offsetMS: 0 },
-      { stream: messages(new Date(15)), offsetMS: 0 }
-    )
-    assert.deepEqual(await Array.fromAsync(combined, (message) => message.localTimestamp.valueOf()), [0, 15, 30, 30, 40])
+    for (const nested of [false, true]) {
+      const shared = new Date(10)
+      const first = { stream: messages(new Date(-20), shared), offsetMS: 20 }
+      const combined = combine(
+        nested ? { stream: combine(first), offsetMS: 0 } : first,
+        { stream: messages(shared), offsetMS: 0 },
+        { stream: messages(new Date(40)), offsetMS: 0 },
+        { stream: messages(new Date(15)), offsetMS: 0 }
+      )
+      assert.deepEqual(await Array.fromAsync(combined, (message) => message.localTimestamp.valueOf()), [0, 15, 30, 30, 40])
+    }
   })
 
   test('waits for demand before advancing and closes peers on a read error', async () => {
