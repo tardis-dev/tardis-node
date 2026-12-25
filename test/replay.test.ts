@@ -242,6 +242,62 @@ describe('replay validation', () => {
       rmSync(cacheDir, { force: true, recursive: true })
     }
   })
+
+  test('parses replay timestamps accurately across same-minute, minute, hour, day, and year boundaries', { timeout: 10_000 }, async () => {
+    const cacheDir = mkdtempSync(path.join(os.tmpdir(), 'tardis-node-ts-cache-'))
+    const rawTimestamps = [
+      '2025-12-31T23:58:00.0001234Z',
+      '2025-12-31T23:58:59.9999876Z',
+      '2025-12-31T23:59:00.0010000Z',
+      '2025-12-31T23:59:59.5004560Z',
+      '2026-01-01T00:00:00.0000000Z',
+      '2026-01-01T00:00:30.1237890Z'
+    ]
+    const payload = gzipSync(Buffer.from(rawTimestamps.map((ts, i) => `${ts} {"seq":${i}}\n`).join('')))
+    const server = createServer((_request, response) => {
+      response
+        .writeHead(200, {
+          'Content-Encoding': 'gzip',
+          'X-Slice-Size': 1,
+          'X-Suggested-Slice-Size': 1
+        })
+        .end(payload)
+    })
+
+    server.listen(0, '127.0.0.1')
+    await once(server, 'listening')
+
+    try {
+      init({
+        endpoint: `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`,
+        cacheDir,
+        dataFeedCompression: 'gzip'
+      })
+
+      const parsed: { iso: string; us: number | undefined }[] = []
+      for await (const item of replay({
+        exchange: 'binance',
+        from: '2025-12-31T23:58:00.000Z',
+        to: '2025-12-31T23:59:00.000Z',
+        filters: [{ channel: 'trade', symbols: ['btcusdt'] }],
+        withMicroseconds: true
+      })) {
+        parsed.push({ iso: item.localTimestamp.toISOString(), us: item.localTimestamp.μs })
+      }
+
+      assert.deepStrictEqual(
+        parsed,
+        rawTimestamps.map((ts) => ({
+          iso: new Date(ts).toISOString(),
+          us: Number(ts.slice(23, 26))
+        }))
+      )
+    } finally {
+      init()
+      await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())))
+      rmSync(cacheDir, { force: true, recursive: true })
+    }
+  })
 })
 
 function listFiles(directory: string): string[] {

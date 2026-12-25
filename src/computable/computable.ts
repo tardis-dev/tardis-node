@@ -1,6 +1,6 @@
-import { Disconnect, Exchange, NormalizedData } from '../types.ts'
+import { BookChange, Disconnect, Exchange, NormalizedData } from '../types.ts'
 import { closeIterator, createManagedRealTimeIterator, isManagedRealTimeIterator } from '../realtimeiterator.ts'
-import { coalesceBookSnapshotFactories } from './booksnapshot.ts'
+import { BookSnapshotGroup, coalesceBookSnapshotFactories } from './booksnapshot.ts'
 
 export type Computable<T extends NormalizedData> = {
   readonly sourceDataTypes: string[]
@@ -15,6 +15,7 @@ async function* _compute<T extends ComputableFactory<any>[], U extends Normalize
 ): AsyncIterableIterator<T extends ComputableFactory<infer Z>[] ? (U extends Disconnect ? U | Z | Disconnect : U | Z) : never> {
   try {
     const computablesBySymbol = new Computables(coalesceBookSnapshotFactories(computables))
+    const realtimeBatch: any[] = []
 
     for await (const message of messages) {
       // always pass through source message
@@ -31,7 +32,24 @@ async function* _compute<T extends ComputableFactory<any>[], U extends Normalize
         continue
       }
 
-      for (const computable of matched) {
+      for (let i = 0; i < matched.length; i++) {
+        const computable = matched[i]
+        if (computable instanceof BookSnapshotGroup) {
+          if (
+            computable.compute === BookSnapshotGroup.prototype.compute &&
+            computable.computeRealtimeInto(normalizedMessage as BookChange, realtimeBatch)
+          ) {
+            for (let j = 0; j < realtimeBatch.length; j++) {
+              yield realtimeBatch[j]
+            }
+            realtimeBatch.length = 0
+            continue
+          }
+          for (const computedMessage of computable.compute(normalizedMessage as BookChange)) {
+            yield computedMessage as any
+          }
+          continue
+        }
         for (const computedMessage of computable.compute(normalizedMessage)) {
           yield computedMessage
         }

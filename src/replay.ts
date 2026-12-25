@@ -58,6 +58,7 @@ export async function* replay<T extends Exchange, U extends boolean = false, Z e
 > {
   let lastMessageWasUndefined = false
   const parseMessage = getMessageParser(exchange)
+  const parseTimestamp = createReplayTimestampParser()
 
   const lineBatches = replayLineBatches({ exchange, from, to, filters, apiKey, autoCleanup, waitWhenDataNotYetAvailable })
   for await (const bufferLines of lineBatches) {
@@ -78,7 +79,7 @@ export async function* replay<T extends Exchange, U extends boolean = false, Z e
         } else {
           const json = bufferLine.toString('utf8', DATE_MESSAGE_SPLIT_INDEX + 1)
           const message = disconnectMarker ? JSON.parse(json) : parseMessage(json)
-          const localTimestamp = parseReplayTimestamp(bufferLine)
+          const localTimestamp = parseTimestamp(bufferLine)
           if (withMicroseconds) {
             localTimestamp.μs = parseReplayMicroseconds(bufferLine)
           }
@@ -279,19 +280,76 @@ function parseReplayMicroseconds(bufferLine: Buffer) {
   return (bufferLine[23] - 48) * 100 + (bufferLine[24] - 48) * 10 + (bufferLine[25] - 48)
 }
 
-function parseReplayTimestamp(bufferLine: Buffer) {
-  // Recorder writes yyyy-MM-ddTHH:mm:ss.fffffffZ.
-  return new Date(
-    Date.UTC(
-      parseReplayTwoDigits(bufferLine, 0) * 100 + parseReplayTwoDigits(bufferLine, 2),
-      parseReplayTwoDigits(bufferLine, 5) - 1,
-      parseReplayTwoDigits(bufferLine, 8),
-      parseReplayTwoDigits(bufferLine, 11),
-      parseReplayTwoDigits(bufferLine, 14),
-      parseReplayTwoDigits(bufferLine, 17),
-      parseReplayThreeDigits(bufferLine, 20)
-    )
-  )
+// Per-replay parser caching the UTC minute epoch across consecutive lines in the same minute.
+function createReplayTimestampParser() {
+  let c0 = -1
+  let c1 = -1
+  let c2 = -1
+  let c3 = -1
+  let c5 = -1
+  let c6 = -1
+  let c8 = -1
+  let c9 = -1
+  let c11 = -1
+  let c12 = -1
+  let c14 = -1
+  let c15 = -1
+  let cachedMinuteEpochMs = 0
+
+  return (bufferLine: Buffer): Date => {
+    // Recorder writes yyyy-MM-ddTHH:mm:ss.fffffffZ.
+    const b15 = bufferLine[15]
+    const b14 = bufferLine[14]
+    const b12 = bufferLine[12]
+    const b11 = bufferLine[11]
+    const b9 = bufferLine[9]
+    const b8 = bufferLine[8]
+    const b6 = bufferLine[6]
+    const b5 = bufferLine[5]
+    const b3 = bufferLine[3]
+    const b2 = bufferLine[2]
+    const b1 = bufferLine[1]
+    const b0 = bufferLine[0]
+
+    if (
+      b15 !== c15 ||
+      b14 !== c14 ||
+      b12 !== c12 ||
+      b11 !== c11 ||
+      b9 !== c9 ||
+      b8 !== c8 ||
+      b6 !== c6 ||
+      b5 !== c5 ||
+      b3 !== c3 ||
+      b2 !== c2 ||
+      b1 !== c1 ||
+      b0 !== c0
+    ) {
+      c0 = b0
+      c1 = b1
+      c2 = b2
+      c3 = b3
+      c5 = b5
+      c6 = b6
+      c8 = b8
+      c9 = b9
+      c11 = b11
+      c12 = b12
+      c14 = b14
+      c15 = b15
+      cachedMinuteEpochMs = Date.UTC(
+        ((b0 - 48) * 10 + (b1 - 48)) * 100 + ((b2 - 48) * 10 + (b3 - 48)),
+        (b5 - 48) * 10 + (b6 - 48) - 1,
+        (b8 - 48) * 10 + (b9 - 48),
+        (b11 - 48) * 10 + (b12 - 48),
+        (b14 - 48) * 10 + (b15 - 48),
+        0,
+        0
+      )
+    }
+
+    return new Date(cachedMinuteEpochMs + parseReplayTwoDigits(bufferLine, 17) * 1000 + parseReplayThreeDigits(bufferLine, 20))
+  }
 }
 
 function parseReplayTwoDigits(bufferLine: Buffer, start: number) {
@@ -411,6 +469,7 @@ async function* normalizeReplayLineBatches(
 ) {
   // This intentionally keeps mapper calls lazy. Custom normalizers must not process later raw messages before the consumer asks for them.
   const parseMessage = getMessageParser(exchange)
+  const parseTimestamp = createReplayTimestampParser()
   let previousLocalTimestamp: Date | undefined
   let activeMappers: Mapper<any, any>[] | undefined = initialMappers
   if (activeMappers.length === 0) {
@@ -428,7 +487,7 @@ async function* normalizeReplayLineBatches(
           decodedMessages.push(undefined)
         } else {
           const json = bufferLine.toString('utf8', DATE_MESSAGE_SPLIT_INDEX + 1)
-          const localTimestamp = parseReplayTimestamp(bufferLine)
+          const localTimestamp = parseTimestamp(bufferLine)
           localTimestamp.μs = parseReplayMicroseconds(bufferLine)
           if (isDisconnectMarker(bufferLine, DATE_MESSAGE_SPLIT_INDEX + 1)) {
             decodedMessages.push({ localTimestamp, marker: JSON.parse(json) })
