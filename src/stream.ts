@@ -1,5 +1,5 @@
 import { debug } from './debug.ts'
-import { restartScopedStreams, type DisconnectMarker } from './disconnectmarker.ts'
+import { restartScopedStreams } from './disconnectmarker.ts'
 import { abortableWait, createNormalizedSymbolFilter, getFilters, getRetryDelay, toNormalizedSymbols } from './handy.ts'
 import { Mapper, MapperFactory } from './mappers/index.ts'
 import { createManagedRealTimeIterator, type ManagedRealTimeIterator } from './realtimeiterator.ts'
@@ -48,8 +48,7 @@ async function* _stream<T extends Exchange, U extends boolean = false>(
       if (message.__disconnect__ === true) {
         // A scope names the channels and symbols of the one connection that dropped. Report it like a marker in raw replay.
         if (withDisconnects) {
-          const marker: DisconnectMarker = { tardisType: 'disconnect', scope: message.scope }
-          yield (message.scope === undefined ? undefined : { localTimestamp: new Date(), message: marker }) as any
+          yield (message.scope && { localTimestamp: new Date(), message: { tardisType: 'disconnect', scope: message.scope } }) as any
         }
       } else {
         yield {
