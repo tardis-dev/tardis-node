@@ -101,8 +101,8 @@ export abstract class RealTimeFeedBase implements RealTimeFeedIterable {
   }
 
   private _getScope(): DisconnectMarker['scope'] {
-    // An empty symbols list means every symbol, which a scope expresses by leaving it out.
-    return this._filters.map(({ channel, symbols }) => ({ channels: [channel], ...(symbols?.length && { symbols }) }))
+    // An empty symbols list means every symbol, which a scope expresses by leaving it out. The caller gets its own copy.
+    return this._filters.map(({ channel, symbols }) => ({ channels: [channel], ...(symbols?.length && { symbols: [...symbols] }) }))
   }
 
   private _close() {

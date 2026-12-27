@@ -23,8 +23,9 @@ export function isDisconnectMarker(line: Buffer, offset: number) {
   )
 }
 
-// Reset one mapper at a time so consumers can stop before the next one runs. Real time also replaces a mapper without `reset`:
-// a new connection resends its values. In a recording the other channels go on without resending theirs, so replay keeps the mapper.
+// Reset one mapper at a time so consumers can stop before the next one runs.
+// A mapper without `reset` is created again in real time: otherwise a ticker would repeat old prices while the connection that sends
+// them is down. Its values from other connections are missing until they are sent again. Replay keeps the mapper and those values.
 export function* restartScopedStreams(
   exchange: Exchange,
   symbols: string[] | undefined,

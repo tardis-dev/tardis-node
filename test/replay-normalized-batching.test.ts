@@ -54,8 +54,17 @@ mock.module('worker_threads', {
   }
 })
 
-const { compute, computeBookSnapshots, computeTradeBars, normalizeBookChanges, normalizeTrades, replay, replayNormalized, stream } =
-  await import('../dist/index.js')
+const {
+  compute,
+  computeBookSnapshots,
+  computeTradeBars,
+  normalizeBookChanges,
+  normalizeDerivativeTickers,
+  normalizeTrades,
+  replay,
+  replayNormalized,
+  stream
+} = await import('../dist/index.js')
 
 afterEach(() => {
   feed = ''
@@ -184,6 +193,40 @@ test('WOO X ignores an update without a symbol and restarts the book after a sco
   const output = await Array.fromAsync(replayNormalized({ ...normalizedOptions(), exchange: 'woo-x' }, normalizeBookChanges))
   const snapshots = output.map((m) => m.type === 'book_change' && m.isSnapshot)
   assert.deepStrictEqual(snapshots, [true, true])
+})
+
+test('Bybit and Gate.io tickers start again after a scoped marker, even when no value changed', async () => {
+  const bybit = (symbol: string) => ({
+    topic: `tickers.${symbol}`,
+    type: 'snapshot',
+    data: {
+      symbol,
+      lastPrice: '28550.70',
+      markPrice: '28552.81',
+      indexPrice: '28562.25',
+      openInterest: '52774.528',
+      fundingRate: '0.0001'
+    },
+    ts: 1782864000000
+  })
+  const gate = (contract: string) => ({
+    time_ms: 1782864000000,
+    channel: 'futures.tickers',
+    event: 'update',
+    result: [{ contract, last: '42.6795', funding_rate: '-0.000075', mark_price: '42.7312', index_price: '42.7332', total_size: '89903' }]
+  })
+  for (const [exchange, ticker, dropped, other] of [
+    ['bybit', bybit, 'BTCUSDT', 'BTCUSD'],
+    ['gate-io-futures', gate, 'BTC_USDT', 'BTC_USD']
+  ] as const) {
+    const marker = { tardisType: 'disconnect', scope: [{ channels: ['tickers'], symbols: [dropped] }] }
+    feed = messageLines(ticker(dropped), ticker(other), marker, ticker(dropped), ticker(other))
+    const output = await Array.fromAsync(replayNormalized({ ...normalizedOptions(), exchange }, normalizeDerivativeTickers))
+    assert.deepStrictEqual(
+      output.map((m) => m.type === 'derivative_ticker' && m.symbol),
+      [dropped, other, dropped]
+    )
+  }
 })
 
 test('unscoped disconnect markers restart every mapper as an empty line does, and each one is reported', async () => {
