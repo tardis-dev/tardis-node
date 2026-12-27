@@ -116,6 +116,34 @@ describe('downloadDatasets', () => {
       await new Promise<void>((resolve, reject) => server.close((error) => (error === undefined ? resolve() : reject(error))))
     }
   })
+
+  test('downloads symbols concurrently within the limit', async () => {
+    const symbols = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']
+    let active = 0
+    let mostActive = 0
+    const api = await listen(async (request, response) => {
+      mostActive = Math.max(mostActive, ++active)
+      await new Promise((resolve) => setTimeout(resolve, 20))
+      active--
+      response.writeHead(200).end(request.url)
+    })
+    const tempDir = createTempDir()
+
+    try {
+      init({ datasetsEndpoint: `${api.url}/v1` })
+      await downloadDatasets({ ...LIVE_DATASET, symbols, concurrency: 3, downloadDir: tempDir })
+
+      assert.strictEqual(mostActive, 3)
+      for (const symbol of symbols) {
+        const content = readFileSync(path.join(tempDir, `deribit_trades_2024-01-01_${symbol}.csv.gz`), 'utf8')
+        assert.strictEqual(content, `/v1/deribit/trades/2024/01/01/${symbol}.csv.gz`)
+      }
+    } finally {
+      init()
+      rmSync(tempDir, { force: true, recursive: true })
+      await api.close()
+    }
+  })
 })
 
 describe('downloadDatasets in byte ranges', () => {
