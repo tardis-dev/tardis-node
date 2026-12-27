@@ -1,4 +1,4 @@
-import { asQuoteSideOrUndefined, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
+import { asQuoteSideOrUndefined, fromMicroSecondsToDate, resetSymbolState, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
 import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -113,6 +113,11 @@ class WhiteBitBookTickerMapper implements Mapper<'whitebit', BookTicker> {
 class WhiteBitDerivativeTickerMapper implements Mapper<'whitebit', DerivativeTicker> {
   private readonly _pendingTickers = new PendingTickerInfoHelper()
   private readonly _symbolsWithTrades = new Set<string>()
+
+  reset(symbols: readonly string[] | undefined) {
+    resetSymbolState(this._symbolsWithTrades, symbols)
+    this._pendingTickers.reset(symbols)
+  }
 
   canHandle(message: WhiteBitMessage) {
     return message.method === 'premiumIndex_update' || message.method === 'futures_update' || message.method === 'trades_update'

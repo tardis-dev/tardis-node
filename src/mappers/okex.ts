@@ -3,6 +3,7 @@ import {
   asNumberOrUndefined,
   asPositiveNumberOrUndefined,
   asQuoteSideOrUndefined,
+  resetSymbolState,
   upperCaseSymbols
 } from '../handy.ts'
 import { getOkexOptionsFamilyOrIndex, getOkexOptionsUnderlyingIndex } from '../okexsymbols.ts'
@@ -392,6 +393,11 @@ class OkexV5DerivativeTickerMapper implements Mapper<'okex-futures' | 'okex-swap
     private readonly _exchange: Exchange,
     private readonly _options: { useLegacyUSDCIndex: boolean }
   ) {}
+
+  reset(symbols: readonly string[] | undefined) {
+    resetSymbolState(this._indexPrices, symbols)
+    this.pendingTickerInfoHelper.reset(symbols)
+  }
 
   canHandle(message: any) {
     const channels = this._exchange === 'okex-futures' ? this._futuresChannels : this._swapChannels
