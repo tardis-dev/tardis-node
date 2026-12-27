@@ -23,18 +23,24 @@ export function isDisconnectMarker(line: Buffer, offset: number) {
   )
 }
 
-// Reset one mapper at a time so consumers can stop before the next one runs.
+// Reset one mapper at a time so consumers can stop before the next one runs. Real time also replaces a mapper without `reset`:
+// a new connection resends its values. In a recording the other channels go on without resending theirs, so replay keeps the mapper.
 export function* restartScopedStreams(
   exchange: Exchange,
   symbols: string[] | undefined,
   mappers: Mapper<any, any>[],
   normalizers: MapperFactory<any, any>[],
-  scope: NonNullable<DisconnectMarker['scope']>
+  scope: NonNullable<DisconnectMarker['scope']>,
+  createMapper?: (normalizer: MapperFactory<any, any>) => Mapper<any, any>
 ) {
   for (const [mapperIndex, mapper] of mappers.entries()) {
     const restart = matchScope(exchange, scope, mapper.getFilters(symbols ?? []))
     if (restart !== undefined) {
-      mapper.reset?.(restart.symbols)
+      if (mapper.reset !== undefined) {
+        mapper.reset(restart.symbols)
+      } else if (createMapper !== undefined) {
+        mappers[mapperIndex] = createMapper(normalizers[mapperIndex])
+      }
       yield { symbols: restart.symbols && toNormalizedSymbols(exchange, restart.symbols), dataType: normalizers[mapperIndex].dataType }
     }
   }

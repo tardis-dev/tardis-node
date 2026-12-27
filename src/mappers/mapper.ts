@@ -24,7 +24,8 @@ export type Mapper<T extends Exchange, U extends NormalizedData> = {
 
   /**
    * Forgets state for the given exchange-native symbols, compared ignoring case; `undefined` means every symbol.
-   * Implement it when remembered state would misread a restarted stream or show values from before it.
+   * Implement it only when remembered state would misread a restarted stream. Without it, a partial disconnect keeps
+   * the mapper in replay and creates a new one in real time.
    */
   reset?: (symbols: readonly string[] | undefined) => void
 }

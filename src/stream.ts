@@ -103,9 +103,8 @@ async function* _streamNormalized<T extends Exchange, U extends MapperFactory<T,
 
   while (state.closeController.signal.aborted === false) {
     try {
-      const createMappers = (localTimestamp: Date) =>
-        normalizers.map((m) => (m.getLatest === undefined ? m(exchange, localTimestamp) : m.getLatest(exchange)))
-      let mappers: Mapper<any, any>[] | undefined = createMappers(new Date())
+      const createMapper = (m: MapperFactory<any, any>) => (m.getLatest === undefined ? m(exchange, new Date()) : m.getLatest(exchange))
+      let mappers: Mapper<any, any>[] | undefined = normalizers.map(createMapper)
       if (mappers.length === 0) {
         throw new Error(`Can't normalize data without any normalizers provided`)
       }
@@ -145,11 +144,11 @@ async function* _streamNormalized<T extends Exchange, U extends MapperFactory<T,
         }
 
         const { localTimestamp, message } = messageWithTimestamp
-        mappers ??= createMappers(localTimestamp)
+        mappers ??= normalizers.map(createMapper)
         previousLocalTimestamp = localTimestamp
 
         if (message.tardisType === 'disconnect') {
-          for (const restart of restartScopedStreams(exchange, symbols, mappers, normalizers, message.scope)) {
+          for (const restart of restartScopedStreams(exchange, symbols, mappers, normalizers, message.scope, createMapper)) {
             // A disconnect without a data type would incorrectly signal a full restart.
             if (withDisconnectMessages && restart.dataType !== undefined) {
               const disconnect: Disconnect = { type: 'disconnect', exchange, localTimestamp, ...restart }

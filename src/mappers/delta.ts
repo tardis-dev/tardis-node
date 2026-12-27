@@ -167,10 +167,6 @@ class DeltaDerivativeTickerMapper implements Mapper<DeltaExchange, DerivativeTic
 
   private readonly pending = new PendingTickerInfoHelper()
 
-  reset(symbols: readonly string[] | undefined) {
-    this.pending.reset(symbols)
-  }
-
   canHandle(message: DeltaTicker | DeltaPrice | DeltaFunding) {
     return message.type === 'ticker' || message.type === 'mark_price' || message.type === 'funding_rate'
   }
