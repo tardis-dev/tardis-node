@@ -579,7 +579,12 @@ class BookSnapshotGroup implements Computable<BookSnapshot> {
       const amounts = page.amounts
 
       for (let pageLevelIndex = 0; pageLevelIndex < prices.length; pageLevelIndex++) {
-        const groupedPrice = getGroupedPrice(prices[pageLevelIndex], grouping, precisionFactor, roundUp)
+        const price = prices[pageLevelIndex]
+        // Prices are sorted, so those before the current grouped price share its bucket.
+        const groupedPrice: number =
+          currentGroupedPrice !== undefined && (roundUp ? price < currentGroupedPrice : price > currentGroupedPrice)
+            ? currentGroupedPrice
+            : getGroupedPrice(price, grouping, precisionFactor, roundUp)
 
         if (currentGroupedPrice === undefined) {
           currentGroupedPrice = groupedPrice
