@@ -1,6 +1,5 @@
 import { test } from 'node:test'
 import type { WebSocket } from 'ws'
-import { setTimeout as sleep } from 'node:timers/promises'
 import { assert } from './assertions.ts'
 import { createTestWebSocketServer } from './helpers/websocket.ts'
 import { stream, SequenceGapError } from '../dist/index.js'
@@ -117,19 +116,12 @@ for (const exchangeId of ['binance', 'binance-us', 'binance-futures', 'binance-d
   }
 }
 
-test('Binance futures gap restarts public and market sockets and accepts the new connection sequence', { timeout: 10000 }, async () => {
+test('Binance futures gap restarts only the public socket and accepts the new connection sequence', { timeout: 10000 }, async () => {
   const errors: Error[] = []
   const depth = (u: number, pu: number) => ({
     stream: 'btcusdt@depth@0ms',
     data: { e: 'depthUpdate', E: 1793786400000, T: 1793786400000, s: 'BTCUSDT', U: u, u, pu, b: [['100', String(u)]], a: [] }
   })
-  const waitFor = async (predicate: () => boolean) => {
-    for (let attempt = 0; attempt < 200; attempt++) {
-      if (predicate()) return
-      await sleep(10)
-    }
-    assert.fail('Condition did not become true')
-  }
   const { server, cleanup } = await createTestWebSocketServer('binance-futures')
   const connections: { socket: WebSocket; path: string }[] = []
   server.on('connection', (socket, request) => {
@@ -163,20 +155,16 @@ test('Binance futures gap restarts public and market sockets and accepts the new
     }
     const first = connections.find(({ path }) => path.startsWith('/public'))!
     first.socket.send(JSON.stringify(depth(140, 130)))
-    assert.strictEqual((await messages.next()).value, undefined)
-    await waitFor(() => connections.slice(0, 2).every(({ socket }) => socket.readyState === 3))
-    const recovered = new Set<string>()
-    while (recovered.size < 2) {
-      const item = (await messages.next()).value
-      assert.ok(item !== undefined)
-      if (item.message.stream) {
-        recovered.add(item.message.stream)
-        if (item.message.data.e === 'depthUpdate') assert.strictEqual(item.message.data.u, 1)
-      }
-    }
+    assert.deepStrictEqual((await messages.next()).value?.message, {
+      tardisType: 'disconnect',
+      scope: [{ channels: ['depth'], symbols: ['btcusdt'] }]
+    })
+    let recovered = (await messages.next()).value
+    while (recovered?.message.stream === undefined) recovered = (await messages.next()).value
+    assert.strictEqual(recovered.message.data.u, 1)
     assert.strictEqual(errors.length, 1)
     assert.ok(errors[0] instanceof SequenceGapError)
-    assert.strictEqual(connections.length, 4)
+    assert.strictEqual(connections.length, 3)
   } finally {
     try {
       await messages.return?.()

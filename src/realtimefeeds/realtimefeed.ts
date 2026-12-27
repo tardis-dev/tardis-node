@@ -2,9 +2,10 @@ import WebSocket, { createWebSocketStream } from 'ws'
 import type { ClientRequestArgs } from 'http'
 import { PassThrough, Writable } from 'stream'
 import { createDebug, type DebugLogger } from '../debug.ts'
+import type { DisconnectMarker } from '../disconnectmarker.ts'
 import { abortableWait, getProxyAgent, getRetryDelay, ONE_SEC_IN_MS, optimizeFilters } from '../handy.ts'
 import { getMessageParser } from '../parsemessage.ts'
-import { closeIterator, createManagedRealTimeIterator, mergeRealTime, type ManagedRealTimeIterator } from '../realtimeiterator.ts'
+import { createManagedRealTimeIterator, mergeRealTime, type ManagedRealTimeIterator } from '../realtimeiterator.ts'
 import { Exchange, Filter } from '../types.ts'
 
 export type RealTimeFeed = {
@@ -55,6 +56,8 @@ export abstract class RealTimeFeedBase implements RealTimeFeedIterable {
     return createManagedRealTimeIterator(this._stream(), () => this._close())
   }
 
+  // Whether other connections of the same feed stay open when this one drops.
+  isPartOfFeed = false
   protected readonly debug: DebugLogger
   protected abstract readonly wssURL: string
   protected readonly throttleSubscribeMS: number = 0
@@ -97,6 +100,11 @@ export abstract class RealTimeFeedBase implements RealTimeFeedIterable {
     return finalWssUrl
   }
 
+  private _getScope(): DisconnectMarker['scope'] {
+    // An empty symbols list means every symbol, which a scope expresses by leaving it out.
+    return this._filters.map(({ channel, symbols }) => ({ channels: [channel], ...(symbols?.length && { symbols }) }))
+  }
+
   private _close() {
     if (this._closed) {
       return
@@ -117,7 +125,6 @@ export abstract class RealTimeFeedBase implements RealTimeFeedIterable {
       let staleConnectionTimerId: NodeJS.Timeout | undefined
       let pingTimerId: NodeJS.Timeout | undefined
       let connectionError: Error | undefined
-      let delivered = false
 
       try {
         this.manualSnapshotsBuffer.length = 0
@@ -213,7 +220,6 @@ export abstract class RealTimeFeedBase implements RealTimeFeedIterable {
           this.onMessage(messageDeserialized)
 
           yield messageDeserialized
-          delivered = true
 
           if (retries > 0) {
             // reset retries counter as we've received correct message from the connection
@@ -269,7 +275,7 @@ export abstract class RealTimeFeedBase implements RealTimeFeedIterable {
         )
       }
 
-      yield { __disconnect__: true, error: connectionError, delivered }
+      yield { __disconnect__: true, scope: this.isPartOfFeed ? this._getScope() : undefined }
 
       if (retryDelay !== undefined) {
         await abortableWait(retryDelay, this._closeController.signal)
@@ -473,12 +479,8 @@ function resolveOrAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T 
   })
 }
 
-// A disconnect resets all normalized state, so when any connection drops, the feed closes all its connections and pollers,
-// yields one disconnect and opens them again after the retry delay of the failed connection.
+// Every connection reconnects on its own while the others keep running, so its disconnect covers only its own channels and symbols.
 export abstract class MultiConnectionRealTimeFeedBase implements RealTimeFeedIterable {
-  private readonly _closeController = new AbortController()
-  private _connections?: ManagedRealTimeIterator<any>
-
   constructor(
     private readonly _exchange: string,
     private readonly _filters: Filter<string>[],
@@ -488,47 +490,19 @@ export abstract class MultiConnectionRealTimeFeedBase implements RealTimeFeedIte
   ) {}
 
   [Symbol.asyncIterator](): ManagedRealTimeIterator<any> {
-    return createManagedRealTimeIterator(this._stream(), () => {
-      this._closeController.abort()
-      return this._connections?.return()
-    })
-  }
+    const feeds = Array.from(
+      this._getRealTimeFeeds(this._exchange, this._filters, this._timeoutIntervalMS, this._onError, this._validateSequence)
+    )
 
-  private async *_stream() {
-    let retries = 0
-
-    while (this._closeController.signal.aborted === false) {
-      this._connections = mergeRealTime(
-        Array.from(
-          this._getRealTimeFeeds(this._exchange, this._filters, this._timeoutIntervalMS, this._onError, this._validateSequence),
-          untilDisconnect
-        )
-      )
-      let disconnect: { error?: Error; delivered?: boolean } | undefined
-
-      for await (const message of this._connections) {
-        if (message.__disconnect__ === true) {
-          disconnect = message
-          break
+    if (feeds.length > 1) {
+      for (const feed of feeds) {
+        if (feed instanceof RealTimeFeedBase) {
+          feed.isPartOfFeed = true
         }
-        yield message
-      }
-
-      if (disconnect === undefined) {
-        return
-      }
-
-      yield { __disconnect__: true }
-
-      if (disconnect.delivered === true) {
-        retries = 0
-      }
-
-      if (disconnect.error !== undefined) {
-        retries++
-        await abortableWait(getRetryDelay(disconnect.error, retries), this._closeController.signal)
       }
     }
+
+    return mergeRealTime(feeds)
   }
 
   protected abstract _getRealTimeFeeds(
@@ -538,22 +512,6 @@ export abstract class MultiConnectionRealTimeFeedBase implements RealTimeFeedIte
     onError?: (error: Error) => void,
     validateSequence?: boolean
   ): IterableIterator<RealTimeFeedIterable>
-}
-
-// A connection stops at its disconnect, so it cannot reconnect on its own before the feed restarts all connections.
-function untilDisconnect(feed: RealTimeFeedIterable) {
-  const messages = feed[Symbol.asyncIterator]()
-
-  async function* stream() {
-    for await (const message of messages) {
-      yield message
-      if (message.__disconnect__ === true) {
-        return
-      }
-    }
-  }
-
-  return createManagedRealTimeIterator(stream(), () => closeIterator(messages))
 }
 
 export abstract class PoolingClientBase implements RealTimeFeedIterable {

@@ -1,6 +1,7 @@
 import { debug } from './debug.ts'
-import { abortableWait, createNormalizedSymbolFilter, getFilters, getRetryDelay, normalizeMessages, toNormalizedSymbols } from './handy.ts'
-import { MapperFactory } from './mappers/index.ts'
+import { restartScopedStreams, type DisconnectMarker } from './disconnectmarker.ts'
+import { abortableWait, createNormalizedSymbolFilter, getFilters, getRetryDelay, toNormalizedSymbols } from './handy.ts'
+import { Mapper, MapperFactory } from './mappers/index.ts'
 import { createManagedRealTimeIterator, type ManagedRealTimeIterator } from './realtimeiterator.ts'
 import { createRealTimeFeed, getRealTimeFeedFactory } from './realtimefeeds/index.ts'
 import { Disconnect, Exchange, Filter, FilterForExchange } from './types.ts'
@@ -45,10 +46,10 @@ async function* _stream<T extends Exchange, U extends boolean = false>(
 
       const message = result.value
       if (message.__disconnect__ === true) {
-        // __disconnect__ message means that websocket connection has been closed
-        // notify about it by yielding undefined if flag is set
+        // A scope names the channels and symbols of the one connection that dropped. Report it like a marker in raw replay.
         if (withDisconnects) {
-          yield undefined as any
+          const marker: DisconnectMarker = { tardisType: 'disconnect', scope: message.scope }
+          yield (message.scope === undefined ? undefined : { localTimestamp: new Date(), message: marker }) as any
         }
       } else {
         yield {
@@ -125,9 +126,10 @@ async function* _streamNormalized<T extends Exchange, U extends MapperFactory<T,
 
       const normalizedMessages = normalizeMessages(
         exchange,
-        disconnectSymbols,
+        symbols,
         messages,
         mappers,
+        normalizers,
         createMappers,
         withDisconnectMessages,
         filter,
@@ -162,6 +164,74 @@ async function* _streamNormalized<T extends Exchange, U extends MapperFactory<T,
       }
 
       await abortableWait(retryDelay, state.closeController.signal)
+    }
+  }
+}
+
+async function* normalizeMessages(
+  exchange: Exchange,
+  symbols: string[] | undefined,
+  messages: AsyncIterableIterator<{ localTimestamp: Date; message: any } | undefined>,
+  mappers: Mapper<any, any>[],
+  normalizers: MapperFactory<any, any>[],
+  createMappers: (localTimestamp: Date) => Mapper<any, any>[],
+  withDisconnectMessages: boolean | undefined,
+  filter: ((symbol: string) => boolean) | undefined,
+  currentTimestamp: Date
+) {
+  let previousLocalTimestamp = currentTimestamp
+  let mappersForExchange: Mapper<any, any>[] | undefined = mappers
+  if (mappersForExchange.length === 0) {
+    throw new Error(`Can't normalize data without any normalizers provided`)
+  }
+
+  for await (const messageWithTimestamp of messages) {
+    if (messageWithTimestamp === undefined) {
+      // we received undefined meaning Websocket disconnection
+      // lets create new mappers with clean state for 'new connection'
+      mappersForExchange = undefined
+
+      // if flag withDisconnectMessages is set, yield disconnect message
+      if (withDisconnectMessages === true) {
+        const disconnect: Disconnect = {
+          type: 'disconnect',
+          exchange,
+          localTimestamp: previousLocalTimestamp,
+          symbols: symbols && toNormalizedSymbols(exchange, symbols)
+        }
+        yield disconnect as any
+      }
+
+      continue
+    }
+
+    const { localTimestamp, message } = messageWithTimestamp
+    mappersForExchange ??= createMappers(localTimestamp)
+    previousLocalTimestamp = localTimestamp
+
+    if (message.tardisType === 'disconnect') {
+      for (const restart of restartScopedStreams(exchange, symbols, mappersForExchange, normalizers, message.scope)) {
+        // A disconnect without a data type would incorrectly signal a full restart.
+        if (withDisconnectMessages === true && restart.dataType !== undefined) {
+          yield { type: 'disconnect', exchange, localTimestamp, ...restart } satisfies Disconnect
+        }
+      }
+      continue
+    }
+
+    for (const mapper of mappersForExchange) {
+      if (mapper.canHandle(message)) {
+        const mappedMessages = mapper.map(message, localTimestamp)
+        if (!mappedMessages) {
+          continue
+        }
+
+        for (const normalizedMessage of mappedMessages) {
+          if (filter === undefined || filter(normalizedMessage.symbol)) {
+            yield normalizedMessage
+          }
+        }
+      }
     }
   }
 }

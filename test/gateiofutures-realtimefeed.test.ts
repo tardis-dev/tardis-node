@@ -383,22 +383,19 @@ for (const normalized of [false, true]) {
             assert.deepStrictEqual(errors, [])
           } else {
             const boundary = (await messages.next()).value as any
-            assert.strictEqual(normalized ? boundary.type : boundary, normalized ? 'disconnect' : undefined)
-            const recovered = new Set<string>()
-            while (recovered.size < symbols.length) {
-              const item = (await messages.next()).value as any
-              if (normalized) {
-                assert.strictEqual(item.isSnapshot, true)
-                recovered.add(item.symbol)
-              } else {
-                assert.strictEqual(item.message.result.full, true)
-                assert.strictEqual(item.message.result.u, 1)
-                recovered.add(item.message.result.s)
-              }
+            const recovered = (await messages.next()).value as any
+            if (normalized) {
+              assert.strictEqual(boundary.type, 'disconnect')
+              assert.strictEqual(boundary.dataType, 'book_change')
+              assert.deepStrictEqual(boundary.symbols, ['BTC_USDT'])
+              assert.strictEqual(recovered.symbol, 'BTC_USDT')
+              assert.strictEqual(recovered.isSnapshot, true)
+            } else {
+              assert.deepStrictEqual(boundary.message.scope, [{ channels: ['obu'], symbols: ['BTC_USDT'] }])
+              assert.strictEqual(recovered.message.result.s, 'ob.BTC_USDT.400')
+              assert.strictEqual(recovered.message.result.u, 1)
             }
-            assert.deepStrictEqual(recovered, initial)
-            assert.strictEqual(connections.length, 8)
-            assert.ok(original.every((connection) => connection.socket.readyState === 3))
+            assert.strictEqual(connections.length, 5)
             assert.strictEqual(errors.length, 1)
             assert.ok(errors[0] instanceof SequenceGapError)
           }

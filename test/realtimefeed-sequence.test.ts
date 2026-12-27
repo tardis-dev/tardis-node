@@ -59,14 +59,6 @@ function send(socket: WebSocket, ...messages: object[]) {
   for (const item of messages) socket.send(JSON.stringify(item))
 }
 
-async function waitFor(predicate: () => boolean) {
-  for (let attempt = 0; attempt < 200; attempt++) {
-    if (predicate()) return
-    await sleep(10)
-  }
-  assert.fail('Condition did not become true')
-}
-
 test('validation accepts zero, duplicates, independent keys, unsequenced messages and native resets', { timeout: 10000 }, async () => {
   const errors: Error[] = []
   const items = [
@@ -88,9 +80,7 @@ test('validation accepts zero, duplicates, independent keys, unsequenced message
   const iterator = feed[Symbol.asyncIterator]()
   try {
     for (const item of items) assert.deepStrictEqual((await iterator.next()).value, JSON.parse(JSON.stringify(item)))
-    const disconnect = (await iterator.next()).value
-    assert.strictEqual(disconnect.__disconnect__, true)
-    assert.strictEqual(disconnect.error, errors[0])
+    assert.strictEqual((await iterator.next()).value.__disconnect__, true)
     assert.deepStrictEqual(
       feed.handledMessages,
       items.map((item) => item.id)
@@ -162,7 +152,7 @@ test('validation defaults on and reconnects with clean state after a gap', { tim
 })
 
 for (const failedChild of [0, 1]) {
-  test(`child ${failedChild} gap closes siblings and restarts with connection-local counters`, { timeout: 10000 }, async () => {
+  test(`child ${failedChild} gap restarts only that child with connection-local counters`, { timeout: 10000 }, async () => {
     const errors: Error[] = []
     const sockets: WebSocket[] = []
     const { server, wssURL, cleanup } = await createTestWebSocketServer()
@@ -178,9 +168,10 @@ for (const failedChild of [0, 1]) {
       assert.deepStrictEqual(received.sort(), [1, 2])
       send(sockets[failedChild], message(99, 2, 1))
       assert.strictEqual((await iterator.next()).value.__disconnect__, true)
-      await waitFor(() => sockets.slice(0, 2).every((socket) => socket.readyState === 3))
-      const recovered = [(await iterator.next()).value.id, (await iterator.next()).value.id]
-      assert.deepStrictEqual(recovered.sort(), [3, 4])
+      assert.strictEqual((await iterator.next()).value.id, 3)
+      send(sockets[1 - failedChild], message(100, 1, 0))
+      assert.strictEqual((await iterator.next()).value.id, 100)
+      assert.strictEqual(sockets.length, 3)
       assert.strictEqual(errors.length, 1)
       assert.ok(errors[0] instanceof SequenceGapError)
     } finally {

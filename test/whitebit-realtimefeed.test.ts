@@ -230,10 +230,10 @@ test(
   }
 )
 
-test('WhiteBIT rejects missing or empty WebSocket symbols', async () => {
+test('WhiteBIT rejects missing or empty WebSocket symbols', () => {
   for (const symbols of [undefined, []]) {
     const feed = new WhiteBitRealTimeFeed('whitebit', [{ channel: 'depth_update', symbols }], undefined)
-    await assert.rejects(feed[Symbol.asyncIterator]().next(), /requires explicitly specified symbols/)
+    assert.throws(() => feed[Symbol.asyncIterator](), /requires explicitly specified symbols/)
   }
 })
 

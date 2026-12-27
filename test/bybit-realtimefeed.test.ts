@@ -1,5 +1,4 @@
 import { test } from 'node:test'
-import { setTimeout as sleep } from 'node:timers/promises'
 import type { WebSocket } from 'ws'
 import { stream, streamNormalized, normalizeBookChanges, SequenceGapError } from '../dist/index.js'
 import { assert } from './assertions.ts'
@@ -199,7 +198,7 @@ for (const exchange of ['bybit', 'bybit-spot'] as const) {
 
 for (const validateSequence of [undefined, false]) {
   test(
-    `Bybit full book u=1 ${validateSequence === false ? 'passes with opt-out' : 'restarts both connections'}`,
+    `Bybit full book u=1 ${validateSequence === false ? 'passes with opt-out' : 'restarts only its connection'}`,
     { timeout: 10000 },
     async () => {
       const book = (symbol: string, u: number) => ({
@@ -239,14 +238,12 @@ for (const validateSequence of [undefined, false]) {
           assert.deepStrictEqual(next?.message, reset)
           assert.deepStrictEqual(errors, [])
         } else {
-          assert.strictEqual(next, undefined)
-          const recovered = [(await messages.next()).value, (await messages.next()).value]
-          assert.deepStrictEqual(new Set(recovered.map((item) => item?.message.data.s)), new Set(['BTCUSDT', 'BTCUSD']))
-          assert.ok(recovered.every((item) => item?.message.data.u === 1))
-          for (let attempt = 0; attempt < 200 && connections.slice(0, 2).some(({ socket }) => socket.readyState !== 3); attempt++)
-            await sleep(10)
-          assert.ok(connections.slice(0, 2).every(({ socket }) => socket.readyState === 3))
-          assert.strictEqual(connections.length, 4)
+          assert.deepStrictEqual(next?.message, {
+            tardisType: 'disconnect',
+            scope: [{ channels: ['orderbook.full'], symbols: ['BTCUSDT'] }]
+          })
+          assert.deepStrictEqual((await messages.next()).value?.message, reset)
+          assert.strictEqual(connections.length, 3)
           assert.strictEqual(errors.length, 1)
           assert.ok(errors[0] instanceof SequenceGapError)
           assert.strictEqual(errors[0].key, 'BTCUSDT')
