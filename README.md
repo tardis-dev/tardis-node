@@ -4,7 +4,7 @@
 
 <br/>
 
-Node.js `tardis-dev` library provides convenient access to tick-level real-time and historical cryptocurrency market data both in exchange native and normalized formats. Instead of callbacks it relies on [async iteration (for await ...of)](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/for-await...of) enabling composability features like [seamless switching between real-time data streaming and historical data replay](https://docs.tardis.dev/node-client/normalization#seamless-switching-between-real-time-streaming-and-historical-market-data-replay) or [computing derived data locally](https://docs.tardis.dev/node-client/normalization#computing-derived-data-locally).
+Node.js `tardis-dev` library provides convenient access to tick-level real-time and historical cryptocurrency market data both in exchange native and normalized formats. Instead of callbacks it relies on [async iteration (for await ...of)](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/for-await...of) enabling composability features like [seamless switching between real-time data streaming and historical data replay](https://docs.tardis.dev/node-client/processing-normalized-data#seamless-switching-between-real-time-streaming-and-historical-market-data-replay) or [computing derived data locally](https://docs.tardis.dev/node-client/processing-normalized-data#computing-derived-data-locally).
 
 <br/>
 
@@ -29,12 +29,6 @@ for await (const message of messages) {
 
 <br/>
 
-## Downloading many small CSV files
-
-`downloadDatasets` downloads symbols in order by default. For one day and one data type, set `concurrentSymbols: true` to download distinct default filenames in batches. The first uncached file checks access on its own. Files and byte ranges share the `concurrency` limit (default 20).
-
-If a symbol fails, the current batch finishes, including retries, before the call rejects. Storage redirects count the entire file toward your transfer limit. Keep the default order for large files, slow links or a tight transfer budget.
-
 ## Features
 
 - historical tick-level [market data replay](https://docs.tardis.dev/node-client/replaying-historical-data) backed by [tardis.dev HTTP API](https://docs.tardis.dev/api/http-api-reference#data-feeds-exchange) — includes full order book depth snapshots plus incremental updates, tick-by-tick trades, historical open interest, funding, index, mark prices, liquidations and more
@@ -49,7 +43,7 @@ If a symbol fails, the current batch finishes, including retries, before the cal
 
 <br/>
 
-- [seamless switching between real-time streaming and historical market data replay](https://docs.tardis.dev/node-client/normalization#seamless-switching-between-real-time-streaming-and-historical-market-data-replay) thanks to [`async iterables`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/for-await...of) providing unified way of consuming data messages
+- [seamless switching between real-time streaming and historical market data replay](https://docs.tardis.dev/node-client/processing-normalized-data#seamless-switching-between-real-time-streaming-and-historical-market-data-replay) thanks to [`async iterables`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Statements/for-await...of) providing unified way of consuming data messages
 
 <br/>
 
@@ -65,15 +59,15 @@ If a symbol fails, the current batch finishes, including retries, before the cal
 
 <br/>
 
-- [combining multiple exchanges feeds into single one](https://docs.tardis.dev/node-client/normalization#combining-data-streams) via [`combine`](https://docs.tardis.dev/node-client/normalization#combining-data-streams) helper function — synchronized historical market data replay and consolidated real-time data streaming from multiple exchanges
+- [combining multiple exchanges feeds into single one](https://docs.tardis.dev/node-client/processing-normalized-data#combining-data-streams) via [`combine`](https://docs.tardis.dev/node-client/processing-normalized-data#combining-data-streams) helper function — synchronized historical market data replay and consolidated real-time data streaming from multiple exchanges
 
 <br/>
 
-- [computing derived data locally](https://docs.tardis.dev/node-client/normalization#computing-derived-data-locally) like order book imbalance, custom trade bars, book snapshots and more via [`compute`](https://docs.tardis.dev/node-client/normalization#computing-derived-data-locally) helper function and `computables`, e.g., volume based bars, top 20 levels order book snapshots taken every 10 ms etc.
+- [computing derived data locally](https://docs.tardis.dev/node-client/processing-normalized-data#computing-derived-data-locally) like order book imbalance, custom trade bars, book snapshots and more via [`compute`](https://docs.tardis.dev/node-client/processing-normalized-data#computing-derived-data-locally) helper function and `computables`, e.g., volume based bars, top 20 levels order book snapshots taken every 10 ms etc.
 
 <br/>
 
-- [full limit order book reconstruction](https://docs.tardis.dev/node-client/normalization#limit-order-book-reconstruction) both for real-time and historical data via `OrderBook` object
+- [full limit order book reconstruction](https://docs.tardis.dev/node-client/processing-normalized-data#limit-order-book-reconstruction) both for real-time and historical data via `OrderBook` object
 
 <br/>
 
