@@ -198,17 +198,11 @@ export function getFilters<T extends Exchange>(mappers: Mapper<T, any>[], symbol
     (prev, current) => {
       const matchingExisting = prev.find((c) => c.channel === current.channel)
       if (matchingExisting !== undefined) {
-        if (matchingExisting.symbols !== undefined && current.symbols) {
-          for (let symbol of current.symbols) {
-            if (matchingExisting.symbols.includes(symbol) === false) {
-              matchingExisting.symbols.push(symbol)
-            }
-          }
-        } else if (current.symbols) {
-          matchingExisting.symbols = [...current.symbols]
+        if (current.symbols) {
+          matchingExisting.symbols = [...new Set([...(matchingExisting.symbols ?? []), ...current.symbols])]
         }
       } else {
-        prev.push(current)
+        prev.push({ ...current })
       }
 
       return prev
