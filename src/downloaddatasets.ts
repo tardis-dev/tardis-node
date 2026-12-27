@@ -45,15 +45,16 @@ export async function downloadDatasets(downloadDatasetsOptions: DownloadDatasets
   const requestSlots = new RequestSlots(concurrency)
 
   async function downloadFile({ symbol, dataType, date }: { symbol: string; dataType: DatasetType; date: Date }) {
+    const day = date.toISOString().slice(0, 10).replaceAll('-', '/')
+    const url = `${options.datasetsEndpoint}/${exchange}/${dataType}/${day}/${encodeURIComponent(symbol)}.${format}.gz`
     const downloadPath = `${downloadDir}/${getFilename({ dataType, date, exchange, format, symbol })}`
     if (skipIfExists && existsSync(downloadPath)) {
       debug('dataset %s already exists, skipping download', downloadPath)
       return
     }
 
-    const day = date.toISOString().slice(0, 10).replaceAll('-', '/')
     await downloadDatasetFile({
-      url: `${options.datasetsEndpoint}/${exchange}/${dataType}/${day}/${encodeURIComponent(symbol)}.${format}.gz`,
+      url,
       downloadPath,
       userAgent: options._userAgent,
       apiKey,
