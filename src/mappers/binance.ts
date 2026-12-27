@@ -332,6 +332,11 @@ class BinanceFuturesDerivativeTickerMapper implements Mapper<'binance-futures' |
 
   constructor(protected readonly exchange: Exchange) {}
 
+  reset(symbols: readonly string[] | undefined) {
+    resetSymbolState(this._indexPrices, symbols)
+    this.pendingTickerInfoHelper.reset(symbols)
+  }
+
   canHandle(message: BinanceResponse<any>) {
     if (message.stream === undefined) {
       return false

@@ -290,6 +290,10 @@ class HuobiDerivativeTickerMapper implements Mapper<'huobi-dm' | 'huobi-dm-swap'
 
   constructor(private readonly _exchange: Exchange) {}
 
+  reset(symbols: readonly string[] | undefined) {
+    this.pendingTickerInfoHelper.reset(symbols)
+  }
+
   canHandle(message: any) {
     if (message.ch !== undefined) {
       return message.ch.includes('.basis.') || message.ch.endsWith('.open_interest')

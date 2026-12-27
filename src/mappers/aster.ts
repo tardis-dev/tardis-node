@@ -267,6 +267,10 @@ class AsterFuturesBookChangeMapper extends AsterBookChangeMapper {
 class AsterFuturesDerivativeTickerMapper implements Mapper<'aster-futures', DerivativeTicker> {
   private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
 
+  reset(symbols: readonly string[] | undefined) {
+    this.pendingTickerInfoHelper.reset(symbols)
+  }
+
   canHandle(message: AsterMessage<any>) {
     return (
       message.stream?.includes('@markPrice') === true ||

@@ -17,6 +17,9 @@ function levelsAt(updateId: number) {
   return levels
 }
 
+// Every poll returns another open interest, so each one produces a ticker.
+let openInterest = 0
+
 mock.module('../dist/handy.js', {
   exports: {
     ...handy,
@@ -32,7 +35,7 @@ mock.module('../dist/handy.js', {
         return { data: { lastUpdateId: book.updateId, bids: [...book.levels], asks: [] }, headers: {} }
       }
 
-      return { data: { symbol, openInterest: '1', time: Date.now() }, headers: {} }
+      return { data: { symbol, openInterest: String(++openInterest), time: Date.now() }, headers: {} }
     }
   }
 })
@@ -49,6 +52,7 @@ for (const dropped of ['/public', '/market']) {
     await once(server, 'listening')
     const previousUrl = process.env.WSS_URL_BINANCE_FUTURES
     process.env.WSS_URL_BINANCE_FUTURES = `ws://127.0.0.1:${(server.address() as AddressInfo).port}`
+    process.env.BINANCE_FUTURES_OPEN_INTEREST_POLLING_INTERVAL_MS = '1000'
 
     server.on('connection', (socket, request) => {
       const connection = { id: connections.length + 1, path: request.url!, socket, streams: new Set<string>() }
@@ -77,8 +81,9 @@ for (const dropped of ['/public', '/market']) {
         const E = Date.now()
         send(`${symbol}@depth@0ms`, () => ({ e: 'depthUpdate', E, T: E, s, U: u, u, pu: u - 1, b: [[price, String(u)]], a: [] }))
         send(`${symbol}@trade`, () => ({ e: 'trade', E, T: E, s, t: u, p: price, q: '1', m: false }))
-        // index prices carry the id of the connection that delivered them
-        send(`${symbol}@markPrice@1s`, (c) => ({ e: 'markPriceUpdate', E, s, p: String(u), i: String(c.id), r: '0.0001', T: E }))
+        // Index prices carry the id of the connection that delivered them. A new /market stays silent until open interest produced a ticker.
+        if (connections.length < 3 || afterDrop().some((m) => m.type === 'derivative_ticker'))
+          send(`${symbol}@markPrice@1s`, (c) => ({ e: 'markPriceUpdate', E, s, p: String(u), i: String(c.id), r: '0.0001', T: E }))
       }
     }, 5)
 
@@ -94,6 +99,7 @@ for (const dropped of ['/public', '/market']) {
     const hasBookUpdates = (from: any[], count: number) => [...books.keys()].every((symbol) => bookChanges(from, symbol).length > count)
     const afterDrop = () => output.slice(output.findIndex((m) => m.type === 'disconnect'))
     let droppedConnection: ExchangeConnection | undefined
+    const marketId = () => connections.findLast((c) => c.path.startsWith('/market'))!.id
 
     try {
       for await (const message of messages) {
@@ -103,7 +109,12 @@ for (const dropped of ['/public', '/market']) {
             droppedConnection = connections.find((c) => c.path.startsWith(dropped))!
             droppedConnection.socket.terminate()
           }
-        } else if (output.some((m) => m.type === 'disconnect') && connections.length === 3 && hasBookUpdates(afterDrop(), 20)) {
+        } else if (
+          output.some((m) => m.type === 'disconnect') &&
+          connections.length === 3 &&
+          hasBookUpdates(afterDrop(), 20) &&
+          afterDrop().some((m) => m.indexPrice === marketId())
+        ) {
           break
         }
       }
@@ -114,6 +125,7 @@ for (const dropped of ['/public', '/market']) {
       await new Promise<void>((resolve) => server.close(() => resolve()))
       if (previousUrl === undefined) delete process.env.WSS_URL_BINANCE_FUTURES
       else process.env.WSS_URL_BINANCE_FUTURES = previousUrl
+      delete process.env.BINANCE_FUTURES_OPEN_INTEREST_POLLING_INTERVAL_MS
     }
 
     assert.equal(connections.filter((c) => c.path.startsWith(dropped)).length, 2)
@@ -138,7 +150,8 @@ for (const dropped of ['/public', '/market']) {
       }
     }
 
-    const tickerConnections = new Set(afterDrop().flatMap((m) => (m.type === 'derivative_ticker' ? [m.indexPrice] : [])))
-    assert.deepEqual([...tickerConnections], [dropped === '/market' ? 3 : connections.find((c) => c.path.startsWith('/market'))!.id])
+    // Open interest is still polled while /market is down. Those tickers must not repeat prices of the dropped connection.
+    const indexPrices = new Set(afterDrop().flatMap((m) => (m.type === 'derivative_ticker' ? [m.indexPrice] : [])))
+    assert.deepEqual([...indexPrices], dropped === '/market' ? [undefined, 3] : [marketId()])
   })
 }

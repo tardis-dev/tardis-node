@@ -106,7 +106,10 @@ async function* _streamNormalized<T extends Exchange, U extends MapperFactory<T,
     try {
       const createMappers = (localTimestamp: Date) =>
         normalizers.map((m) => (m.getLatest === undefined ? m(exchange, localTimestamp) : m.getLatest(exchange)))
-      const mappers = createMappers(new Date())
+      let mappers: Mapper<any, any>[] | undefined = createMappers(new Date())
+      if (mappers.length === 0) {
+        throw new Error(`Can't normalize data without any normalizers provided`)
+      }
       const filters = getFilters(mappers, symbols)
 
       const messages = stream({
@@ -123,22 +126,52 @@ async function* _streamNormalized<T extends Exchange, U extends MapperFactory<T,
       // for example Phemex market24h channel
 
       const filter = createNormalizedSymbolFilter(symbols, filters)
+      let previousLocalTimestamp = new Date()
 
-      const normalizedMessages = normalizeMessages(
-        exchange,
-        symbols,
-        messages,
-        mappers,
-        normalizers,
-        createMappers,
-        withDisconnectMessages,
-        filter,
-        new Date()
-      )
+      for await (const messageWithTimestamp of messages) {
+        if (messageWithTimestamp === undefined) {
+          // The entire feed restarted, so the next message gets new mappers with clean state.
+          mappers = undefined
 
-      for await (const message of normalizedMessages) {
-        retries = 0
-        yield message
+          if (withDisconnectMessages) {
+            const disconnect: Disconnect = {
+              type: 'disconnect',
+              exchange,
+              localTimestamp: previousLocalTimestamp,
+              symbols: disconnectSymbols
+            }
+            yield disconnect as any
+          }
+          continue
+        }
+
+        const { localTimestamp, message } = messageWithTimestamp
+        mappers ??= createMappers(localTimestamp)
+        previousLocalTimestamp = localTimestamp
+
+        if (message.tardisType === 'disconnect') {
+          for (const restart of restartScopedStreams(exchange, symbols, mappers, normalizers, message.scope)) {
+            // A disconnect without a data type would incorrectly signal a full restart.
+            if (withDisconnectMessages && restart.dataType !== undefined) {
+              const disconnect: Disconnect = { type: 'disconnect', exchange, localTimestamp, ...restart }
+              yield disconnect as any
+            }
+          }
+          continue
+        }
+
+        for (const mapper of mappers) {
+          if (!mapper.canHandle(message)) {
+            continue
+          }
+
+          for (const normalizedMessage of mapper.map(message, localTimestamp) ?? []) {
+            if (filter === undefined || filter(normalizedMessage.symbol)) {
+              retries = 0
+              yield normalizedMessage
+            }
+          }
+        }
       }
     } catch (error: any) {
       if (state.closeController.signal.aborted) {
@@ -164,74 +197,6 @@ async function* _streamNormalized<T extends Exchange, U extends MapperFactory<T,
       }
 
       await abortableWait(retryDelay, state.closeController.signal)
-    }
-  }
-}
-
-async function* normalizeMessages(
-  exchange: Exchange,
-  symbols: string[] | undefined,
-  messages: AsyncIterableIterator<{ localTimestamp: Date; message: any } | undefined>,
-  mappers: Mapper<any, any>[],
-  normalizers: MapperFactory<any, any>[],
-  createMappers: (localTimestamp: Date) => Mapper<any, any>[],
-  withDisconnectMessages: boolean | undefined,
-  filter: ((symbol: string) => boolean) | undefined,
-  currentTimestamp: Date
-) {
-  let previousLocalTimestamp = currentTimestamp
-  let mappersForExchange: Mapper<any, any>[] | undefined = mappers
-  if (mappersForExchange.length === 0) {
-    throw new Error(`Can't normalize data without any normalizers provided`)
-  }
-
-  for await (const messageWithTimestamp of messages) {
-    if (messageWithTimestamp === undefined) {
-      // we received undefined meaning Websocket disconnection
-      // lets create new mappers with clean state for 'new connection'
-      mappersForExchange = undefined
-
-      // if flag withDisconnectMessages is set, yield disconnect message
-      if (withDisconnectMessages === true) {
-        const disconnect: Disconnect = {
-          type: 'disconnect',
-          exchange,
-          localTimestamp: previousLocalTimestamp,
-          symbols: symbols && toNormalizedSymbols(exchange, symbols)
-        }
-        yield disconnect as any
-      }
-
-      continue
-    }
-
-    const { localTimestamp, message } = messageWithTimestamp
-    mappersForExchange ??= createMappers(localTimestamp)
-    previousLocalTimestamp = localTimestamp
-
-    if (message.tardisType === 'disconnect') {
-      for (const restart of restartScopedStreams(exchange, symbols, mappersForExchange, normalizers, message.scope)) {
-        // A disconnect without a data type would incorrectly signal a full restart.
-        if (withDisconnectMessages === true && restart.dataType !== undefined) {
-          yield { type: 'disconnect', exchange, localTimestamp, ...restart } satisfies Disconnect
-        }
-      }
-      continue
-    }
-
-    for (const mapper of mappersForExchange) {
-      if (mapper.canHandle(message)) {
-        const mappedMessages = mapper.map(message, localTimestamp)
-        if (!mappedMessages) {
-          continue
-        }
-
-        for (const normalizedMessage of mappedMessages) {
-          if (filter === undefined || filter(normalizedMessage.symbol)) {
-            yield normalizedMessage
-          }
-        }
-      }
     }
   }
 }

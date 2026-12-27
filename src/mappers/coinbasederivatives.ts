@@ -126,6 +126,10 @@ class CoinbaseDerivativesBookTickerMapper implements Mapper<'coinbase-derivative
 class CoinbaseDerivativesTickerMapper implements Mapper<'coinbase-derivatives', DerivativeTicker> {
   private readonly pending = new PendingTickerInfoHelper()
 
+  reset(symbols: readonly string[] | undefined) {
+    this.pending.reset(symbols)
+  }
+
   canHandle(message: CoinbaseDerivativesProducts | CoinbaseDerivativesTicker) {
     return message.channel === 'products' || message.channel === 'ticker'
   }
