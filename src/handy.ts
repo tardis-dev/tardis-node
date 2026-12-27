@@ -524,7 +524,8 @@ async function openDownloadResponse(url: string, options: DownloadRequestOptions
     return { response }
   }
 
-  response.destroy()
+  // Read the redirect to its end instead of destroying it, so the next download reuses the connection.
+  response.resume()
   const sourceUrl = new URL(url)
   const redirectUrl = new URL(location, sourceUrl)
   const headers: Record<string, string> = { ...options.headers }
