@@ -193,30 +193,16 @@ export async function* normalizeMessages(
 
 export function getFilters<T extends Exchange>(mappers: Mapper<T, any>[], symbols: string[] = []) {
   const filters = mappers.flatMap((mapper) => mapper.getFilters(symbols))
-  // Mappers can share the same symbols array across several channels.
-  const seenBySymbols = new Map<string[], Set<string>>()
 
   const deduplicatedFilters = filters.reduce(
     (prev, current) => {
       const matchingExisting = prev.find((c) => c.channel === current.channel)
       if (matchingExisting !== undefined) {
-        if (matchingExisting.symbols !== undefined && current.symbols) {
-          let seen = seenBySymbols.get(matchingExisting.symbols)
-          if (seen === undefined) {
-            seen = new Set(matchingExisting.symbols)
-            seenBySymbols.set(matchingExisting.symbols, seen)
-          }
-          for (const symbol of current.symbols) {
-            if (!seen.has(symbol)) {
-              seen.add(symbol)
-              matchingExisting.symbols.push(symbol)
-            }
-          }
-        } else if (current.symbols) {
-          matchingExisting.symbols = [...current.symbols]
+        if (current.symbols) {
+          matchingExisting.symbols = [...new Set([...(matchingExisting.symbols ?? []), ...current.symbols])]
         }
       } else {
-        prev.push(current)
+        prev.push({ ...current })
       }
 
       return prev
