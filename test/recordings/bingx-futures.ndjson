@@ -1,0 +1,17 @@
+2026-11-24T00:00:00.0000000Z {"code":0,"dataType":"BTC-USDT@incrDepth","data":{"action":"all","lastUpdateId":789424784,"time":1795426539740,"bids":[["61573.7","28.6485"],["61573.5","0.0134"]],"asks":[["61573.8","18.7314"],["61574.0","7.5855"]]}}
+2026-11-24T00:00:00.0000000Z {"code":0,"dataType":"BTC-USDT@incrDepth","data":{"action":"update","lastUpdateId":789424785,"time":1795426539775,"bids":[["61573.7","0.0000"],["61573.5","0.0000"]],"asks":[["61816.9","0.0000"],["61815.1","0.0000"]]}}
+2026-11-24T00:00:00.0000000Z {"code":0,"dataType":"BTC-USDT@trade","data":[{"t":"766441347","q":"0.0004","p":"61571.2","T":1795426539746,"m":true,"s":"BTC-USDT"}]}
+2026-11-24T00:00:00.0000000Z {"code":0,"dataType":"NCSKMSFT2USD-USDT@trade","data":[{"t":"139498775","q":"0.006","p":"500.43","T":1795426540214,"m":true,"s":"NCSKMSFT2USD-USDT"},{"t":"139498776","q":"0.005","p":"500.44","T":1795426540214,"m":false,"s":"NCSKMSFT2USD-USDT"}]}
+2026-11-24T00:00:00.0000000Z {"code":0,"dataType":"BTC-USDT@bookTicker","data":{"e":"bookTicker","u":267380417,"E":1795426539790,"T":1795426539655,"s":"BTC-USDT","b":"61571.2","B":"24.7217","a":"61571.3","A":"21.7630"}}
+2026-11-24T00:00:00.0000000Z {"code":0,"dataType":"BTC-USDT@ticker","data":{"e":"24hTicker","E":1795426540703,"s":"BTC-USDT","p":"12.1","P":"0.02","c":"61572.8","L":"0.0008","h":"61945.5","l":"59885.9","v":"23978.1900","q":"1464540629.71","o":"61560.7","O":1795426363333,"C":1795426540341,"A":"61581.9","a":"9.0777","B":"61572.7","b":"46.2796"}}
+2026-11-24T00:00:00.0000000Z {"code":0,"dataType":"BTC-USDT@openInterest","generated":true,"data":{"openInterest":"613901942.7","symbol":"BTC-USDT","time":1795426541142}}
+2026-11-24T00:00:00.0000000Z {"code":0,"dataType":"BTC-USDT@markPrice","data":{"e":"markPriceUpdate","E":1795426540489,"s":"BTC-USDT","p":"61580.8"}}
+2026-11-24T00:00:00.0000000Z {"code":0,"dataType":"BTC-USDT@trade","data":[{"t":"766441347","q":"0.0004","p":"61571.2","T":1795426539746,"m":false,"s":"BTC-USDT"}]}
+2026-11-24T00:00:00.0000000Z {"code":0,"dataType":"BTC-USDT@premiumIndex","generated":true,"data":{"symbol":"BTC-USDT","markPrice":"61581.6","indexPrice":"61607.7","lastFundingRate":"0","nextFundingTime":1795449600000,"fundingIntervalHours":8,"minFundingRate":"-0.003000","maxFundingRate":"0.003000","updateTime":1795420800000}}
+2026-11-24T00:00:00.0000000Z {"code":0,"dataType":"BTC-USDT@openInterest","generated":true,"data":{"openInterest":"0","symbol":"BTC-USDT","time":1795426541142}}
+2026-11-24T00:00:00.0000000Z {"dataType":"NCSINIFTY52USD-USDT@bookTicker","data":{"e":"bookTicker","s":"NCSINIFTY52USD-USDT","E":1795518326884,"T":1795518326886,"b":"25000.00","B":"3.7144000","a":"0.00","A":"0.0000000"}}
+2026-11-24T00:00:00.0000000Z {"dataType":"NCSINIFTY52USD-USDT@bookTicker","data":{"e":"bookTicker","s":"NCSINIFTY52USD-USDT","E":1795518326884,"T":1795518326886,"b":"0.00","B":"0.0000000","a":"0.00","A":"0.0000000"}}
+
+2026-11-24T00:00:00.0000000Z {"code":0,"dataType":"BTC-USDT@ticker","data":{"e":"24hTicker","E":1795426540703,"s":"BTC-USDT","p":"12.1","P":"0.02","c":"61572.8","L":"0.0008","h":"61945.5","l":"59885.9","v":"23978.1900","q":"1464540629.71","o":"61560.7","O":1795426363333,"C":1795426540341,"A":"61581.9","a":"9.0777","B":"61572.7","b":"46.2796"}}
+2026-11-24T00:00:00.0000000Z {"code":0,"dataType":"BTC-USDT@markPrice","data":{"e":"markPriceUpdate","E":1795426540489,"s":"BTC-USDT","p":"61580.8"}}
+2026-11-24T00:00:00.0000000Z {"code":0,"dataType":"BTC-USDT@markPrice","data":{"e":"markPriceUpdate","E":1795426540489,"s":"BTC-USDT","p":"61580.8"}}

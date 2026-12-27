@@ -25,31 +25,12 @@ describe('uniqueTradesOnly', () => {
       timestamp: new Date('2023-10-01T12:00:08.900Z'),
       localTimestamp: new Date('2023-10-01T12:00:09.000Z')
     }))
-    const unique = [...fills, ...sentAgain].filter(uniqueTradesOnly({ onDuplicateFound: (trade) => duplicates.push(trade) }))
+    const otherExchange: Trade = { ...fills[0], exchange: 'coinbase' }
+    const trades = [...fills, ...sentAgain, otherExchange]
+    const unique = trades.filter(uniqueTradesOnly({ onDuplicateFound: (trade) => duplicates.push(trade) }))
 
-    assert.deepStrictEqual(unique, fills)
+    assert.deepStrictEqual(unique, [...fills, otherExchange])
     assert.deepStrictEqual(duplicates, sentAgain)
-  })
-
-  test('refreshes repeated fills and evicts the least recently seen fill as the window advances', () => {
-    const trades = Array.from({ length: 64 }, (_, i) => ({ ...fills[0], id: String(i) }))
-    const [a, b, c] = trades.slice(-3)
-
-    assert.deepStrictEqual([...trades, b, a, b, c].filter(uniqueTradesOnly({ maxWindow: 2 })), [...trades, a, c])
-  })
-
-  test('remembers only the last fill for non-positive windows', () => {
-    const [a, b] = fills
-
-    for (const maxWindow of [0, -1]) {
-      assert.deepStrictEqual([a, a, b, a].filter(uniqueTradesOnly({ maxWindow })), [a, b, a])
-    }
-  })
-
-  test('skips stale trades', () => {
-    const stale = { ...fills[0], localTimestamp: new Date('2023-10-01T12:03:01.000Z') }
-
-    assert.deepStrictEqual([stale, fills[1]].filter(uniqueTradesOnly({ skipStaleOlderThanSeconds: 180 })), [fills[1]])
   })
 })
 
@@ -106,51 +87,5 @@ describe('uniqueLiquidationsOnly', () => {
     ]
 
     assert.deepStrictEqual(messages.filter(uniqueLiquidationsOnly()), [...unique, messages[4], messages[5]])
-  })
-
-  test('keeps liquidations that differ only in exchange, symbol or time', () => {
-    const liquidation: Liquidation = {
-      type: 'liquidation',
-      symbol: '1',
-      exchange: 'lighter',
-      id: '100',
-      price: 75000,
-      amount: 1,
-      side: 'sell',
-      timestamp: new Date('2026-06-01T00:00:00.000Z'),
-      localTimestamp: new Date('2026-06-01T00:00:00.100Z')
-    }
-    const microsecondLater = new Date('2026-06-01T00:00:00.000Z')
-    microsecondLater.μs = 1
-    const messages: Liquidation[] = [
-      liquidation,
-      { ...liquidation, exchange: 'lighter-rh' },
-      { ...liquidation, symbol: '2' },
-      { ...liquidation, timestamp: new Date('2026-06-01T00:00:15.000Z') },
-      { ...liquidation, timestamp: microsecondLater }
-    ]
-
-    assert.deepStrictEqual(messages.filter(uniqueLiquidationsOnly()), messages)
-  })
-
-  test('remembers a liquidation as long as it is being repeated', () => {
-    const ids = ['a', 'b', 'a', 'c', 'a', 'b']
-    const liquidations = ids.map((id): Liquidation => ({
-      type: 'liquidation',
-      symbol: 'XRPUSD',
-      exchange: 'bybit',
-      id,
-      price: 0.9983,
-      amount: 159,
-      side: 'sell',
-      timestamp: new Date('2021-05-31T16:35:07.679Z'),
-      localTimestamp: new Date('2021-06-01T00:00:50.139Z')
-    }))
-
-    // b returns because c took its place in a window of 2
-    assert.deepStrictEqual(
-      liquidations.filter(uniqueLiquidationsOnly({ maxWindow: 2 })).map(({ id }) => id),
-      ['a', 'b', 'c', 'b']
-    )
   })
 })

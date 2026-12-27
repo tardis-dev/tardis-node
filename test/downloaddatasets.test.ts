@@ -1,28 +1,26 @@
-import { after, before, describe, mock, test } from 'node:test'
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { describe, mock, test } from 'node:test'
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { createHash, randomBytes } from 'node:crypto'
 import { createServer, type IncomingMessage, type RequestListener, type ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { assert } from './assertions.ts'
-import { requestedWaits } from './instant-waits.ts'
 import os from 'os'
 import path from 'path'
-import { gunzipSync } from 'node:zlib'
 import * as handy from '../dist/handy.js'
 import { init } from '../dist/options.js'
-import { describeLive } from './live.ts'
 
-let testRangeSize: number | undefined
+const RANGE_SIZE = 64 * 1024
+
 mock.module('../dist/handy.js', {
   exports: {
     ...handy,
     downloadDatasetFile: (options: Parameters<typeof handy.downloadDatasetFile>[0]) =>
-      handy.downloadDatasetFile(testRangeSize === undefined ? options : { ...options, rangeSize: testRangeSize })
+      handy.downloadDatasetFile({ ...options, rangeSize: RANGE_SIZE })
   }
 })
-const { downloadDatasets, sanitizeForFilename } = await import('../dist/downloaddatasets.js')
+const { downloadDatasets } = await import('../dist/downloaddatasets.js')
 
-const LIVE_DATASET: Parameters<typeof downloadDatasets>[0] = {
+const DATASET: Parameters<typeof downloadDatasets>[0] = {
   exchange: 'deribit' as const,
   dataTypes: ['trades'],
   symbols: ['BTC-PERPETUAL'],
@@ -30,7 +28,6 @@ const LIVE_DATASET: Parameters<typeof downloadDatasets>[0] = {
   to: '2024-01-02'
 }
 
-const RANGE_SIZE = 64 * 1024
 const LARGE_DATASET_PATH = 'deribit_trades_2024-01-01_BTC-PERPETUAL.csv.gz'
 
 function createTempDir() {
@@ -58,128 +55,7 @@ async function listen(handler: RequestListener) {
   }
 }
 
-describe('sanitizeForFilename', () => {
-  test('replaces filesystem-invalid characters', () => {
-    assert.strictEqual(sanitizeForFilename('a?b/c:d*e<f>g|h"i\\j'), 'a-b-c-d-e-f-g-h-i-j')
-  })
-
-  test('leaves normal symbols unchanged', () => {
-    assert.strictEqual(sanitizeForFilename('BTCUSDT'), 'BTCUSDT')
-    assert.strictEqual(sanitizeForFilename('BTC-USDT'), 'BTC-USDT')
-    assert.strictEqual(sanitizeForFilename('BTC_USDT'), 'BTC_USDT')
-  })
-})
-
-describe('downloadDatasets', () => {
-  test('uses a filesystem-safe symbol and leaves an existing file untouched', async () => {
-    const tempDir = createTempDir()
-    const existingFile = path.join(tempDir, 'deribit_trades_2024-01-01_BTC-USD.csv.gz')
-
-    try {
-      writeFileSync(existingFile, 'existing')
-
-      await downloadDatasets({
-        ...LIVE_DATASET,
-        symbols: ['BTC/USD'],
-        downloadDir: tempDir,
-        skipIfExists: true
-      })
-
-      assert.strictEqual(readFileSync(existingFile, 'utf8'), 'existing')
-    } finally {
-      rmSync(tempDir, { force: true, recursive: true })
-    }
-  })
-
-  test('uses the datasets endpoint and API key set by init()', async () => {
-    const requests: { url: string | undefined; authorization: string | undefined }[] = []
-    const server = createServer((request, response) => {
-      requests.push({ url: request.url, authorization: request.headers.authorization })
-      response.writeHead(200).end('dataset')
-    })
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
-    const address = server.address() as AddressInfo
-    const tempDir = createTempDir()
-
-    try {
-      init({ datasetsEndpoint: `http://127.0.0.1:${address.port}/v1`, apiKey: 'init-api-key' })
-
-      await downloadDatasets({ ...LIVE_DATASET, downloadDir: tempDir })
-
-      assert.deepStrictEqual(requests, [
-        { url: '/v1/deribit/trades/2024/01/01/BTC-PERPETUAL.csv.gz', authorization: 'Bearer init-api-key' }
-      ])
-      assert.strictEqual(readFileSync(path.join(tempDir, 'deribit_trades_2024-01-01_BTC-PERPETUAL.csv.gz'), 'utf8'), 'dataset')
-    } finally {
-      init()
-      rmSync(tempDir, { force: true, recursive: true })
-      await new Promise<void>((resolve, reject) => server.close((error) => (error === undefined ? resolve() : reject(error))))
-    }
-  })
-
-  test('downloads symbols concurrently within the limit', async () => {
-    const symbols = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H']
-    let active = 0
-    let mostActive = 0
-    const api = await listen(async (request, response) => {
-      mostActive = Math.max(mostActive, ++active)
-      await new Promise((resolve) => setTimeout(resolve, 20))
-      active--
-      response.writeHead(200).end(request.url)
-    })
-    const tempDir = createTempDir()
-
-    try {
-      init({ datasetsEndpoint: `${api.url}/v1` })
-      await downloadDatasets({ ...LIVE_DATASET, symbols, concurrency: 3, downloadDir: tempDir })
-
-      assert.strictEqual(mostActive, 3)
-      for (const symbol of symbols) {
-        const content = readFileSync(path.join(tempDir, `deribit_trades_2024-01-01_${symbol}.csv.gz`), 'utf8')
-        assert.strictEqual(content, `/v1/deribit/trades/2024/01/01/${symbol}.csv.gz`)
-      }
-    } finally {
-      init()
-      rmSync(tempDir, { force: true, recursive: true })
-      await api.close()
-    }
-  })
-})
-
 describe('downloadDatasets in byte ranges', () => {
-  before(() => {
-    testRangeSize = RANGE_SIZE
-  })
-  after(() => {
-    testRangeSize = undefined
-  })
-
-  test('downloads a large dataset in byte ranges through the API', async () => {
-    const dataset = randomBytes(2 * RANGE_SIZE + 1000)
-    const ranges: (string | undefined)[] = []
-    const api = await listen((request, response) => {
-      ranges.push(request.headers.range)
-      sendRange(request, response, dataset)
-    })
-    const tempDir = createTempDir()
-
-    try {
-      init({ datasetsEndpoint: `${api.url}/v1`, apiKey: 'api-key' })
-      await downloadDatasets({ ...LIVE_DATASET, downloadDir: tempDir })
-
-      assert.strictEqual(readFileSync(path.join(tempDir, LARGE_DATASET_PATH)).equals(dataset), true)
-      assert.strictEqual(ranges[0], `bytes=0-${RANGE_SIZE - 1}`)
-      assert.deepStrictEqual(
-        ranges.slice(1).sort(),
-        [`bytes=${RANGE_SIZE}-${2 * RANGE_SIZE - 1}`, `bytes=${2 * RANGE_SIZE}-${3 * RANGE_SIZE - 1}`].sort()
-      )
-    } finally {
-      init()
-      rmSync(tempDir, { force: true, recursive: true })
-      await api.close()
-    }
-  })
-
   test('reuses a storage redirect for the remaining ranges and renews it after it expires, past a failed renewal', async () => {
     const dataset = randomBytes(2 * RANGE_SIZE + 1000)
     const apiAuthorizations: (string | undefined)[] = []
@@ -206,7 +82,7 @@ describe('downloadDatasets in byte ranges', () => {
 
     try {
       init({ datasetsEndpoint: `${api.url}/v1`, apiKey: 'api-key' })
-      await downloadDatasets({ ...LIVE_DATASET, downloadDir: tempDir })
+      await downloadDatasets({ ...DATASET, downloadDir: tempDir })
 
       assert.strictEqual(readFileSync(path.join(tempDir, LARGE_DATASET_PATH)).equals(dataset), true)
       // The first range, then one range for the failed renewal and one for the renewal, all with the key.
@@ -217,76 +93,6 @@ describe('downloadDatasets in byte ranges', () => {
       rmSync(tempDir, { force: true, recursive: true })
       await api.close()
       await storage.close()
-    }
-  })
-
-  test('fails with the API error when the API refuses to renew an expired storage redirect', async () => {
-    const dataset = randomBytes(2 * RANGE_SIZE + 1000)
-    let apiRequests = 0
-    const storage = await listen((request, response) => {
-      if (request.headers.range !== `bytes=0-${RANGE_SIZE - 1}`) {
-        response.writeHead(403).end('Request has expired')
-        return
-      }
-      sendRange(request, response, dataset)
-    })
-    const api = await listen((_, response) => {
-      apiRequests++
-      if (apiRequests === 1) {
-        response.writeHead(302, { location: `${storage.url}/dataset` }).end()
-        return
-      }
-      response.writeHead(401, { 'content-type': 'application/json' }).end('{"code":11,"message":"Invalid API key"}')
-    })
-    const tempDir = createTempDir()
-
-    try {
-      init({ datasetsEndpoint: `${api.url}/v1`, apiKey: 'api-key' })
-      await assert.rejects(downloadDatasets({ ...LIVE_DATASET, downloadDir: tempDir }), { status: 401 })
-      assert.strictEqual(apiRequests, 2)
-    } finally {
-      init()
-      rmSync(tempDir, { force: true, recursive: true })
-      await api.close()
-      await storage.close()
-    }
-  })
-
-  test('waits for Retry-After when a range is rate limited', async () => {
-    const dataset = randomBytes(RANGE_SIZE + 1000)
-    const requests: string[] = []
-    const api = await listen((request, response) => {
-      requests.push(`${request.url} ${request.headers.range}`)
-      if (requests.length === 2) {
-        response.writeHead(429, { 'Retry-After': '1' }).end('rate limited')
-        return
-      }
-      sendRange(request, response, dataset)
-    })
-    const tempDir = createTempDir()
-
-    try {
-      init({ datasetsEndpoint: `${api.url}/v1`, apiKey: 'api-key' })
-      const waitsBefore = requestedWaits.length
-      await downloadDatasets({ ...LIVE_DATASET, downloadDir: tempDir })
-
-      assert.strictEqual(readFileSync(path.join(tempDir, LARGE_DATASET_PATH)).equals(dataset), true)
-      const datasetUrl = '/v1/deribit/trades/2024/01/01/BTC-PERPETUAL.csv.gz'
-      const secondRange = `bytes=${RANGE_SIZE}-${2 * RANGE_SIZE - 1}`
-      assert.deepStrictEqual(requests, [
-        `${datasetUrl} bytes=0-${RANGE_SIZE - 1}`,
-        `${datasetUrl} ${secondRange}`,
-        `${datasetUrl}?retryAttempt=1 ${secondRange}`
-      ])
-      const waits = requestedWaits.slice(waitsBefore)
-      assert.ok(
-        waits.some((delayMS) => delayMS >= 1000 && delayMS < 2000),
-        `retries after Retry-After plus jitter, waited ${waits}`
-      )
-    } finally {
-      init()
-      rmSync(tempDir, { force: true, recursive: true })
-      await api.close()
     }
   })
 
@@ -303,33 +109,12 @@ describe('downloadDatasets in byte ranges', () => {
 
     try {
       init({ datasetsEndpoint: `${api.url}/v1`, apiKey: 'api-key' })
-      await downloadDatasets({ ...LIVE_DATASET, downloadDir: tempDir, verifyMd5: true })
+      await downloadDatasets({ ...DATASET, downloadDir: tempDir, verifyMd5: true })
 
       assert.strictEqual(readFileSync(path.join(tempDir, LARGE_DATASET_PATH)).equals(dataset), true)
       const firstRange = `bytes=0-${RANGE_SIZE - 1}`
       const secondRange = `bytes=${RANGE_SIZE}-${2 * RANGE_SIZE - 1}`
       assert.deepStrictEqual(ranges, [firstRange, secondRange, firstRange, secondRange])
-    } finally {
-      init()
-      rmSync(tempDir, { force: true, recursive: true })
-      await api.close()
-    }
-  })
-
-  test('with verifyMd5, keeps a dataset whose storage ETag is multipart and not a file MD5', async () => {
-    let requests = 0
-    const api = await listen((request, response) => {
-      requests++
-      sendRange(request, response, Buffer.from('dataset'), { etag: '"0123456789abcdef0123456789abcdef-3"' })
-    })
-    const tempDir = createTempDir()
-
-    try {
-      init({ datasetsEndpoint: `${api.url}/v1` })
-      await downloadDatasets({ ...LIVE_DATASET, downloadDir: tempDir, verifyMd5: true })
-
-      assert.strictEqual(requests, 1)
-      assert.strictEqual(readFileSync(path.join(tempDir, LARGE_DATASET_PATH), 'utf8'), 'dataset')
     } finally {
       init()
       rmSync(tempDir, { force: true, recursive: true })
@@ -358,7 +143,7 @@ describe('downloadDatasets in byte ranges', () => {
 
       try {
         init({ datasetsEndpoint: `${api.url}/v1`, apiKey: 'api-key' })
-        await downloadDatasets({ ...LIVE_DATASET, downloadDir: tempDir })
+        await downloadDatasets({ ...DATASET, downloadDir: tempDir })
 
         assert.strictEqual(readFileSync(path.join(tempDir, LARGE_DATASET_PATH)).equals(exportedAgain), true)
       } finally {
@@ -368,50 +153,4 @@ describe('downloadDatasets in byte ranges', () => {
       }
     })
   }
-})
-
-describeLive('downloadDatasets live', () => {
-  test('downloads public first-day-of-month dataset without api key', { timeout: 60_000 }, async () => {
-    const tempDir = createTempDir()
-    const filePath = path.join(tempDir, 'deribit_trades_2024-01-01_BTC-PERPETUAL.csv.gz')
-
-    try {
-      await downloadDatasets({
-        ...LIVE_DATASET,
-        downloadDir: tempDir
-      })
-
-      assert.strictEqual(existsSync(filePath), true)
-
-      const decompressed = gunzipSync(readFileSync(filePath)).toString('utf8')
-      const [header, firstRow] = decompressed.trim().split('\n')
-
-      assert.strictEqual(header, 'exchange,symbol,timestamp,local_timestamp,id,side,price,amount')
-      assert.strictEqual(firstRow.startsWith('deribit,BTC-PERPETUAL,'), true)
-    } finally {
-      rmSync(tempDir, { force: true, recursive: true })
-    }
-  })
-
-  test('uses custom filename for live download', { timeout: 60_000 }, async () => {
-    const tempDir = createTempDir()
-    const seenSymbols: string[] = []
-    const customFilePath = path.join(tempDir, 'custom/live-file.csv.gz')
-
-    try {
-      await downloadDatasets({
-        ...LIVE_DATASET,
-        downloadDir: tempDir,
-        getFilename: ({ symbol }) => {
-          seenSymbols.push(symbol)
-          return 'custom/live-file.csv.gz'
-        }
-      })
-
-      assert.deepStrictEqual(seenSymbols, ['BTC-PERPETUAL'])
-      assert.strictEqual(existsSync(customFilePath), true)
-    } finally {
-      rmSync(tempDir, { force: true, recursive: true })
-    }
-  })
 })

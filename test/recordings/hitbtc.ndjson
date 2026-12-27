@@ -1,0 +1,3 @@
+2019-12-01T00:00:01.2750543Z {"jsonrpc":"2.0","method":"snapshotOrderbook","params":{"ask":[{"price":"0.00000004255","size":"31400"}],"bid":[{"price":"0.00000004245","size":"2200"}],"symbol":"BCNBTC","sequence":1591130,"timestamp":"2019-11-22T00:00:00.040Z"}}
+2019-12-01T00:00:01.2750543Z {"jsonrpc":"2.0","method":"updateOrderbook","params":{"ask":[],"bid":[{"price":"0.000104487","size":"0"},{"price":"0.000073314","size":"8865"}],"symbol":"POAETH","sequence":1702925,"timestamp":"2019-11-22T00:00:40.148Z"}}
+2019-12-01T00:00:01.2750543Z {"jsonrpc":"2.0","method":"updateTrades","params":{"data":[{"id":712213931,"price":"0.335590","quantity":"0.030","side":"sell","timestamp":"2019-11-22T00:00:40.462Z"}],"symbol":"XMRETH"}}

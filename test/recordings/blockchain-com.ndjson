@@ -1,0 +1,5 @@
+2023-06-01T00:00:00.2544673Z {"seqnum":11659,"event":"snapshot","channel":"l2","symbol":"BTC-USD","bids":[{"num":1,"px":27212.13,"qty":0.33404221},{"num":1,"px":27213.15,"qty":0.03711441}],"asks":[{"num":1,"px":27216.41,"qty":0.03710996},{"num":1,"px":27217.43,"qty":0.33397716}],"timestamp":"2023-06-01T00:00:00.247756Z"}
+2023-06-01T00:00:01.5474618Z {"seqnum":11688,"event":"updated","channel":"l2","symbol":"BTC-USD","bids":[{"num":0,"px":27171.9,"qty":0.0}],"asks":[],"timestamp":"2023-06-01T00:00:01.519158Z"}
+2023-06-01T00:00:01.7046905Z {"seqnum":11692,"event":"updated","channel":"l2","symbol":"BTC-USD","bids":[{"num":1,"px":27172.0,"qty":0.2}],"asks":[],"timestamp":"2023-06-01T00:00:01.679157Z"}
+
+2023-06-01T01:01:33.5117203Z {"seqnum":56767,"event":"updated","channel":"trades","symbol":"ETH-USD","timestamp":"2023-06-01T01:01:33.488085Z","side":"buy","qty":0.04363666,"price":1872.79,"trade_id":"844442119526139"}

@@ -1,0 +1,4 @@
+2019-11-09T00:00:01.2750543Z {"table":"spot/depth","action":"partial","data":[{"instrument_id":"BTC-USD","asks":[["7624.75","0.0425","1"]],"bids":[["766.0","1.359","1"]],"timestamp":"2019-11-22T00:00:01.547Z"}]}
+2019-11-09T00:00:01.2750543Z {"table":"spot/ticker","data":[{"last":"4.166","open_24h":"4.2","best_bid":"4.166","high_24h":"4.2","low_24h":"4.166","base_volume_24h":"14626.6263","quote_volume_24h":"60934.5251","best_ask":"5.51","instrument_id":"ETC-USD","timestamp":"2019-11-21T23:59:04.392Z"}]}
+2019-11-09T00:00:01.2750543Z {"table":"spot/depth","action":"update","data":[{"instrument_id":"BTC-EUR","asks":[["6914.33","0.5985","1"]],"bids":[],"timestamp":"2019-11-22T00:00:30.968Z","checksum":-1061607485}]}
+2019-11-09T00:00:01.2750543Z {"table":"spot/trade","data":[{"side":"buy","trade_id":"459","price":"20.38","size":"0.1","instrument_id":"DCR-USD","timestamp":"2019-11-09T07:53:40.478Z"}]}

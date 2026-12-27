@@ -77,20 +77,17 @@ When stored raw payloads change, keep old and new parsing in separate mapper cla
 
 ### 4. Test
 
-Add mapper tests in `test/mappers.test.ts` using real exchange payloads copied from docs or captured WebSocket messages. Keep them in the shared mapper snapshot test unless the exchange needs unusual replay behavior.
+Add `test/recordings/{exchange}.ndjson` with a few recorded messages, one per line as `<receipt time> <raw message>`, and an empty line between connections. Copy the lines as text, since parsing and writing JSON rounds large numbers. Then run `npm run test:update-snapshots` and check every new output line against its raw message.
 
-Mapper tests should cover:
+The lines should reach:
 
-- every mapper registered for the exchange
-- each normalized data type the exchange supports
-- representative message variants for each mapped channel
+- every mapper registered for the exchange, on both sides of its switch dates
 - order book snapshot and delta behavior, when the exchange provides both
 - message variants that should intentionally emit nothing
 - numeric edge cases from [EXCHANGE_NUMERIC_FIELDS.md](EXCHANGE_NUMERIC_FIELDS.md)
 - separate price/index/underlying messages that update mapper state without directly emitting normalized output
-- no `NaN`, `Infinity`, invalid `Date`, or schema-required `undefined` values in emitted normalized messages
 
-Run tests and validation — see AGENTS.md for the full checklist.
+Do not add other tests by default; see [AGENTS.md](../AGENTS.md#build--test) for the rule and the full validation checklist.
 
 ### 5. Validate live and replay output
 
@@ -101,4 +98,3 @@ Follow [Exchange Data Validation](EXCHANGE_DATA_VALIDATION.md) for live and repl
 - **Date-based mapper versioning** — If the exchange changed its raw API format at some point, define the switch in the exchange mapper registry with `mapper([{ until, use }, { use }])`. Use separate mapper classes for each raw format even when public Tardis channel names stayed the same. Look at existing `*Mappers` exports in `src/mappers/{exchange}.ts` files for the pattern.
 - **Multi-connection feeds** — Some exchanges need multiple WebSocket connections, for example separate endpoints or REST pollers. The base class supports this via `MultiConnectionRealTimeFeedBase`. Do not split symbols across connections; see [ARCHITECTURE.md](../ARCHITECTURE.md#real-time-streaming).
 - **Decompression** — Some exchanges compress WebSocket messages. Override the decompress hook if needed.
-- **Filter optimization** — The base class has `optimizeFilters()` for normalizing subscription filters. Override if the exchange needs special handling.
