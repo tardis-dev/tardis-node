@@ -90,7 +90,7 @@ class Computables {
   }
 
   reset({ exchange, symbols, dataType }: Disconnect) {
-    // Without a data type every stream of the exchange restarted.
+    // Without a data type every stream of the exchange restarted: an empty line, or a real-time reconnect.
     if (dataType === undefined) {
       this._computables.delete(exchange)
       return

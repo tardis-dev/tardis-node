@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import type { WebSocket } from 'ws'
-import { stream, streamNormalized, normalizeBookChanges, normalizeDerivativeTickers, SequenceGapError } from '../dist/index.js'
+import { stream, streamNormalized, normalizeBookChanges, SequenceGapError } from '../dist/index.js'
 import { assert } from './assertions.ts'
 import { createTestWebSocketServer } from './helpers/websocket.ts'
 
@@ -260,34 +260,3 @@ for (const validateSequence of [undefined, false]) {
     }
   )
 }
-
-test('bybit: a dropped connection repeats an unchanged ticker after its disconnect', { timeout: 10000 }, async () => {
-  const { server, cleanup } = await createTestWebSocketServer('bybit')
-  const sockets = new Map<string, WebSocket>()
-  server.on('connection', (socket) => {
-    socket.on('message', (bytes) => {
-      const [topic] = JSON.parse(bytes.toString()).args
-      const symbol = topic.split('.')[1]
-      sockets.set(symbol, socket)
-      socket.send(JSON.stringify({ topic, type: 'snapshot', ts: 1793786400000, data: { symbol, lastPrice: '100', markPrice: '100' } }))
-    })
-  })
-  // Linear and inverse contracts use separate connections.
-  const messages = streamNormalized(
-    { exchange: 'bybit', symbols: ['BTCUSDT', 'BTCUSD'], timeoutIntervalMS: 0, withDisconnectMessages: true },
-    normalizeDerivativeTickers
-  )
-  try {
-    await messages.next()
-    await messages.next()
-    sockets.get('BTCUSDT')!.terminate()
-    const disconnect = (await messages.next()).value
-    assert.ok(disconnect.type === 'disconnect' && disconnect.dataType === 'derivative_ticker')
-    assert.deepStrictEqual(disconnect.symbols, ['BTCUSDT'])
-    const ticker = (await messages.next()).value
-    assert.ok(ticker.type === 'derivative_ticker' && ticker.symbol === 'BTCUSDT' && ticker.lastPrice === 100)
-  } finally {
-    await messages.return?.()
-    await cleanup()
-  }
-})

@@ -3,7 +3,7 @@ import { Mapper, MapperFactory } from './mappers/mapper.ts'
 import { isExcludedFromNormalizedOutput as isExcludedPhemexSymbol } from './mappers/phemex.ts'
 import { Disconnect, Exchange, FilterForExchange } from './types.ts'
 
-// A missing scope means the entire feed restarted. Channels and symbols use the same names as filters.
+// A missing scope means the entire feed restarted. Channels and symbols use the same names as replay filters.
 export type DisconnectMarker = {
   tardisType: 'disconnect'
   reason?: Disconnect['reason']

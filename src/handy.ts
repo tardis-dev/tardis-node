@@ -8,7 +8,7 @@ import path from 'path'
 import { debug } from './debug.ts'
 import { forEachConcurrent } from './foreachconcurrent.ts'
 import { Mapper } from './mappers/index.ts'
-import { Exchange, Filter, FilterForExchange } from './types.ts'
+import { Disconnect, Exchange, Filter, FilterForExchange } from './types.ts'
 import { wait } from './wait.ts'
 
 export { abortableWait, wait } from './wait.ts'
@@ -126,6 +126,78 @@ export function* take(iterable: Iterable<any>, length: number) {
 
     if (length === 0) {
       return
+    }
+  }
+}
+
+export async function* normalizeMessages(
+  exchange: Exchange,
+  disconnectSymbols: string[] | undefined,
+  messages: AsyncIterableIterator<{ localTimestamp: Date; message: any } | undefined>,
+  mappers: Mapper<any, any>[],
+  createMappers: (localTimestamp: Date) => Mapper<any, any>[],
+  restartMappers: (mappers: Mapper<any, any>[], disconnect: { localTimestamp: Date; message: any }) => Iterable<Disconnect>,
+  withDisconnectMessages: boolean | undefined,
+  filter?: (symbol: string) => boolean,
+  currentTimestamp?: Date | undefined
+) {
+  let previousLocalTimestamp: Date | undefined = currentTimestamp
+  let mappersForExchange: Mapper<any, any>[] | undefined = mappers
+  if (mappersForExchange.length === 0) {
+    throw new Error(`Can't normalize data without any normalizers provided`)
+  }
+
+  for await (const messageWithTimestamp of messages) {
+    if (messageWithTimestamp === undefined) {
+      // we received undefined meaning Websocket disconnection
+      // lets create new mappers with clean state for 'new connection'
+      mappersForExchange = undefined
+
+      // if flag withDisconnectMessages is set, yield disconnect message
+      if (withDisconnectMessages === true && previousLocalTimestamp !== undefined) {
+        const disconnect: Disconnect = {
+          type: 'disconnect',
+          exchange,
+          localTimestamp: previousLocalTimestamp,
+          symbols: disconnectSymbols
+        }
+        yield disconnect as any
+      }
+
+      continue
+    }
+
+    if (mappersForExchange === undefined) {
+      mappersForExchange = createMappers(messageWithTimestamp.localTimestamp)
+    }
+
+    previousLocalTimestamp = messageWithTimestamp.localTimestamp
+
+    // One of several connections dropped, so only the mappers it feeds restart.
+    if (messageWithTimestamp.message.tardisType === 'disconnect') {
+      for (const disconnect of restartMappers(mappersForExchange, messageWithTimestamp)) {
+        if (withDisconnectMessages === true) {
+          yield disconnect as any
+        }
+      }
+      continue
+    }
+
+    for (const mapper of mappersForExchange) {
+      if (mapper.canHandle(messageWithTimestamp.message)) {
+        const mappedMessages = mapper.map(messageWithTimestamp.message, messageWithTimestamp.localTimestamp)
+        if (!mappedMessages) {
+          continue
+        }
+
+        for (const message of mappedMessages) {
+          if (filter === undefined) {
+            yield message
+          } else if (filter(message.symbol)) {
+            yield message
+          }
+        }
+      }
     }
   }
 }
