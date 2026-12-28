@@ -91,7 +91,7 @@ for (const connections of [1, 2]) {
     assert.deepStrictEqual(await next(), ['update', 301])
 
     if (connections === 1) return
-    const order = { s: 'BTCUSDT', S: 'SELL', X: 'FILLED', p: '99', z: '1', T: 1798329600000 }
+    const order = { s: 'BTCUSDT', S: 'SELL', X: 'FILLED', ap: '99', z: '1', T: 1798329600000 }
     sockets.market[0].send(JSON.stringify({ stream: 'btcusdt@forceOrder', data: { e: 'forceOrder', o: order } }))
     assert.deepStrictEqual(await next(), ['liquidation', 99])
     assert.deepStrictEqual([sockets.public.length, sockets.market.length], [3, 1])

@@ -79,7 +79,7 @@ describe('uniqueLiquidationsOnly', () => {
       symbol: 'OGNUSDT',
       exchange: 'binance-futures',
       id: undefined,
-      price: 1.8939,
+      price: 1.8726,
       amount: 17,
       side: 'buy',
       timestamp: new Date('2021-04-01T12:28:59.098Z'),

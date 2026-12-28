@@ -340,7 +340,8 @@ class AsterFuturesLiquidationsMapper implements Mapper<'aster-futures', Liquidat
       symbol: order.s,
       exchange: 'aster-futures',
       id: undefined,
-      price: Number(order.p),
+      // ap and z cover all fills of the order, as on Binance.
+      price: Number(order.ap),
       amount: Number(order.z),
       side: order.S === 'SELL' ? 'sell' : 'buy',
       timestamp: new Date(order.T),
@@ -428,7 +429,7 @@ type AsterFuturesForceOrderData = {
   o: {
     s: string
     S: 'BUY' | 'SELL'
-    p: string
+    ap: string
     X: string
     z: string
     T: number

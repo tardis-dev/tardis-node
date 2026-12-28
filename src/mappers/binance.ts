@@ -444,7 +444,7 @@ class BinanceLiquidationsMapper implements Mapper<'binance-futures' | 'binance-d
 
   *map(binanceTradeResponse: BinanceResponse<BinanceFuturesForceOrderData>, localTimestamp: Date) {
     const binanceLiquidation = binanceTradeResponse.data.o
-    // not sure if order status can be different to 'FILLED' for liquidations in practice, but...
+    // Until 2020-02-28 the feed also has EXPIRED orders, which were filled only in part.
     if (binanceLiquidation.X !== 'FILLED') {
       return
     }
@@ -454,8 +454,9 @@ class BinanceLiquidationsMapper implements Mapper<'binance-futures' | 'binance-d
       symbol: binanceLiquidation.s,
       exchange: this._exchange,
       id: undefined,
-      price: Number(binanceLiquidation.p),
-      amount: Number(binanceLiquidation.z), //   Order Filled Accumulated Quantity
+      // ap and z cover all fills of the order. p is only its limit price and l is only its last fill.
+      price: Number(binanceLiquidation.ap),
+      amount: Number(binanceLiquidation.z),
       side: binanceLiquidation.S === 'SELL' ? 'sell' : 'buy',
       timestamp: fromMicroSecondsToDate(binanceLiquidation.T),
       localTimestamp: localTimestamp
@@ -593,9 +594,9 @@ type BinanceFuturesForceOrderData = {
     q: string // Original Quantity
     p: string // Price
     ap: string // Average Price
-    X: 'FILLED' // Order Status
-    l: '0.014' // Order Last Filled Quantity
-    T: 1568014460893 // Order Trade Time
+    X: string // Order Status
+    l: string // Order Last Filled Quantity
+    T: number // Order Trade Time
     z: string // Order Filled Accumulated Quantity
   }
 }
