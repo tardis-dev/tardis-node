@@ -99,7 +99,7 @@ class PendingDerivativeTickerInfo {
     return this._fundingTimestamp
   }
 
-  // A valid repeat is accepted for timestamp handling but does not mark the ticker as changed.
+  // A valid repeat is accepted for timestamp handling but marks the ticker as changed only after `repeatNext`.
   public updateOpenInterest(value: NumericInput, options?: NumericOptions) {
     const parsed = asNonNegativeNumberOrUndefined(value, options)
     this._openInterest = this._updateNumber(this._openInterest, parsed)

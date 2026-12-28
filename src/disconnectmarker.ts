@@ -44,7 +44,8 @@ export function* restartScopedStreams(
         mappers[mapperIndex] = createMapper(normalizers[mapperIndex])
       } else {
         // The mapper knows which streams feed each ticker. An index price, for example, disconnects under its own name.
-        mapper.pendingTickerInfoHelper?.repeatNext((symbol) => matchScope(exchange, scope, mapper.getFilters([symbol])) !== undefined)
+        // Tickers are kept by upper-case symbol, while Backpack records kPEPE_USDC_PERP.
+        mapper.pendingTickerInfoHelper?.repeatNext((symbol) => matchScope(exchange, scope, mapper.getFilters([symbol]), true) !== undefined)
       }
       yield { symbols: restart.symbols && toNormalizedSymbols(exchange, restart.symbols), dataType: normalizers[mapperIndex].dataType }
     }
@@ -55,10 +56,10 @@ export function* restartScopedStreams(
 function matchScope(
   exchange: Exchange,
   scope: NonNullable<DisconnectMarker['scope']>,
-  filters: FilterForExchange[Exchange][]
+  filters: FilterForExchange[Exchange][],
+  // Replay requests match Gemini symbols ignoring case, all others exactly.
+  ignoreSymbolCase = exchange === 'gemini'
 ): { symbols: string[] | undefined } | undefined {
-  // Gemini symbols are matched ignoring case, all others exactly.
-  const ignoreSymbolCase = exchange === 'gemini'
   const symbols = new Set<string>()
 
   for (const filter of filters) {

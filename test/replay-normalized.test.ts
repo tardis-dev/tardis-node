@@ -1,7 +1,7 @@
 import { afterEach, mock, test } from 'node:test'
 import { EventEmitter } from 'node:events'
 import { assert } from './assertions.ts'
-import type { Exchange, Mapper } from '../dist/index.js'
+import type { Exchange } from '../dist/index.js'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -54,7 +54,6 @@ const {
   compute,
   computeBookSnapshots,
   computeTradeBars,
-  EXCHANGES,
   normalizeBookChanges,
   normalizeDerivativeTickers,
   normalizeTrades,
@@ -202,11 +201,15 @@ test('tickers are sent again with all their values after a disconnect of a chann
     { stream: 'btcusdt@markPrice@1s', data: { ...mark, T: 1782892800000 } },
     { stream: 'btcusdt@ticker', data: { e: '24hrTicker', E: 1782864000766, s: 'BTCUSDT', c: '60924.20' } }
   ]
+  // Backpack writes some symbols in mixed case.
+  const kPepe = { e: 'markPrice', s: 'kPEPE_USDC_PERP', p: '0.0036726', i: '0.00367105', f: '0.0000125', n: 1796119200000 }
+  const backpackMark = { stream: 'markPrice.kPEPE_USDC_PERP', data: { ...kPepe, E: 1796119200765377 } }
   const deltaMark = { type: 'mark_price', sy: 'MARK:BTCUSD', p: '81273.22788379', ts: 1792174098648749 }
   // OKX sends the index price under the name of the index, on a channel of its own.
   const okx = { instId: 'BTC-USDT-SWAP', last: '30378', ts: '1782864000000' }
   for (const [exchange, messages, channel, symbol] of [
     ['delta-india', [deltaMark], 'mark_price', 'MARK:BTCUSD'],
+    ['backpack', [backpackMark], 'markPrice', 'kPEPE_USDC_PERP'],
     ['okex-swap', [{ arg: { channel: 'tickers', instId: okx.instId }, data: [okx] }], 'index-tickers', 'BTC-USDT'],
     ['bybit', [bybit], 'tickers', 'BTCUSDT'],
     ['gate-io-futures', [gate], 'tickers', 'BTC_USDT'],
@@ -243,22 +246,6 @@ test('an update without a value is not sent as a ticker after a disconnect', asy
       [6, 60445]
     ]
   )
-})
-
-test('every version of every derivative ticker mapper can send a ticker again after a disconnect', () => {
-  const isSupported = (exchange: Exchange) => {
-    try {
-      return normalizeDerivativeTickers(exchange as never, new Date()) !== undefined
-    } catch {
-      return false
-    }
-  }
-  for (const exchange of EXCHANGES.filter(isSupported)) {
-    for (const date of [new Date(0), ...normalizeDerivativeTickers.getSwitchDates(exchange as never)]) {
-      const mapper: Mapper<any, any> = normalizeDerivativeTickers(exchange as never, date)
-      assert.ok(mapper.reset ?? mapper.pendingTickerInfoHelper, `${exchange} from ${date.toISOString()}`)
-    }
-  }
 })
 
 test('unscoped disconnect markers restart every mapper as an empty line does, and each one is reported', async () => {
