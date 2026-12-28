@@ -181,7 +181,7 @@ class BitfinexBookChangeMapper implements Mapper<'bitfinex' | 'bitfinex-derivati
 
 class BitfinexDerivativeTickerMapper implements Mapper<'bitfinex-derivatives', DerivativeTicker> {
   private readonly _channelIdToSymbolMap: Map<number, string> = new Map()
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
 
   canHandle(message: BitfinexMessage) {
     // non sub messages are provided as arrays

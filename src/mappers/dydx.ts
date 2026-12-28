@@ -149,7 +149,7 @@ class DydxBookChangeMapper implements Mapper<'dydx', BookChange> {
 }
 
 class DydxDerivativeTickerMapper implements Mapper<'dydx', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
 
   canHandle(message: DydxMarketsSnapshot | DyDxMarketsUpdate | DyDxTrade) {
     return message.channel === 'v3_markets' || (message.channel === 'v3_trades' && message.type === 'channel_data')

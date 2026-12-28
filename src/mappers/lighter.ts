@@ -184,7 +184,7 @@ class LighterBookTickerMapper<T extends LighterExchange> implements Mapper<T, Bo
 }
 
 class LighterDerivativeTickerMapper<T extends LighterExchange> implements Mapper<T, DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
 
   constructor(private readonly exchange: T) {}
 

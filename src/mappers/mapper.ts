@@ -28,6 +28,9 @@ export type Mapper<T extends Exchange, U extends NormalizedData> = {
    * the mapper in replay and creates a new one in real time.
    */
   reset?: (symbols: readonly string[] | undefined) => void
+
+  /** Every mapper that skips unchanged tickers has it, so that replay returns the next one after a partial disconnect. */
+  readonly pendingTickerInfoHelper?: PendingTickerInfoHelper
 }
 
 export type MapperFactory<T extends Exchange, U extends NormalizedData> = ((exchange: T, localTimestamp: Date) => Mapper<T, U>) & {
@@ -55,6 +58,16 @@ export class PendingTickerInfoHelper {
 
   public reset(symbols: readonly string[] | undefined) {
     resetSymbolState(this._pendingTickers, symbols)
+  }
+
+  /** Returns the next ticker of these symbols even when no value changed. Keeps the values: healthy channels may never resend theirs. */
+  public repeatNext(symbols: readonly string[] | undefined) {
+    const repeated = symbols && new Set(symbols.map((symbol) => symbol.toUpperCase()))
+    for (const [symbol, pendingTickerInfo] of this._pendingTickers) {
+      if (repeated === undefined || repeated.has(symbol.toUpperCase())) {
+        pendingTickerInfo.repeatNext()
+      }
+    }
   }
 
   public hasPendingTickerInfo(symbol: string) {
@@ -154,6 +167,10 @@ class PendingDerivativeTickerInfo {
 
   public hasChanged() {
     return this._hasChanged
+  }
+
+  public repeatNext() {
+    this._hasChanged = true
   }
 
   public getSnapshot(localTimestamp: Date): DerivativeTicker {

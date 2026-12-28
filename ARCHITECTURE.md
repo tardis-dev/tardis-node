@@ -30,7 +30,7 @@ Worker thread pre-fetches and caches slices while the main thread processes the 
 
 An empty line or a disconnect marker without `scope` restarts the entire feed. A scoped marker identifies the channels and symbols that restarted. `replay()` returns markers only with `withDisconnects: true`.
 
-`replayNormalized()` applies scoped restarts to matching mappers even when reporting is off. With `withDisconnectMessages: true`, it emits a `disconnect` for each matching built-in normalizer so `compute()` can reset just the affected data type and symbols.
+`replayNormalized()` applies scoped restarts to matching mappers even when reporting is off. A mapper with `reset` forgets the affected symbols. A derivative ticker mapper without it keeps their values, because other channels may never resend them, and returns the next ticker even when nothing changed. With `withDisconnectMessages: true`, it emits a `disconnect` for each matching built-in normalizer so `compute()` can reset just the affected data type and symbols.
 
 ## Real-time Streaming
 
@@ -38,7 +38,7 @@ An empty line or a disconnect marker without `scope` restarts the entire feed. A
 
 Sequence validation runs in `RealTimeFeedBase` before a message reaches `onMessage`, the output or the mappers. An exchange feed overrides `getSequence(message)` and returns a `Sequence` (`key`, `sequence`, `previousSequence`) for sequenced messages, or `undefined` for the rest; `previousSequence: undefined` marks a snapshot that starts a new chain. The base keeps the last `sequence` per `key` for the current connection: a repeated `sequence` is accepted, any other `previousSequence` mismatch throws `SequenceGapError` and reconnects like a connection error. `validateSequence: false` skips `getSequence` entirely.
 
-`MultiConnectionRealTimeFeedBase` merges several connections and REST pollers of one exchange. Each connection reconnects on its own while the others keep running. Its disconnect carries a scope with its channels and symbols: `stream()` returns it in the same format as a scoped marker in raw replay, and `streamNormalized()` applies it like `replayNormalized()`, except that a mapper without `reset` is created again. A feed with one connection still reports a disconnect of the entire feed.
+`MultiConnectionRealTimeFeedBase` merges several connections and REST pollers of one exchange. Each connection reconnects on its own while the others keep running. Its disconnect carries a scope with its channels and symbols: `stream()` returns it in the same format as a scoped marker in raw replay, and `streamNormalized()` applies it like `replayNormalized()`, except that any mapper without `reset` is created again. A feed with one connection still reports a disconnect of the entire feed.
 
 A feed subscribes everything the caller requested on one connection per exchange endpoint. It splits a subscription into several subscribe messages only where the exchange limits the arguments per message. Feeds do not open extra connections to spread symbols, balance load or keep quiet markets apart from active ones. The caller is responsible for requesting a set of symbols that fits the exchange's limits for one connection.
 

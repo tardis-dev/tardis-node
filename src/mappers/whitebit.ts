@@ -111,7 +111,7 @@ class WhiteBitBookTickerMapper implements Mapper<'whitebit', BookTicker> {
 }
 
 class WhiteBitDerivativeTickerMapper implements Mapper<'whitebit', DerivativeTicker> {
-  private readonly _pendingTickers = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
   private readonly _symbolsWithTrades = new Set<string>()
 
   canHandle(message: WhiteBitMessage) {
@@ -130,7 +130,7 @@ class WhiteBitDerivativeTickerMapper implements Mapper<'whitebit', DerivativeTic
 
   *map({ method, params }: WhiteBitPremiumIndex | WhiteBitFutures | WhiteBitTrades, localTimestamp: Date) {
     const symbol = params[0].toUpperCase()
-    const ticker = this._pendingTickers.getPendingTickerInfo(symbol, 'whitebit')
+    const ticker = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'whitebit')
 
     if (method === 'trades_update') {
       // Backfills can initialize the latest price, but never emit historical derivative ticker events.

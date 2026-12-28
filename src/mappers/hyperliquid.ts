@@ -268,7 +268,7 @@ class HyperliquidBookTickerMapper implements Mapper<'hyperliquid', BookTicker> {
 }
 
 class HyperliquidDerivativeTickerMapper implements Mapper<'hyperliquid', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
 
   canHandle(message: HyperliquidContextMessage) {
     return message.channel === 'activeAssetCtx'

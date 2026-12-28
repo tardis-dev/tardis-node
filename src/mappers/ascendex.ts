@@ -88,7 +88,7 @@ class AscendexBookChangeMapper implements Mapper<'ascendex', BookChange> {
 }
 
 class AscendexDerivativeTickerMapper implements Mapper<'ascendex', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
 
   canHandle(message: AscendexFuturesData | AscendexTrade) {
     return message.m === 'futures-pricing-data' || message.m === 'trades'

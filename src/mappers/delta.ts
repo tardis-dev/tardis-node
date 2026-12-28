@@ -165,7 +165,7 @@ class DeltaDerivativeTickerMapper implements Mapper<DeltaExchange, DerivativeTic
     private readonly isDerivative: (symbol: string) => boolean
   ) {}
 
-  private readonly pending = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
 
   canHandle(message: DeltaTicker | DeltaPrice | DeltaFunding) {
     return message.type === 'ticker' || message.type === 'mark_price' || message.type === 'funding_rate'
@@ -189,7 +189,7 @@ class DeltaDerivativeTickerMapper implements Mapper<DeltaExchange, DerivativeTic
           continue
         }
 
-        const pending = this.pending.getPendingTickerInfo(ticker.s, this.exchange)
+        const pending = this.pendingTickerInfoHelper.getPendingTickerInfo(ticker.s, this.exchange)
         pending.updateLastPrice(ticker.ohlc[3])
         pending.updateOpenInterest(ticker.oi[0])
         pending.updateIndexPrice(message.sp)
@@ -207,7 +207,7 @@ class DeltaDerivativeTickerMapper implements Mapper<DeltaExchange, DerivativeTic
       return
     }
 
-    const pending = this.pending.getPendingTickerInfo(symbol, this.exchange)
+    const pending = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, this.exchange)
     if (message.type === 'mark_price') {
       pending.updateMarkPrice(message.p)
     }
@@ -439,7 +439,7 @@ class DeltaLegacyBookChangeMapper implements Mapper<'delta', BookChange> {
 class DeltaLegacyDerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
   constructor(private readonly options: { tradeChannel: DeltaLegacyTrade['type']; hasPredictedFundingRate: boolean }) {}
 
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper({
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper({
     allowNonPositivePrice: allowsNonPositivePrice
   })
 

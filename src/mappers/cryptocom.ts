@@ -135,7 +135,7 @@ class CryptoComBookTickerMapper implements Mapper<'crypto-com', BookTicker> {
 }
 
 class CryptoComDerivativeTickerMapper implements Mapper<'crypto-com', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
   private readonly _indexPrices = new Map<string, number>()
 
   constructor(protected readonly exchange: Exchange) {}

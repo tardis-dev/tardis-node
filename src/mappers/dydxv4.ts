@@ -110,7 +110,7 @@ class DydxV4BookChangeMapper implements Mapper<'dydx-v4', BookChange> {
 }
 
 class DydxV4DerivativeTickerMapper implements Mapper<'dydx-v4', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
   // Oracle prices also cover price-only markets such as USDT-USD, so a price waits here until its market appears in a snapshot, trading update or trade.
   private readonly _unconfirmedOraclePrices = new Map<string, number>()
 

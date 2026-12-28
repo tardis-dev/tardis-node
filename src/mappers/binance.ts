@@ -327,7 +327,7 @@ class BinanceFuturesBookChangeMapper extends BinanceBookChangeMapper implements 
 }
 
 class BinanceFuturesDerivativeTickerMapper implements Mapper<'binance-futures' | 'binance-delivery', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
   private readonly _indexPrices = new Map<string, number>()
 
   constructor(protected readonly exchange: Exchange) {}

@@ -185,7 +185,7 @@ class GateIOFuturesBookChangeMapper implements Mapper<'gate-io-futures', BookCha
 }
 
 class GateIOFuturesDerivativeTickerMapper implements Mapper<'gate-io-futures', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
 
   constructor(private readonly _hasPredictedFundingRate: boolean) {}
 

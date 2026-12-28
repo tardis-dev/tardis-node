@@ -112,7 +112,7 @@ class DeribitBookChangeMapper implements Mapper<'deribit', BookChange> {
 }
 
 class DeribitDerivativeTickerMapper implements Mapper<'deribit', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper({
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper({
     allowNonPositivePrice: isCombo
   })
 

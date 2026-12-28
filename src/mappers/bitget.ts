@@ -159,7 +159,7 @@ class BitgetBookTickerMapper implements Mapper<'bitget' | 'bitget-futures', Book
 }
 
 class BitgetDerivativeTickerMapper implements Mapper<'bitget-futures', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
 
   canHandle(message: BitgetTickerMessage) {
     return message.arg?.channel === 'ticker' && message.action === 'snapshot'
@@ -306,7 +306,7 @@ class BitgetV3BookTickerMapper implements Mapper<'bitget' | 'bitget-futures', Bo
 }
 
 class BitgetV3DerivativeTickerMapper implements Mapper<'bitget-futures', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
 
   canHandle(message: BitgetV3TickerMessage) {
     return message.arg?.topic === 'ticker' && (message.action === 'snapshot' || message.action === 'update')

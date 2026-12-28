@@ -214,7 +214,7 @@ class BybitV5BookTickerMapper implements Mapper<'bybit' | 'bybit-spot', BookTick
 }
 
 class BybitV5DerivativeTickerMapper implements Mapper<'bybit', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
 
   reset(symbols: readonly string[] | undefined) {
     this.pendingTickerInfoHelper.reset(symbols)
@@ -538,7 +538,7 @@ class BybitBookChangeMapper implements Mapper<'bybit', BookChange> {
 }
 
 class BybitDerivativeTickerMapper implements Mapper<'bybit', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
 
   canHandle(message: BybitDataMessage) {
     if (message.topic === undefined) {

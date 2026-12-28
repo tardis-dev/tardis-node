@@ -86,7 +86,7 @@ const coinflexBookChangeMapper: Mapper<'coinflex', BookChange> = {
 }
 
 class CoinflexDerivativeTickerMapper implements Mapper<'coinflex', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper({
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper({
     allowNonPositivePrice: (symbol) => /-(REPO|SPR|Rate)-/.test(symbol)
   })
 

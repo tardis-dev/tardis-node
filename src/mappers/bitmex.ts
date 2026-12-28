@@ -170,7 +170,7 @@ class BitmexBookChangeMapper implements Mapper<'bitmex', BookChange> {
 }
 
 class BitmexDerivativeTickerMapper implements Mapper<'bitmex', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
 
   canHandle(message: BitmexDataMessage) {
     return message.table === 'instrument'

@@ -134,7 +134,7 @@ class BullishBookTickerMapper implements Mapper<'bullish', BookTicker> {
 }
 
 class BullishDerivativeTickerMapper implements Mapper<'bullish', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
   private readonly indexPrices = new Map<string, { price: number; timestamp: Date }>()
 
   canHandle(message: BullishMessage): message is BullishDerivativeTickerMessage | BullishIndexPriceMessage {

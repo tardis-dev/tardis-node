@@ -128,7 +128,7 @@ class BingxBookTickerMapper implements Mapper<BingxExchange, BookTicker> {
 }
 
 class BingxDerivativeTickerMapper {
-  private readonly _pendingTickers = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
 
   canHandle(message: BingxMessage<unknown>) {
     return /@(markPrice|ticker|premiumIndex|openInterest)$/.test(message.dataType)
@@ -149,7 +149,7 @@ class BingxDerivativeTickerMapper {
     localTimestamp: Date
   ) {
     const symbol = message.dataType.split('@')[0].toUpperCase()
-    const ticker = this._pendingTickers.getPendingTickerInfo(symbol, 'bingx-futures')
+    const ticker = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'bingx-futures')
 
     if (message.dataType.endsWith('@ticker')) {
       const { data } = message as BingxFuturesTickerMessage

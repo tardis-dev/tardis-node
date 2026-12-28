@@ -429,7 +429,7 @@ const phemexBookChangeMapper: Mapper<'phemex', BookChange> = {
 }
 
 class PhemexDerivativeTickerMapper implements Mapper<'phemex', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
 
   canHandle(message: PhemexTicker) {
     return 'market24h' in message || message.method === 'perp_market24h_pack_p.update'

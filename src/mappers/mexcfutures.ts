@@ -223,7 +223,7 @@ export class MexcFuturesBookChangeMapper implements Mapper<'mexc-futures', BookC
 }
 
 export class MexcFuturesDerivativeTickerMapper implements Mapper<'mexc-futures', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
 
   canHandle(message: MexcFuturesTickerMessage | MexcFuturesFundingRateMessage) {
     return message.channel === 'push.ticker' || message.channel === 'push.funding.rate'

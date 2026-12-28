@@ -180,7 +180,7 @@ class BackpackBookTickerMapper implements Mapper<'backpack', BookTicker> {
 }
 
 class BackpackDerivativeTickerMapper implements Mapper<'backpack', DerivativeTicker> {
-  private readonly pending = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
 
   canHandle(message: BackpackMessage<unknown>) {
     return /^(markPrice|openInterest|ticker)\./.test(message.stream)
@@ -198,7 +198,7 @@ class BackpackDerivativeTickerMapper implements Mapper<'backpack', DerivativeTic
     { stream, data }: BackpackTickerMessage | BackpackMarkPriceMessage | BackpackOpenInterestMessage,
     localTimestamp: Date
   ): IterableIterator<DerivativeTicker> {
-    const ticker = this.pending.getPendingTickerInfo(data.s.toUpperCase(), 'backpack')
+    const ticker = this.pendingTickerInfoHelper.getPendingTickerInfo(data.s.toUpperCase(), 'backpack')
 
     // Ticker and open interest update cached state. markPrice owns output and its
     // microsecond event timestamp, avoiding regressions between independent channels.

@@ -265,7 +265,7 @@ class AsterFuturesBookChangeMapper extends AsterBookChangeMapper {
 }
 
 class AsterFuturesDerivativeTickerMapper implements Mapper<'aster-futures', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
 
   canHandle(message: AsterMessage<any>) {
     return (

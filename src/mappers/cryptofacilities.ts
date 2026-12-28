@@ -121,7 +121,7 @@ function isFuturesTicker(message: CryptofacilitiesMessage): message is Cryptofac
 }
 
 class CryptofacilitiesDerivativeTickerMapper implements Mapper<'cryptofacilities', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
   readonly canHandle = isFuturesTicker
   readonly getFilters = tickerFilters;
 

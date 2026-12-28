@@ -114,7 +114,7 @@ class FTXBookChangeMapper implements Mapper<'ftx' | 'ftx-us', BookChange> {
 }
 
 class FTXDerivativeTickerMapper implements Mapper<'ftx', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
 
   constructor(private readonly _exchange: Exchange) {}
 

@@ -55,7 +55,7 @@ const bitstampTradesMapper: Mapper<'bitstamp', Trade> = {
 }
 
 class BitstampDerivativeTickerMapper implements Mapper<'bitstamp', DerivativeTicker> {
-  private readonly _pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
 
   canHandle(message: BitstampMessage) {
     if (message.data === undefined) {
@@ -81,7 +81,7 @@ class BitstampDerivativeTickerMapper implements Mapper<'bitstamp', DerivativeTic
 
   *map(message: BitstampTrade | BitstampFundingRate | BitstampTicker, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     const symbol = message.channel.slice(message.channel.lastIndexOf('_') + 1).toUpperCase()
-    const ticker = this._pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'bitstamp')
+    const ticker = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'bitstamp')
     if (message.event === 'trade') {
       // Funding messages own emission and timestamps; trades only update lastPrice.
       ticker.updateLastPrice(message.data.price)

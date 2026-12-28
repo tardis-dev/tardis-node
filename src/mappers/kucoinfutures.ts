@@ -291,7 +291,7 @@ class KucoinFuturesBookTickerMapper implements Mapper<'kucoin-futures', BookTick
 }
 
 class KucoinFuturesDerivativeTickerMapper implements Mapper<'kucoin-futures', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
   private readonly _lastPrices = new Map<string, number>()
   private readonly _openInterests = new Map<string, number>()
 
