@@ -485,6 +485,33 @@ test('waits a second before it connects again when a connection closed right aft
   }
 })
 
+test('waits longer after a refused connection with status 429, but not when an error message contains these digits', async () => {
+  let attempts = 0
+  const server = new WebSocketServer({
+    host: '127.0.0.1',
+    port: 0,
+    verifyClient: (_info, accept) => accept(attempts++ > 0, 429)
+  })
+  await once(server, 'listening')
+
+  const address = server.address()
+  assert.ok(address !== null && typeof address === 'object')
+  server.on('connection', (socket) => socket.send('{"error":"sequence gap","update":12295755142940}'))
+
+  const iterator = new ErrorReplyRealTimeFeed(`ws://127.0.0.1:${address.port}`, async () => {})[Symbol.asyncIterator]()
+  requestedWaits.length = 0
+  try {
+    for (let i = 0; i < 3; i++) {
+      assert.strictEqual((await withTimeout(iterator.next())).value.__disconnect__, true)
+    }
+    const retryDelays = requestedWaits.filter((delay) => delay >= 1000)
+    assert.deepStrictEqual(retryDelays.slice(0, 2), [16_000, 2_000])
+  } finally {
+    await withTimeout(iterator.return())
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+  }
+})
+
 test('polls again only after the ban of the IP ends', async () => {
   const pollingFeed = new ControlledPollingFeed(ipBannedError({ 'retry-after': '0.2' }))
   const iterator = new TestMultiConnectionFeed([pollingFeed])[Symbol.asyncIterator]()
@@ -593,6 +620,12 @@ class TestRealTimeFeed extends RealTimeFeedBase {
 
   protected async onConnected() {
     await this.beforeSubscriptions()
+  }
+}
+
+class ErrorReplyRealTimeFeed extends TestRealTimeFeed {
+  protected messageIsError() {
+    return true
   }
 }
 
