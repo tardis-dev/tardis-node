@@ -9,8 +9,13 @@ import { gzipSync } from 'node:zlib'
 import { assert } from './assertions.ts'
 import { startRecordedApi } from './helpers/recordedapi.ts'
 import { init, normalizeTrades, replay, replayNormalized } from '../dist/index.js'
+import { getOptions } from '../dist/options.js'
 
 describe('replay validation', () => {
+  test('asks the Tardis API unless another endpoint is set', () => {
+    assert.strictEqual(getOptions().endpoint, 'https://api.tardis.dev/v1')
+  })
+
   test('replays and normalizes a fixed two-minute Coinbase slice from the Tardis API', { timeout: 60_000 }, async (t) => {
     const api = await startRecordedApi()
     const cacheDir = mkdtempSync(path.join(os.tmpdir(), 'tardis-node-replay-e2e-'))
