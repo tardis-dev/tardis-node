@@ -335,6 +335,9 @@ class AsterFuturesOpenInterestClient extends PoolingClientBase {
 
       for (const result of results) {
         if (result.status === 'rejected') {
+          if (result.reason.status === 418) {
+            throw result.reason
+          }
           this._notifyError(result.reason)
           continue
         }

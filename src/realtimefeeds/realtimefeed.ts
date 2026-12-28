@@ -3,7 +3,7 @@ import type { ClientRequestArgs } from 'http'
 import { PassThrough, Writable } from 'stream'
 import { createDebug, type DebugLogger } from '../debug.ts'
 import type { DisconnectMarker } from '../disconnectmarker.ts'
-import { abortableWait, getProxyAgent, getRetryDelay, ONE_SEC_IN_MS, optimizeFilters } from '../handy.ts'
+import { abortableWait, getProxyAgent, getRetryDelay, HttpClientError, ONE_SEC_IN_MS, optimizeFilters } from '../handy.ts'
 import { getMessageParser } from '../parsemessage.ts'
 import { createManagedRealTimeIterator, mergeRealTime, type ManagedRealTimeIterator } from '../realtimeiterator.ts'
 import { Exchange, Filter } from '../types.ts'
@@ -125,6 +125,7 @@ export abstract class RealTimeFeedBase implements RealTimeFeedIterable {
       let staleConnectionTimerId: NodeJS.Timeout | undefined
       let pingTimerId: NodeJS.Timeout | undefined
       let connectionError: Error | undefined
+      let delivered = false
 
       try {
         this.manualSnapshotsBuffer.length = 0
@@ -220,6 +221,7 @@ export abstract class RealTimeFeedBase implements RealTimeFeedIterable {
           this.onMessage(messageDeserialized)
 
           yield messageDeserialized
+          delivered = true
 
           if (retries > 0) {
             // reset retries counter as we've received correct message from the connection
@@ -273,6 +275,9 @@ export abstract class RealTimeFeedBase implements RealTimeFeedIterable {
           retryDelay,
           connectionError
         )
+      } else if (delivered === false) {
+        // An exchange that accepts connections and closes them at once must not be called in a tight loop.
+        retryDelay = ONE_SEC_IN_MS
       }
 
       yield { __disconnect__: true, scope: this.isPartOfFeed ? this._getScope() : undefined }
@@ -557,13 +562,19 @@ export abstract class PoolingClientBase implements RealTimeFeedIterable {
         if (this.onError !== undefined) {
           this.onError(error)
         }
+
+        // The exchange banned this IP. Requests during a ban make it longer.
+        if (error instanceof HttpClientError && error.status === 418) {
+          return getRetryDelay(error, 1)
+        }
       }
+      return 0
     }
 
     const poolAndSchedule = () => {
-      pool().then(() => {
+      pool().then((banDelay) => {
         if (!outputStream.destroyed) {
-          this._tid = setTimeout(poolAndSchedule, this.getPoolingDelayMS())
+          this._tid = setTimeout(poolAndSchedule, Math.max(banDelay, this.getPoolingDelayMS()))
         }
       })
     }

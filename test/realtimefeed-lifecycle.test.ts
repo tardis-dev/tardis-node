@@ -461,6 +461,40 @@ test('backs off after an HTTP 418 snapshot error and cancels the wait when close
   }
 })
 
+test('waits a second before it connects again when a connection closed without a message', async () => {
+  const server = new WebSocketServer({ host: '127.0.0.1', port: 0 })
+  await once(server, 'listening')
+
+  const address = server.address()
+  assert.ok(address !== null && typeof address === 'object')
+  server.on('connection', (socket) => socket.close())
+
+  const iterator = new TestRealTimeFeed(`ws://127.0.0.1:${address.port}`, async () => {})[Symbol.asyncIterator]()
+  requestedWaits.length = 0
+  try {
+    assert.strictEqual((await withTimeout(iterator.next())).value.__disconnect__, true)
+    assert.strictEqual((await withTimeout(iterator.next())).value.__disconnect__, true)
+    assert.ok(requestedWaits.includes(1000))
+  } finally {
+    await withTimeout(iterator.return())
+    await new Promise<void>((resolve) => server.close(() => resolve()))
+  }
+})
+
+test('stops polling while the exchange bans the IP', async () => {
+  const pollingFeed = new ControlledPollingFeed(ipBannedError())
+  const iterator = new TestMultiConnectionFeed([pollingFeed])[Symbol.asyncIterator]()
+  const pendingRead = iterator.next()
+
+  try {
+    await sleep(50)
+    assert.strictEqual(pollingFeed.polls, 1)
+  } finally {
+    await withTimeout(iterator.return())
+    await withTimeout(pendingRead)
+  }
+})
+
 class TestMultiConnectionFeed extends MultiConnectionRealTimeFeedBase {
   private readonly feeds: Array<ControlledFeed | ControlledPollingFeed>
 
@@ -518,13 +552,18 @@ class ControlledFeed<T = string> implements AsyncIterableIterator<T> {
 
 class ControlledPollingFeed extends PoolingClientBase {
   polls = 0
+  private readonly error: Error | undefined
 
-  constructor() {
+  constructor(error?: Error) {
     super('test', 0.01)
+    this.error = error
   }
 
   protected async poolDataToStream(outputStream: Writable) {
     this.polls++
+    if (this.error !== undefined) {
+      throw this.error
+    }
     outputStream.write('message')
   }
 }
@@ -662,8 +701,12 @@ class RateLimitedSnapshotRealTimeFeed extends RealTimeFeedBase {
 
   protected async provideManualSnapshots() {
     this.snapshotCalls++
-    throw new HttpClientError({ statusCode: 418, headers: {}, body: 'IP banned' }, 'GET', 'https://exchange.test/depth')
+    throw ipBannedError()
   }
+}
+
+function ipBannedError() {
+  return new HttpClientError({ statusCode: 418, headers: {}, body: 'IP banned' }, 'GET', 'https://exchange.test/depth')
 }
 
 async function waitFor(condition: () => boolean, timeoutMS = 1000) {
