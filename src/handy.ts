@@ -25,7 +25,8 @@ export function parseAsUTCDate(val: string) {
 export function getRetryDelay(error: Error, retries: number) {
   const MAX_DELAY = 32 * 1000
   const httpError = error instanceof HttpClientError ? error : undefined
-  const isRateLimited = httpError?.status === 418 || httpError?.status === 429 || error.message.includes('429')
+  // The ws package reports the status of a refused handshake only in the error message.
+  const isRateLimited = httpError?.status === 418 || httpError?.status === 429 || error.message === 'Unexpected server response: 429'
 
   if (isRateLimited) {
     const fallbackDelay = httpError?.status === 418 ? 2 * 60 * 1000 : (MAX_DELAY / 2) * retries
