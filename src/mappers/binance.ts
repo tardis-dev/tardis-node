@@ -444,8 +444,8 @@ class BinanceLiquidationsMapper implements Mapper<'binance-futures' | 'binance-d
 
   *map(binanceTradeResponse: BinanceResponse<BinanceFuturesForceOrderData>, localTimestamp: Date) {
     const binanceLiquidation = binanceTradeResponse.data.o
-    // Until 2020-02-28 the feed also has EXPIRED orders, which were filled only in part.
-    if (binanceLiquidation.X !== 'FILLED') {
+    // EXPIRED orders, seen until 2020-02-28, were filled only in part. z is the filled part.
+    if (binanceLiquidation.X !== 'FILLED' && !(binanceLiquidation.X === 'EXPIRED' && Number(binanceLiquidation.z) > 0)) {
       return
     }
 

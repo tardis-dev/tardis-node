@@ -5191,6 +5191,26 @@ describe('mappers', () => {
           T: 1612137603568,
           E: 1612137603571
         }
+      },
+      {
+        stream: 'ethusdt@forceOrder',
+        data: {
+          e: 'forceOrder',
+          E: 1579046456105,
+          o: {
+            s: 'ETHUSDT',
+            S: 'SELL',
+            o: 'LIMIT',
+            f: 'IOC',
+            q: '222.166',
+            p: '161.97',
+            ap: '163.67',
+            X: 'EXPIRED',
+            l: '0.000',
+            z: '56.364',
+            T: 1579046456090
+          }
+        }
       }
     ]
 
