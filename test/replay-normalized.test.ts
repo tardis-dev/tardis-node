@@ -1,8 +1,9 @@
 import { afterEach, mock, test } from 'node:test'
 import { EventEmitter } from 'node:events'
 import { assert } from './assertions.ts'
+import { EXCHANGE_MESSAGES } from './exchange-messages.ts'
 import type { Exchange } from '../dist/index.js'
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { gzipSync } from 'node:zlib'
@@ -81,13 +82,11 @@ afterEach(() => {
   }
 })
 
-// One file per exchange, in the format of recorded data feeds: receipt time, a space and the raw message.
-// An empty line starts a new connection. The snapshot has the requested channels of each connection, then its normalized messages.
-for (const file of readdirSync('test/recordings').filter((name) => !name.startsWith('.'))) {
-  test(`replays recorded ${path.basename(file, '.ndjson')} messages`, async (t) => {
-    const exchange = path.basename(file, '.ndjson') as Exchange
+// The snapshot has the requested channels of each connection, then its normalized messages.
+for (const [exchange, messages] of Object.entries(EXCHANGE_MESSAGES) as [Exchange, string][]) {
+  test(`replays recorded ${exchange} messages`, async (t) => {
     const output = []
-    for (const connection of readFileSync(`test/recordings/${file}`, 'utf8').trim().split('\n\n')) {
+    for (const connection of messages.trim().split('\n\n')) {
       feed = connection + '\n'
       const from = new Date(connection.slice(0, 16) + 'Z')
       const options = { exchange, from: from.toISOString(), to: new Date(from.valueOf() + 60_000).toISOString() }

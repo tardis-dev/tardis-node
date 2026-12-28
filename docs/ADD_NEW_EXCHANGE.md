@@ -77,7 +77,7 @@ When stored raw payloads change, keep old and new parsing in separate mapper cla
 
 ### 4. Test
 
-Add `test/recordings/{exchange}.ndjson` with a few recorded messages, one per line as `<receipt time> <raw message>`, and an empty line between connections. Copy the lines as text, since parsing and writing JSON rounds large numbers. Then run `npm run test:update-snapshots` and check every new output line against its raw message.
+Add a few recorded messages of the exchange to `test/exchange-messages.ts`, one per line as `<receipt time> <raw message>`, and an empty line between connections. Copy the lines as text, since parsing and writing JSON rounds large numbers. Then run `npm run test:update-snapshots` and check every new output line against its raw message.
 
 The lines should reach:
 

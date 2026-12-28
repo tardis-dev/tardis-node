@@ -1,4 +1,0 @@
-2019-09-01T00:00:01.2750543Z {"channel":"orderbook","market":"ETH/USD","type":"partial","data":{"time":1592265601.2727785,"checksum":1225528673,"bids":[[231.08,2.456]],"asks":[[231.09,2.393]],"action":"partial"}}
-2019-09-01T00:00:01.2750543Z {"channel":"orderbook","market":"ETH/USD","type":"update","data":{"time":1592265602.3259132,"checksum":1225528673,"bids":[],"asks":[],"action":"update"}}
-2019-09-01T00:00:01.2750543Z {"channel":"orderbook","market":"BTC/USD","type":"update","data":{"time":1592271542.2219546,"checksum":1296823591,"bids":[[9398.5,3.4959]],"asks":[[9400,3.1373]],"action":"update"}}
-2019-09-01T00:00:01.2750543Z {"channel":"trades","market":"BTC/USD","type":"update","data":[{"id":1711,"price":9469,"size":0.031,"side":"sell","liquidation":false,"time":"2020-06-17T06:31:19.399582+00:00"}]}
