@@ -44,7 +44,7 @@ export abstract class DerivativeTickerMapper {
     this.pendingTickerInfoHelper = new PendingTickerInfoHelper(options)
   }
 
-  /** Returns the next ticker of these symbols even when nothing changed; `undefined` means every symbol. */
+  /** Makes the mapper return the next ticker of these symbols even when nothing changed; `undefined` means every symbol. */
   resendTickers(symbols: readonly string[] | undefined) {
     this.pendingTickerInfoHelper.resend(symbols)
   }
@@ -72,9 +72,9 @@ export class PendingTickerInfoHelper {
   }
 
   public resend(symbols: readonly string[] | undefined) {
-    const resentSymbols = symbols && new Set(symbols.map((symbol) => symbol.toUpperCase()))
+    const symbolsToResend = symbols && new Set(symbols.map((symbol) => symbol.toUpperCase()))
     for (const [symbol, pendingTickerInfo] of this._pendingTickers) {
-      if (resentSymbols === undefined || resentSymbols.has(symbol.toUpperCase())) {
+      if (symbolsToResend === undefined || symbolsToResend.has(symbol.toUpperCase())) {
         pendingTickerInfo.resend()
       }
     }

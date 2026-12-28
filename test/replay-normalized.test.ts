@@ -201,20 +201,26 @@ test('tickers are sent again after a disconnect of their own symbol, even when n
     { stream: 'btcusdt@markPrice@1s', data: { ...mark, T: 1782892800000 } },
     { stream: 'btcusdt@ticker', data: { e: '24hrTicker', E: 1782864000766, s: 'BTCUSDT', c: '60924.20' } }
   ]
+  const disconnect = (channel: string, symbol: string) => ({ tardisType: 'disconnect', scope: [{ channels: [channel], symbols: [symbol] }] })
   for (const [exchange, messages, channel, symbol] of [
     ['bybit', [bybit], 'tickers', 'BTCUSDT'],
     ['gate-io-futures', [gate], 'tickers', 'BTC_USDT'],
     ['hyperliquid', [hyperliquid], 'activeAssetCtx', 'MOODENG'],
     ['binance-futures', binance, 'ticker', 'btcusdt']
   ] as const) {
-    const disconnect = (symbol: string) => ({ tardisType: 'disconnect', scope: [{ channels: [channel], symbols: [symbol] }] })
-    feed = messageLines(...messages, disconnect('OTHER'), ...messages, disconnect(symbol), ...messages)
+    feed = messageLines(...messages, disconnect(channel, 'OTHER'), ...messages, disconnect(channel, symbol), ...messages)
     const tickers = await Array.fromAsync(replayNormalized({ ...normalizedOptions(), exchange }, normalizeDerivativeTickers))
     const withoutTimes = tickers.map((ticker) => ({ ...ticker, timestamp: undefined, localTimestamp: undefined }))
     const [beforeDisconnect, ...sentAgain] = withoutTimes.slice(messages.length - 1)
     assert.deepStrictEqual(sentAgain, [beforeDisconnect], exchange)
     assert.strictEqual(tickers.at(-1)!.localTimestamp.getUTCSeconds(), 2 * messages.length + 2, exchange)
   }
+
+  // A ticker that has no value yet is not sent.
+  const noPrice = { stream: 'btcusdt@ticker', data: { e: '24hrTicker', E: 1782864000766, s: 'BTCUSDT', c: '0' } }
+  feed = messageLines(noPrice, disconnect('ticker', 'btcusdt'), noPrice)
+  const options = { ...normalizedOptions(), exchange: 'binance-futures' as const }
+  assert.deepStrictEqual(await Array.fromAsync(replayNormalized(options, normalizeDerivativeTickers)), [])
 })
 
 test('unscoped disconnect markers restart every mapper as an empty line does, and each one is reported', async () => {
