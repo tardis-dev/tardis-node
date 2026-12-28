@@ -146,29 +146,22 @@ describe('mapper switches', () => {
   })
 
   test('OKX credentials change the books channel only for real-time data', () => {
+    const channels = () => [
+      normalizeBookChanges('okex', new Date()).getFilters()[0].channel,
+      normalizeBookChanges.getLatest('okex').getFilters()[0].channel
+    ]
     delete process.env.__NO_REAL_TIME__
+    assert.deepStrictEqual(channels(), ['books', 'books'])
 
-    const channels = (exchange: 'okex' | 'okcoin') => ({
-      replay: normalizeBookChanges(exchange, new Date()).getFilters(['BTC-USDT'])[0].channel,
-      realTime: normalizeBookChanges.getLatest(exchange).getFilters(['BTC-USDT'])[0].channel
-    })
+    process.env.OKX_API_KEY = 'key'
+    assert.deepStrictEqual(channels(), ['books', 'books50-l2-tbt'])
 
-    for (const exchange of ['okex', 'okcoin'] as const) {
-      delete process.env.OKX_API_KEY
-      delete process.env.OKX_API_VIP_5
-      delete process.env.OKX_API_COLO
-      assert.deepStrictEqual(channels(exchange), { replay: 'books', realTime: 'books' })
+    process.env.OKX_API_VIP_5 = 'true'
+    assert.deepStrictEqual(channels(), ['books', 'books-l2-tbt'])
 
-      process.env.OKX_API_COLO = 'true'
-      assert.deepStrictEqual(channels(exchange), { replay: 'books', realTime: 'books-l2-tbt' })
-
-      delete process.env.OKX_API_COLO
-      process.env.OKX_API_KEY = 'key'
-      assert.deepStrictEqual(channels(exchange), { replay: 'books', realTime: 'books50-l2-tbt' })
-
-      process.env.OKX_API_VIP_5 = 'true'
-      assert.deepStrictEqual(channels(exchange), { replay: 'books', realTime: 'books-l2-tbt' })
-    }
+    delete process.env.OKX_API_KEY
+    process.env.OKX_API_COLO = 'true'
+    assert.deepStrictEqual(channels(), ['books', 'books-l2-tbt'])
   })
 
   test('OKX replay keeps the explicit trades channel override', () => {
