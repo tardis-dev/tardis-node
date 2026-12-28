@@ -145,6 +145,32 @@ describe('mapper switches', () => {
     ])
   })
 
+  test('OKX credentials change the books channel only for real-time data', () => {
+    delete process.env.__NO_REAL_TIME__
+
+    const channels = (exchange: 'okex' | 'okcoin') => ({
+      replay: normalizeBookChanges(exchange, new Date()).getFilters(['BTC-USDT'])[0].channel,
+      realTime: normalizeBookChanges.getLatest(exchange).getFilters(['BTC-USDT'])[0].channel
+    })
+
+    for (const exchange of ['okex', 'okcoin'] as const) {
+      delete process.env.OKX_API_KEY
+      delete process.env.OKX_API_VIP_5
+      delete process.env.OKX_API_COLO
+      assert.deepStrictEqual(channels(exchange), { replay: 'books', realTime: 'books' })
+
+      process.env.OKX_API_COLO = 'true'
+      assert.deepStrictEqual(channels(exchange), { replay: 'books', realTime: 'books-l2-tbt' })
+
+      delete process.env.OKX_API_COLO
+      process.env.OKX_API_KEY = 'key'
+      assert.deepStrictEqual(channels(exchange), { replay: 'books', realTime: 'books50-l2-tbt' })
+
+      process.env.OKX_API_VIP_5 = 'true'
+      assert.deepStrictEqual(channels(exchange), { replay: 'books', realTime: 'books-l2-tbt' })
+    }
+  })
+
   test('OKX replay keeps the explicit trades channel override', () => {
     assert.deepStrictEqual(normalizeTrades('okex', date('2023-10-19T00:00:00.000Z')).getFilters(['BTC-USDT']), [
       { channel: 'trades-all', symbols: ['BTC-USDT'] }
