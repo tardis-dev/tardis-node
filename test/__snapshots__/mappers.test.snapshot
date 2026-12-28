@@ -64,6 +64,52 @@ exports[`ignore Lighter market stats with funding older than 12 hours 2`] = `
 ]
 `;
 
+exports[`map backpack depth updates received before the snapshot into the snapshot 1`] = `
+[
+  [],
+  [],
+  [
+    {
+      "type": "book_change",
+      "exchange": "backpack",
+      "symbol": "MU.US_USDC_PERP",
+      "isSnapshot": true,
+      "bids": [
+        {
+          "price": 98,
+          "amount": 2
+        }
+      ],
+      "asks": [
+        {
+          "price": 101,
+          "amount": 5
+        }
+      ],
+      "timestamp": "2026-10-30T14:16:13.514033Z",
+      "localTimestamp": "2026-10-30T14:16:14.000Z"
+    }
+  ],
+  [
+    {
+      "type": "book_change",
+      "exchange": "backpack",
+      "symbol": "MU.US_USDC_PERP",
+      "isSnapshot": false,
+      "bids": [
+        {
+          "price": 98,
+          "amount": 4
+        }
+      ],
+      "asks": [],
+      "timestamp": "2026-10-30T14:16:13.514136Z",
+      "localTimestamp": "2026-10-30T14:16:14.000Z"
+    }
+  ]
+]
+`;
+
 exports[`map binance-european-options messages 1`] = `
 [
   {
@@ -4008,6 +4054,116 @@ exports[`map polymarket messages 9`] = `
     "timestamp": "2026-05-11T06:29:59.950Z",
     "localTimestamp": "2026-05-11T06:30:00.000Z"
   }
+]
+`;
+
+exports[`map recorded hyperliquid l2 updates, which remove levels by their position in the book 1`] = `
+[
+  [],
+  [
+    {
+      "type": "book_change",
+      "symbol": "XYZ:LRCX",
+      "exchange": "hyperliquid",
+      "isSnapshot": false,
+      "bids": [
+        {
+          "price": 186.09,
+          "amount": 0
+        },
+        {
+          "price": 186.11,
+          "amount": 0
+        },
+        {
+          "price": 189.26,
+          "amount": 5.28
+        },
+        {
+          "price": 189.2,
+          "amount": 5.29
+        }
+      ],
+      "asks": [
+        {
+          "price": 189.77,
+          "amount": 0
+        },
+        {
+          "price": 189.82,
+          "amount": 0
+        },
+        {
+          "price": 189.94,
+          "amount": 0
+        },
+        {
+          "price": 192.72,
+          "amount": 8.44
+        },
+        {
+          "price": 193.58,
+          "amount": 7
+        },
+        {
+          "price": 193.65,
+          "amount": 16.8
+        }
+      ],
+      "timestamp": "2026-12-08T00:00:03.691Z",
+      "localTimestamp": "2026-12-14T00:00:00.000Z"
+    }
+  ],
+  [
+    {
+      "type": "book_change",
+      "symbol": "XYZ:LRCX",
+      "exchange": "hyperliquid",
+      "isSnapshot": false,
+      "bids": [
+        {
+          "price": 186.9,
+          "amount": 0
+        },
+        {
+          "price": 189.3,
+          "amount": 7.01
+        },
+        {
+          "price": 189.23,
+          "amount": 5.28
+        },
+        {
+          "price": 189.22,
+          "amount": 58.58
+        }
+      ],
+      "asks": [
+        {
+          "price": 193.58,
+          "amount": 0
+        },
+        {
+          "price": 193.65,
+          "amount": 0
+        },
+        {
+          "price": 189.72,
+          "amount": 9.65
+        },
+        {
+          "price": 189.75,
+          "amount": 14.88
+        },
+        {
+          "price": 189.86,
+          "amount": 5.27
+        }
+      ],
+      "timestamp": "2026-12-08T00:00:04.208Z",
+      "localTimestamp": "2026-12-14T00:00:00.000Z"
+    }
+  ]
 ]
 `;
 
@@ -17050,4 +17206,64 @@ exports[`mappers > map upbit messages 3`] = `
     "localTimestamp": "2021-03-02T23:59:59.000Z"
   }
 ]
+`;
+
+exports[`phemex requests spot, coin-margined and linear perpetual symbols on their own channels 1`] = `
+{
+  "sBTCUSDT": [
+    "trades sBTCUSDT",
+    "book sBTCUSDT",
+    "market24h sBTCUSDT"
+  ],
+  "SBTCUSDT": [
+    "trades sBTCUSDT",
+    "book sBTCUSDT",
+    "market24h sBTCUSDT"
+  ],
+  "SONYUSDT": [
+    "trades_p SONYUSDT",
+    "orderbook_p SONYUSDT",
+    "perp_market24h_pack_p SONYUSDT"
+  ],
+  "SNXXUSDT": [
+    "trades_p SNXXUSDT",
+    "orderbook_p SNXXUSDT",
+    "perp_market24h_pack_p SNXXUSDT"
+  ],
+  "BTCUSDC": [
+    "trades_p BTCUSDC",
+    "orderbook_p BTCUSDC",
+    "perp_market24h_pack_p BTCUSDC"
+  ],
+  "BTCUSD": [
+    "trades BTCUSD",
+    "book BTCUSD",
+    "market24h BTCUSD"
+  ],
+  "cADAUSD": [
+    "trades cADAUSD",
+    "book cADAUSD",
+    "market24h cADAUSD"
+  ],
+  "CADAUSD": [
+    "trades cADAUSD",
+    "book cADAUSD",
+    "market24h cADAUSD"
+  ],
+  "u1000BONKUSDT": [
+    "trades_p u1000BONKUSDT",
+    "orderbook_p u1000BONKUSDT",
+    "perp_market24h_pack_p u1000BONKUSDT"
+  ],
+  "SIRENPUSD": [
+    "trades_p SIRENPUSD",
+    "orderbook_p SIRENPUSD",
+    "perp_market24h_pack_p SIRENPUSD"
+  ],
+  "OPUSD": [
+    "trades OPUSD",
+    "book OPUSD",
+    "market24h OPUSD"
+  ]
+}
 `;

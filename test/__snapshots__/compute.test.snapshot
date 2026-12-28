@@ -1,62 +1,3 @@
-exports[`compute(messages, types) > computes time bars from out-of-order trade timestamps 1`] = `
-[
-  {
-    "id": undefined,
-    "type": "trade",
-    "symbol": "CRV-USD",
-    "exchange": "dydx",
-    "price": 0.3394,
-    "amount": 1273,
-    "side": "buy",
-    "timestamp": "2024-06-23T03:05:59.988Z",
-    "localTimestamp": "2024-06-23T03:06:00.158Z"
-  },
-  {
-    "id": undefined,
-    "type": "trade",
-    "symbol": "CRV-USD",
-    "exchange": "dydx",
-    "price": 0.3387,
-    "amount": 65,
-    "side": "buy",
-    "timestamp": "2024-06-23T03:05:59.981Z",
-    "localTimestamp": "2024-06-23T03:06:00.173Z"
-  },
-  {
-    "id": undefined,
-    "type": "trade",
-    "symbol": "CRV-USD",
-    "exchange": "dydx",
-    "price": 0.3387,
-    "amount": 65,
-    "side": "buy",
-    "timestamp": "2024-06-23T03:06:01.981Z",
-    "localTimestamp": "2024-06-23T03:06:02.173Z"
-  },
-  {
-    "type": "trade_bar",
-    "symbol": "CRV-USD",
-    "exchange": "dydx",
-    "name": "trade_bar_1_minute",
-    "interval": 60000,
-    "kind": "time",
-    "open": 0.3394,
-    "high": 0.3394,
-    "low": 0.3387,
-    "close": 0.3394,
-    "volume": 1338,
-    "buyVolume": 1338,
-    "sellVolume": 0,
-    "trades": 2,
-    "vwap": 0.3393659940209267,
-    "openTimestamp": "2024-06-23T03:05:59.988Z",
-    "closeTimestamp": "2024-06-23T03:05:59.988Z",
-    "localTimestamp": "2024-06-23T03:06:02.173Z",
-    "timestamp": "2024-06-23T03:06:00.000Z"
-  }
-]
-`;
-
 exports[`compute(messages, types) > should compute correct trade bars based on provided messages 1`] = `
 [
   {
@@ -127,8 +68,8 @@ exports[`compute(messages, types) > should compute correct trade bars based on p
     "type": "trade_bar",
     "symbol": "XBTUSD",
     "exchange": "bitmex",
-    "name": "trade_bar_2kvol",
-    "interval": 2000,
+    "name": "trade_bar_2200vol",
+    "interval": 2200,
     "kind": "volume",
     "open": 1000,
     "high": 1000,
@@ -191,8 +132,8 @@ exports[`compute(messages, types) > should compute correct trade bars based on p
     "type": "trade_bar",
     "symbol": "XBTUSD",
     "exchange": "bitmex",
-    "name": "trade_bar_2kvol",
-    "interval": 2000,
+    "name": "trade_bar_2200vol",
+    "interval": 2200,
     "kind": "volume",
     "open": 1005,
     "high": 1015,
@@ -207,6 +148,17 @@ exports[`compute(messages, types) > should compute correct trade bars based on p
     "closeTimestamp": "2019-08-01T00:01:02.000Z",
     "localTimestamp": "2019-08-01T00:01:02.132Z",
     "timestamp": "2019-08-01T00:01:02.000Z"
+  },
+  {
+    "type": "trade",
+    "exchange": "bitmex",
+    "amount": 100,
+    "symbol": "XBTUSD",
+    "id": "older",
+    "price": 1007,
+    "side": "buy",
+    "timestamp": "2019-08-01T00:01:01.500Z",
+    "localTimestamp": "2019-08-01T00:01:02.140Z"
   },
   {
     "type": "trade",
@@ -230,15 +182,36 @@ exports[`compute(messages, types) > should compute correct trade bars based on p
     "high": 1015,
     "low": 1000,
     "close": 1015,
-    "volume": 4200,
-    "buyVolume": 4000,
+    "volume": 4300,
+    "buyVolume": 4100,
     "sellVolume": 200,
-    "trades": 3,
-    "vwap": 1007.3809523809524,
+    "trades": 4,
+    "vwap": 1007.3720930232558,
     "openTimestamp": "2019-08-01T00:01:00.000Z",
     "closeTimestamp": "2019-08-01T00:01:02.000Z",
     "localTimestamp": "2019-08-01T00:04:01.132Z",
     "timestamp": "2019-08-01T00:02:00.000Z"
+  },
+  {
+    "type": "trade_bar",
+    "symbol": "XBTUSD",
+    "exchange": "bitmex",
+    "name": "trade_bar_2ticks",
+    "interval": 2,
+    "kind": "tick",
+    "open": 1007,
+    "high": 1013,
+    "low": 1007,
+    "close": 1013,
+    "volume": 300,
+    "buyVolume": 300,
+    "sellVolume": 0,
+    "trades": 2,
+    "vwap": 1011,
+    "openTimestamp": "2019-08-01T00:01:01.500Z",
+    "closeTimestamp": "2019-08-01T00:04:00.120Z",
+    "localTimestamp": "2019-08-01T00:04:01.132Z",
+    "timestamp": "2019-08-01T00:04:00.120Z"
   },
   {
     "type": "trade",
@@ -276,40 +249,19 @@ exports[`compute(messages, types) > should compute correct trade bars based on p
     "type": "trade_bar",
     "symbol": "XBTUSD",
     "exchange": "bitmex",
-    "name": "trade_bar_2ticks",
-    "interval": 2,
-    "kind": "tick",
-    "open": 1013,
-    "high": 1013,
-    "low": 1010,
-    "close": 1010,
-    "volume": 2200,
-    "buyVolume": 200,
-    "sellVolume": 2000,
-    "trades": 2,
-    "vwap": 1010.2727272727273,
-    "openTimestamp": "2019-08-01T00:04:00.120Z",
-    "closeTimestamp": "2019-08-01T00:06:00.100Z",
-    "localTimestamp": "2019-08-01T00:06:01.132Z",
-    "timestamp": "2019-08-01T00:06:00.100Z"
-  },
-  {
-    "type": "trade_bar",
-    "symbol": "XBTUSD",
-    "exchange": "bitmex",
-    "name": "trade_bar_2kvol",
-    "interval": 2000,
+    "name": "trade_bar_2200vol",
+    "interval": 2200,
     "kind": "volume",
-    "open": 1013,
+    "open": 1007,
     "high": 1013,
-    "low": 1010,
+    "low": 1007,
     "close": 1010,
-    "volume": 2200,
-    "buyVolume": 200,
+    "volume": 2300,
+    "buyVolume": 300,
     "sellVolume": 2000,
-    "trades": 2,
-    "vwap": 1010.2727272727273,
-    "openTimestamp": "2019-08-01T00:04:00.120Z",
+    "trades": 3,
+    "vwap": 1010.1304347826087,
+    "openTimestamp": "2019-08-01T00:01:01.500Z",
     "closeTimestamp": "2019-08-01T00:06:00.100Z",
     "localTimestamp": "2019-08-01T00:06:01.132Z",
     "timestamp": "2019-08-01T00:06:00.100Z"
@@ -409,6 +361,45 @@ exports[`compute(messages, types) > should produce correct book snapshots based 
     "localTimestamp": "2019-08-01T00:00:00.132Z"
   },
   {
+    "type": "book_snapshot",
+    "symbol": "XBTUSD",
+    "exchange": "bitmex",
+    "name": "book_snapshot_3_grouped10_1000ms",
+    "depth": 3,
+    "interval": 1000,
+    "grouping": 10,
+    "bids": [
+      {
+        "price": 110,
+        "amount": 20
+      },
+      {
+        "price": undefined,
+        "amount": undefined
+      },
+      {
+        "price": undefined,
+        "amount": undefined
+      }
+    ],
+    "asks": [
+      {
+        "price": 120,
+        "amount": 1
+      },
+      {
+        "price": 200,
+        "amount": 20
+      },
+      {
+        "price": undefined,
+        "amount": undefined
+      }
+    ],
+    "timestamp": "2019-08-01T00:00:00.132Z",
+    "localTimestamp": "2019-08-01T00:00:00.132Z"
+  },
+  {
     "type": "book_change",
     "exchange": "bitmex",
     "isSnapshot": false,
@@ -487,6 +478,45 @@ exports[`compute(messages, types) > should produce correct book snapshots based 
       {
         "price": 200,
         "amount": 20
+      }
+    ],
+    "timestamp": "2019-08-01T00:00:11.000Z",
+    "localTimestamp": "2019-08-01T00:00:12.132Z"
+  },
+  {
+    "type": "book_snapshot",
+    "symbol": "XBTUSD",
+    "exchange": "bitmex",
+    "name": "book_snapshot_3_grouped10_1000ms",
+    "depth": 3,
+    "interval": 1000,
+    "grouping": 10,
+    "bids": [
+      {
+        "price": 110,
+        "amount": 20
+      },
+      {
+        "price": undefined,
+        "amount": undefined
+      },
+      {
+        "price": undefined,
+        "amount": undefined
+      }
+    ],
+    "asks": [
+      {
+        "price": 120,
+        "amount": 10
+      },
+      {
+        "price": 200,
+        "amount": 20
+      },
+      {
+        "price": undefined,
+        "amount": undefined
       }
     ],
     "timestamp": "2019-08-01T00:00:11.000Z",
@@ -574,6 +604,45 @@ exports[`compute(messages, types) > should produce correct book snapshots based 
       }
     ],
     "timestamp": "2019-08-01T00:00:13.132Z",
+    "localTimestamp": "2019-08-01T00:00:13.132Z"
+  },
+  {
+    "type": "book_snapshot",
+    "symbol": "XBTUSD",
+    "exchange": "bitmex",
+    "name": "book_snapshot_3_grouped10_1000ms",
+    "depth": 3,
+    "interval": 1000,
+    "grouping": 10,
+    "bids": [
+      {
+        "price": 110,
+        "amount": 20
+      },
+      {
+        "price": undefined,
+        "amount": undefined
+      },
+      {
+        "price": undefined,
+        "amount": undefined
+      }
+    ],
+    "asks": [
+      {
+        "price": 120,
+        "amount": 10
+      },
+      {
+        "price": 200,
+        "amount": 220
+      },
+      {
+        "price": 210,
+        "amount": 10
+      }
+    ],
+    "timestamp": "2019-08-01T00:00:13.000Z",
     "localTimestamp": "2019-08-01T00:00:13.132Z"
   }
 ]

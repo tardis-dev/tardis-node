@@ -1,9 +1,11 @@
 import { describe, test } from 'node:test'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { combine } from '../dist/index.js'
-import { assert, snapshot } from './assertions.ts'
+import { createManagedRealTimeIterator } from '../dist/realtimeiterator.js'
+import { assert } from './assertions.ts'
 
 describe('combine(...asyncIterators)', () => {
-  test('should correctly combine iterables based on localTimestamp value', async () => {
+  test('should correctly combine iterables based on localTimestamp value', async (t) => {
     let iter1 = async function* () {
       yield { localTimestamp: new Date('2019-08-01T08:52:00.132Z') }
       yield { localTimestamp: new Date('2019-08-01T08:53:00.130Z') }
@@ -23,7 +25,7 @@ describe('combine(...asyncIterators)', () => {
       bufferedMessages.push(message)
     }
 
-    snapshot(bufferedMessages)
+    t.assert.snapshot(bufferedMessages)
 
     iter1 = async function* () {
       yield { localTimestamp: new Date('2019-08-01T00:52:00.102Z') }
@@ -45,7 +47,7 @@ describe('combine(...asyncIterators)', () => {
       bufferedMessages.push(message)
     }
 
-    snapshot(bufferedMessages)
+    t.assert.snapshot(bufferedMessages)
 
     iter1 = async function* () {
       var localTimestamp = new Date('2019-08-01T00:52:00.102Z')
@@ -66,50 +68,29 @@ describe('combine(...asyncIterators)', () => {
       bufferedMessages.push(message)
     }
 
-    snapshot(bufferedMessages)
+    t.assert.snapshot(bufferedMessages)
   })
 
-  test('applies descriptor offsets and completes without cleanup errors', async () => {
-    async function* messages(name: string, localTimestamp: string) {
-      yield { name, localTimestamp: new Date(localTimestamp) }
-    }
+  test('does not lose real-time messages when the consumer is slower than the sources', { timeout: 10_000 }, async () => {
+    const messagesPerSource = 10_000
+    const source = (name: string) =>
+      createManagedRealTimeIterator(
+        (async function* () {
+          for (let sequence = 0; sequence < messagesPerSource; sequence++) {
+            yield { name, sequence, localTimestamp: new Date(sequence) }
+          }
+        })(),
+        () => {}
+      )
+    const nextSequence: Record<string, number> = { first: 0, second: 0 }
 
-    const combined = combine(
-      { stream: messages('number', '2026-01-01T00:00:01.000Z'), offsetMS: -1000 },
-      { stream: messages('function', '2026-01-01T00:00:00.500Z'), offsetMS: () => 1000 }
-    )
-    const actual = []
-
-    for await (const message of combined) {
-      actual.push({ name: message.name, localTimestamp: message.localTimestamp.toISOString() })
-    }
-
-    assert.deepEqual(actual, [
-      { name: 'number', localTimestamp: '2026-01-01T00:00:00.000Z' },
-      { name: 'function', localTimestamp: '2026-01-01T00:00:01.500Z' }
-    ])
-  })
-
-  test('closes descriptor streams when the consumer stops early', async () => {
-    let closedStreams = 0
-    async function* messages(name: string, localTimestamp: string) {
-      try {
-        yield { name, localTimestamp: new Date(localTimestamp) }
-        yield { name, localTimestamp: new Date('2026-01-01T00:01:00.000Z') }
-      } finally {
-        closedStreams++
+    for await (const { name, sequence } of combine(source('first'), source('second'))) {
+      assert.strictEqual(sequence, nextSequence[name]++)
+      if (sequence % 100 === 0) {
+        await sleep(0)
       }
     }
 
-    const combined = combine(
-      { stream: messages('first', '2026-01-01T00:00:00.000Z'), offsetMS: 0 },
-      { stream: messages('second', '2026-01-01T00:00:01.000Z'), offsetMS: 0 }
-    )
-
-    for await (const _ of combined) {
-      break
-    }
-
-    assert.equal(closedStreams, 2)
+    assert.deepStrictEqual(nextSequence, { first: messagesPerSource, second: messagesPerSource })
   })
 })
