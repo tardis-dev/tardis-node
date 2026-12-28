@@ -210,10 +210,13 @@ test('tickers are sent again with all their values after a disconnect of their o
     const disconnect = (symbol: string) => ({ tardisType: 'disconnect', scope: [{ channels: [channel], symbols: [symbol] }] })
     feed = messageLines(...messages, disconnect('OTHER'), ...messages, disconnect(symbol), ...messages)
     const tickers = await Array.fromAsync(replayNormalized({ ...normalizedOptions(), exchange }, normalizeDerivativeTickers))
-    const [before, repeated, ...rest] = tickers.slice(messages.length - 1)
-    assert.strictEqual(repeated.localTimestamp.getUTCSeconds(), 2 * messages.length + 2)
-    const { timestamp, localTimestamp } = before
-    assert.deepStrictEqual([{ ...repeated, timestamp, localTimestamp }, ...rest], [before])
+    const [before, ...repeated] = tickers.slice(messages.length - 1)
+    assert.deepStrictEqual(
+      repeated.map((ticker) => ticker.localTimestamp.getUTCSeconds()),
+      [2 * messages.length + 2]
+    )
+    const withoutTimes = (ticker: object) => ({ ...ticker, timestamp: undefined, localTimestamp: undefined })
+    assert.deepStrictEqual(withoutTimes(repeated[0]), withoutTimes(before))
   }
 })
 
