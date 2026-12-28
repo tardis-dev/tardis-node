@@ -6389,6 +6389,33 @@ describe('mappers', () => {
             volume_by_product: 37853.5120461
           }
         }
+      },
+      // ETH_USD with no sell orders on 2024-03-01, sent as price 0 and size 0
+      {
+        jsonrpc: '2.0',
+        method: 'channelMessage',
+        params: {
+          channel: 'lightning_ticker_ETH_USD',
+          message: {
+            product_code: 'ETH_USD',
+            state: 'RUNNING',
+            timestamp: '2024-03-01T00:17:28.8402899Z',
+            tick_id: 2686572,
+            best_bid: 3340.13,
+            best_ask: 0,
+            best_bid_size: 0.1221158,
+            best_ask_size: 0,
+            total_bid_depth: 11.7210263,
+            total_ask_depth: 0,
+            market_bid_size: 0,
+            market_ask_size: 0,
+            ltp: 3366.68,
+            volume: 224.441136,
+            volume_by_product: 224.441136,
+            preopen_end: null,
+            circuit_break_end: null
+          }
+        }
       }
     ]
 
@@ -14513,6 +14540,10 @@ test('map bullish derivative ticker messages', () => {
     }
     snapshot(mappedMessages)
   }
+
+  // A Spot pair has no index price to ask for
+  snapshot(mapper.getFilters(['BTCUSDC']))
+  snapshot(mapper.getFilters(['BTCUSDC', 'BTC-USDC-PERP']))
 })
 
 test('map bullish option summary messages', () => {
@@ -14721,6 +14752,10 @@ test('map bullish option summary messages', () => {
     }
     snapshot(mappedMessages)
   }
+
+  // A Spot pair has no index price to ask for
+  snapshot(mapper.getFilters(['BTCUSDC']))
+  snapshot(mapper.getFilters(['BTCUSDC', 'BTC-USDC-20260425-70000-C']))
 })
 
 test('map lighter trade messages', () => {
@@ -17490,4 +17525,94 @@ test('map MEXC Futures Protobuf tickers carries funding state and preserves zero
     ),
     []
   )
+})
+
+test('map recorded hyperliquid l2 updates, which remove levels by their position in the book', () => {
+  // Consecutive xyz:LRCX messages from the Tokyo recorder minute 2026-12-08 00:00 UTC.
+  const recordedLines = [
+    `2026-12-08T00:00:03.7427293Z {"channel":"l2","data":{"s":{"coin":"xyz:LRCX","time":1796688003183,"levels":[[{"px":"189.4","sz":"0.07","n":1},{"px":"189.3","sz":"5.28","n":1},{"px":"189.29","sz":"0.07","n":1},{"px":"189.25","sz":"1.73","n":1},{"px":"189.22","sz":"9.66","n":1},{"px":"189.21","sz":"9.53","n":1},{"px":"189.19","sz":"26.42","n":1},{"px":"189.05","sz":"26.44","n":1},{"px":"188.98","sz":"0.1","n":1},{"px":"188.87","sz":"26.47","n":1},{"px":"188.77","sz":"1.61","n":1},{"px":"188.56","sz":"26.51","n":1},{"px":"188.24","sz":"527.15","n":1},{"px":"188.19","sz":"26.56","n":1},{"px":"188.0","sz":"15.79","n":1},{"px":"187.3","sz":"8.68","n":1},{"px":"187.2","sz":"0.12","n":1},{"px":"186.9","sz":"0.69","n":1},{"px":"186.11","sz":"15.79","n":1},{"px":"186.09","sz":"17.48","n":1}],[{"px":"189.71","sz":"7.0","n":2},{"px":"189.74","sz":"5.27","n":1},{"px":"189.75","sz":"5.34","n":2},{"px":"189.77","sz":"9.55","n":1},{"px":"189.82","sz":"9.64","n":1},{"px":"189.84","sz":"0.07","n":1},{"px":"189.87","sz":"7.8","n":1},{"px":"189.94","sz":"6.01","n":1},{"px":"189.97","sz":"26.31","n":1},{"px":"190.0","sz":"0.12","n":1},{"px":"190.21","sz":"26.28","n":1},{"px":"190.36","sz":"0.09","n":1},{"px":"190.5","sz":"0.1","n":1},{"px":"190.57","sz":"26.23","n":1},{"px":"190.61","sz":"1.59","n":1},{"px":"190.65","sz":"26.22","n":1},{"px":"190.92","sz":"523.77","n":1},{"px":"190.93","sz":"26.18","n":1},{"px":"191.81","sz":"15.79","n":1},{"px":"192.4","sz":"0.07","n":1}]]}}}`,
+    `2026-12-08T00:00:03.8478267Z {"channel":"l2","data":{"u":{"c":"xyz:LRCX","t":1796688003183,"l":[[{"p":"189.21","s":"9.53"},{"p":"186.09","s":"17.48"}],[{"p":"192.4","s":"0.07"}]],"r":[[6,3],[5]]}}}`,
+    `2026-12-08T00:00:04.0754511Z {"channel":"l2","data":{"u":{"c":"xyz:LRCX","t":1796688003691,"l":[[{"p":"189.26","s":"5.28"},{"p":"189.2","s":"5.29"}],[{"p":"192.72","s":"8.44"},{"p":"193.58","s":"7.0"},{"p":"193.65","s":"16.8"}]],"r":[[19,18],[3,4,7]]}}}`,
+    `2026-12-08T00:00:04.6458768Z {"channel":"l2","data":{"u":{"c":"xyz:LRCX","t":1796688004208,"l":[[{"p":"189.3","s":"7.01"},{"p":"189.23","s":"5.28"},{"p":"189.22","s":"58.58"}],[{"p":"189.72","s":"9.65"},{"p":"189.75","s":"14.88"},{"p":"189.86","s":"5.27"}]],"r":[[19],[18,19]]}}}`
+  ]
+  const localTimestamp = new Date('2026-12-14T00:00:00.000Z')
+  const mapper = createMapper('hyperliquid', localTimestamp)
+  const [[book], ...updates] = recordedLines.map((line) => mapper.map(JSON.parse(line.slice(line.indexOf(' ') + 1)), localTimestamp))
+  assert.deepStrictEqual([book.symbol, book.isSnapshot, book.bids.length, book.asks.length], ['XYZ:LRCX', true, 20, 20])
+  snapshot(updates)
+})
+
+test('map backpack depth updates received before the snapshot into the snapshot', () => {
+  const localTimestamp = new Date('2026-10-30T14:16:14Z')
+  const mapper = createMapper('backpack')
+  const depth = (U: number, u: number, b: string[][], a: string[][]) => ({
+    stream: 'depth.MU.US_USDC_PERP',
+    data: { s: 'MU.US_USDC_PERP', U, u, E: 1793369773514033 + u, a, b }
+  })
+  const messages = [
+    depth(99, 100, [], [['101', '9']]),
+    // Recorded REST snapshots drop trailing zeros ("99") while depth keeps them ("99.00").
+    depth(101, 102, [['99.00', '0.000']], [['101.00', '5']]),
+    {
+      stream: 'depthSnapshot.MU.US_USDC_PERP',
+      generated: true,
+      data: {
+        asks: [['101', '3']],
+        bids: [
+          ['99', '1'],
+          ['98', '2']
+        ],
+        lastUpdateId: '100',
+        timestamp: 1793369773514033
+      }
+    },
+    depth(103, 103, [['98.00', '4']], [])
+  ]
+  snapshot(messages.map((message) => mapper.map(message, localTimestamp)))
+})
+
+test('map bingx negative residue of a cleared level to zero', () => {
+  // Recorded update of 2026-12-01 03:00.
+  const data = { action: 'update', lastUpdateId: 100, bids: {}, asks: { '0.000001394': '-0.0000000260770320892334' } }
+  const message = { code: 0, timestamp: 1796094000456, dataType: 'CAT-USDT@incrDepth', data }
+  const [bookChange] = createMapper('bingx').map(message, new Date('2026-12-01T03:00:00.500Z'))
+  assert.deepStrictEqual(bookChange.asks, [{ price: 0.000001394, amount: 0 }])
+})
+
+test('phemex requests spot, coin-margined and linear perpetual symbols on their own channels', () => {
+  // Names of perpetuals can start like a spot symbol (s) or a scaled one (c, u100).
+  const symbols = [
+    'sBTCUSDT',
+    'SBTCUSDT',
+    'SONYUSDT',
+    'SNXXUSDT',
+    'BTCUSDC',
+    'BTCUSD',
+    'cADAUSD',
+    'CADAUSD',
+    'u1000BONKUSDT',
+    'SIRENPUSD',
+    'OPUSD'
+  ]
+  const localTimestamp = new Date('2026-09-25')
+  snapshot(
+    Object.fromEntries(
+      symbols.map((symbol) => [
+        symbol,
+        [normalizeTrades, normalizeBookChanges, normalizeDerivativeTickers]
+          .flatMap((normalize) => normalize('phemex', localTimestamp).getFilters([symbol]))
+          .map((filter) => `${filter.channel} ${filter.symbols}`)
+      ])
+    )
+  )
+})
+
+test('map deribit negative prices only for combinations of instruments', () => {
+  const mapper = createMapper('deribit')
+  const markPrices = ['SOL_USDC-RRITM-26MAR27-64_76', 'SOL_USDC-26MAR27'].map((instrument_name) => {
+    const data = { instrument_name, mark_price: -12.1675, combo_state: 'active', index_price: 70, timestamp: 1795996800000 }
+    const messages = mapper.map({ params: { channel: `ticker.${instrument_name}.raw`, data } }, new Date('2026-11-30T00:00:00.000Z'))
+    return messages.find((message) => message.type === 'derivative_ticker').markPrice
+  })
+  assert.deepStrictEqual(markPrices, [-12.1675, undefined])
 })

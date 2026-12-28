@@ -32,6 +32,19 @@ describe('uniqueTradesOnly', () => {
     assert.deepStrictEqual(unique, [...fills, otherExchange])
     assert.deepStrictEqual(duplicates, sentAgain)
   })
+
+  test('remembers only the last trades of the window', () => {
+    const trades = Array.from({ length: 64 }, (_, i) => ({ ...fills[0], id: String(i) }))
+    const [a, b, c] = trades.slice(-3)
+
+    assert.deepStrictEqual([...trades, b, a, b, c].filter(uniqueTradesOnly({ maxWindow: 2 })), [...trades, a, c])
+  })
+
+  test('skips stale trades', () => {
+    const stale = { ...fills[0], localTimestamp: new Date('2023-10-01T12:03:01.000Z') }
+
+    assert.deepStrictEqual([stale, fills[1]].filter(uniqueTradesOnly({ skipStaleOlderThanSeconds: 180 })), [fills[1]])
+  })
 })
 
 describe('uniqueLiquidationsOnly', () => {

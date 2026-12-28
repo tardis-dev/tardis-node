@@ -249,12 +249,6 @@ type PoloniexTrade = ['t', string, 1 | 0, string, string, number]
 
 type PoloniexPriceAggreatedMessage = [number, number, (PoloniexBookSnapshot | PoloniexBookUpdate | PoloniexTrade)[], string?]
 
-type PoloniexV2SubscribeMessage = {
-  event: 'subscribe'
-  channel: 'trades'
-  symbols: string[]
-}
-
 type PoloniexV2TradesMessage = {
   channel: 'trades'
   data: [

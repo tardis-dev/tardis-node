@@ -1,4 +1,4 @@
-import { parseμs, resetSymbolState, upperCaseSymbols } from '../handy.ts'
+import { asQuoteSideOrUndefined, parseμs, resetSymbolState, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, Trade } from '../types.ts'
 import { Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -127,16 +127,20 @@ const bitflyerBookTickerMapper: Mapper<'bitflyer', BookTicker> = {
     const timestamp = new Date(bitflyerTicker.timestamp)
     timestamp.μs = parseμs(bitflyerTicker.timestamp)
 
+    // A side with no orders is sent as price 0 and size 0
+    const ask = asQuoteSideOrUndefined(bitflyerTicker.best_ask, bitflyerTicker.best_ask_size)
+    const bid = asQuoteSideOrUndefined(bitflyerTicker.best_bid, bitflyerTicker.best_bid_size)
+
     const ticker: BookTicker = {
       type: 'book_ticker',
       symbol,
       exchange: 'bitflyer',
 
-      askAmount: bitflyerTicker.best_ask_size,
-      askPrice: bitflyerTicker.best_ask,
+      askAmount: ask?.amount,
+      askPrice: ask?.price,
 
-      bidPrice: bitflyerTicker.best_bid,
-      bidAmount: bitflyerTicker.best_bid_size,
+      bidPrice: bid?.price,
+      bidAmount: bid?.amount,
       timestamp,
       localTimestamp: localTimestamp
     }

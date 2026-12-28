@@ -15,9 +15,10 @@ npm run check-format # prettier check
 The suite is a small core, not coverage. A test belongs in it only if a silent break would lose, reorder or corrupt market data, leak an API key, or break a documented promise to customers.
 
 - `test/mappers.test.ts` maps real messages of every exchange and compares the output with a snapshot. When a mapper starts to handle a new exchange, message format or channel, add real messages that reach the new code, run the full `npm run test:update-snapshots` and check the snapshot diff against the raw messages.
+- `test/exchange-feeds.test.ts` covers the real-time feeds in one place: a snapshot of the address and subscription messages of every exchange, and a table with a missing update for every feed that checks sequence numbers. When a feed changes, check the snapshot diff; when a feed gets a sequence check, add a row to the table.
 - `test/mapper-switches.test.ts` checks which channel is requested on each side of a switch date.
 - Do not add other tests by default, not even for a new feature or bug fix. Prove the change on real or recorded data as described in [Validation](#validation) and put the evidence in the PR.
-- Add another test only when it meets the rule above and no existing test covers the case. Extend an existing test when one fits, go through the public API, and see the test fail with the code broken on purpose before keeping it. Do not add tests that simulate one exchange's real-time feed.
+- Add another test only when it meets the rule above and no existing test covers the case. Extend an existing test when one fits, go through the public API, and see the test fail with the code broken on purpose before keeping it. Do not add a test file for one exchange's real-time feed.
 - One test replays a short fixed range from the public Tardis API, so the suite needs network access.
 
 ## Editing Rules

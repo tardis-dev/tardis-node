@@ -14,6 +14,8 @@ const createBookChange = (bids: BookChange['bids'], asks: BookChange['asks'], is
   symbol: 'XBTUSD'
 })
 
+const prices = (levels: { price?: number }[]) => levels.map(({ price }) => price)
+
 describe('compute(messages, types)', () => {
   test('should compute correct trade bars based on provided messages', async (t) => {
     let tradesMessages = async function* (): AsyncIterableIterator<Trade> {
@@ -205,6 +207,29 @@ describe('compute(messages, types)', () => {
     }
 
     t.assert.snapshot(bufferedMessages)
+  })
+
+  test('clears grouped levels when a book side shrinks', async () => {
+    const levels = (amounts: number[]) => amounts.map((amount, i) => ({ price: 100.9 - i, amount }))
+    const messages = async function* (): AsyncIterableIterator<BookChange> {
+      yield createBookChange(levels([1, 2, 3]), [{ price: 101.1, amount: 4 }], true)
+      yield createBookChange(levels([1, 0, 0]), [{ price: 101.1, amount: 0 }])
+    }
+    const snapshots = await Array.fromAsync(compute(messages(), computeBookSnapshots({ depth: 3, grouping: 1, interval: 0 })))
+
+    assert.deepStrictEqual(
+      snapshots.flatMap((message) => (message.type === 'book_snapshot' ? [[message.bids, message.asks].map(prices)] : [])),
+      [
+        [
+          [100, 99, 98],
+          [102, undefined, undefined]
+        ],
+        [
+          [100, undefined, undefined],
+          [undefined, undefined, undefined]
+        ]
+      ]
+    )
   })
 
   test('groups negative and decimal boundary prices outward without -0', async () => {

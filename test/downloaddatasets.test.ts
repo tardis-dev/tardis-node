@@ -122,6 +122,29 @@ describe('downloadDatasets in byte ranges', () => {
     }
   })
 
+  test('with verifyMd5, keeps a dataset whose storage ETag is multipart and not a file MD5, and skips it when it exists', async () => {
+    let requests = 0
+    const api = await listen((request, response) => {
+      requests++
+      sendRange(request, response, Buffer.from('dataset'), { etag: '"0123456789abcdef0123456789abcdef-3"' })
+    })
+    const downloadDir = createTempDir()
+
+    try {
+      init({ datasetsEndpoint: `${api.url}/v1` })
+      const options = { ...DATASET, symbols: ['BTC/USD'], downloadDir, verifyMd5: true, skipIfExists: true }
+      await downloadDatasets(options)
+      await downloadDatasets(options)
+
+      assert.strictEqual(requests, 1)
+      assert.strictEqual(readFileSync(path.join(downloadDir, 'deribit_trades_2024-01-01_BTC-USD.csv.gz'), 'utf8'), 'dataset')
+    } finally {
+      init()
+      rmSync(downloadDir, { force: true, recursive: true })
+      await api.close()
+    }
+  })
+
   for (const [change, exportedAgainSize] of [
     ['larger', 2 * RANGE_SIZE + 2000],
     ['smaller', RANGE_SIZE + 1000],

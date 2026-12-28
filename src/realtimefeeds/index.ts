@@ -2,14 +2,7 @@ import { Exchange, Filter } from '../types.ts'
 import { AsterFuturesRealTimeFeed, AsterRealTimeFeed } from './aster.ts'
 import { BingxRealTimeFeed, BingxFuturesRealTimeFeed } from './bingx.ts'
 import { BackpackRealTimeFeed } from './backpack.ts'
-import {
-  BinanceFuturesRealTimeFeed,
-  BinanceJerseyRealTimeFeed,
-  BinanceRealTimeFeed,
-  BinanceUSRealTimeFeed,
-  BinanceDeliveryRealTimeFeed
-} from './binance.ts'
-import { BinanceDexRealTimeFeed } from './binancedex.ts'
+import { BinanceFuturesRealTimeFeed, BinanceRealTimeFeed, BinanceUSRealTimeFeed, BinanceDeliveryRealTimeFeed } from './binance.ts'
 import { BitfinexRealTimeFeed } from './bitfinex.ts'
 import { BitflyerRealTimeFeed } from './bitflyer.ts'
 import { BithumbRealTimeFeed } from './bithumb.ts'
@@ -20,16 +13,9 @@ import { CoinbaseRealTimeFeed } from './coinbase.ts'
 import { CoinbaseDerivativesRealTimeFeed } from './coinbasederivatives.ts'
 import { CryptofacilitiesRealTimeFeed } from './cryptofacilities.ts'
 import { DeribitRealTimeDataFeed } from './deribit.ts'
-import { FtxRealTimeFeed, FtxUSRealTimeFeed } from './ftx.ts'
 import { GeminiRealTimeFeed } from './gemini.ts'
 import { HitBtcRealTimeFeed } from './hitbtc.ts'
-import {
-  HuobiDMRealTimeFeed,
-  HuobiRealTimeFeed,
-  HuobiDMSwapRealTimeFeed,
-  HuobiDMLinearSwapRealTimeFeed,
-  HuobiDMOptionsRealTimeFeed
-} from './huobi.ts'
+import { HuobiDMRealTimeFeed, HuobiRealTimeFeed, HuobiDMSwapRealTimeFeed, HuobiDMLinearSwapRealTimeFeed } from './huobi.ts'
 import { KrakenRealTimeFeed } from './kraken.ts'
 import { OkexOptionsRealTimeFeed, OkexRealTimeFeed } from './okex.ts'
 import { RealTimeFeed } from './realtimefeed.ts'
@@ -38,12 +24,7 @@ import { DeltaIndiaRealTimeFeed, DeltaRealTimeFeed } from './delta.ts'
 import { GateIORealTimeFeed } from './gateio.ts'
 import { GateIOFuturesRealTimeFeed } from './gateiofutures.ts'
 import { PoloniexRealTimeFeed } from './poloniex.ts'
-import { CoinflexRealTimeFeed } from './coinflex.ts'
 import { UpbitRealTimeFeed } from './upbit.ts'
-import { DydxRealTimeFeed } from './dydx.ts'
-import { SerumRealTimeFeed } from './serum.ts'
-import { StarAtlasRealTimeFeed } from './staratlas.ts'
-import { MangoRealTimeFeed } from './mango.ts'
 import { CryptoComRealTimeFeed } from './cryptocom.ts'
 import { KucoinRealTimeFeed } from './kucoin.ts'
 import { WooxRealTimeFeed } from './woox.ts'
@@ -72,9 +53,7 @@ const realTimeFeedsMap: {
   backpack: BackpackRealTimeFeed,
   'aster-futures': AsterFuturesRealTimeFeed,
   binance: BinanceRealTimeFeed,
-  'binance-jersey': BinanceJerseyRealTimeFeed,
   'binance-us': BinanceUSRealTimeFeed,
-  'binance-dex': BinanceDexRealTimeFeed,
   'binance-futures': BinanceFuturesRealTimeFeed,
   'binance-delivery': BinanceDeliveryRealTimeFeed,
   bitfinex: BitfinexRealTimeFeed,
@@ -87,8 +66,6 @@ const realTimeFeedsMap: {
   'coinbase-derivatives': CoinbaseDerivativesRealTimeFeed,
   cryptofacilities: CryptofacilitiesRealTimeFeed,
   deribit: DeribitRealTimeDataFeed,
-  ftx: FtxRealTimeFeed,
-  'ftx-us': FtxUSRealTimeFeed,
   gemini: GeminiRealTimeFeed,
   kraken: KrakenRealTimeFeed,
   okex: OkexRealTimeFeed,
@@ -108,13 +85,7 @@ const realTimeFeedsMap: {
   'gate-io-futures': GateIOFuturesRealTimeFeed,
   'mexc-futures': MexcFuturesRealTimeFeed,
   poloniex: PoloniexRealTimeFeed,
-  coinflex: CoinflexRealTimeFeed,
   upbit: UpbitRealTimeFeed,
-  dydx: DydxRealTimeFeed,
-  serum: SerumRealTimeFeed,
-  'star-atlas': StarAtlasRealTimeFeed,
-  'huobi-dm-options': HuobiDMOptionsRealTimeFeed,
-  mango: MangoRealTimeFeed,
   'bybit-spot': BybitSpotRealTimeDataFeed,
   'bybit-options': BybitOptionsRealTimeDataFeed,
   'crypto-com': CryptoComRealTimeFeed,
