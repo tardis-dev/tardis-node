@@ -8,6 +8,7 @@
     "allowImportingTsExtensions": true,
     "verbatimModuleSyntax": true,
     "types": ["node"],
+    "tsBuildInfoFile": "./tsconfig.tsbuildinfo",
     "noEmit": true
   },
   "include": [".", "../src/external-modules.d.ts"]

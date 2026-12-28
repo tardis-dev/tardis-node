@@ -30,6 +30,7 @@ describe('BinarySplitBatchStream', () => {
       'beta',
       'gamma'
     ])
+    assert.deepStrictEqual(await collectLines([Buffer.from('al'), Buffer.from('p'), Buffer.from('ha\nbeta\n')]), ['alpha', 'beta'])
     assert.deepStrictEqual(await collectLines([Buffer.from('alpha\n'), Buffer.from('\n'), Buffer.from('beta\n')]), ['alpha', '', 'beta'])
   })
 

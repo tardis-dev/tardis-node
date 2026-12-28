@@ -209,17 +209,11 @@ export function getFilters<T extends Exchange>(mappers: Mapper<T, any>[], symbol
     (prev, current) => {
       const matchingExisting = prev.find((c) => c.channel === current.channel)
       if (matchingExisting !== undefined) {
-        if (matchingExisting.symbols !== undefined && current.symbols) {
-          for (let symbol of current.symbols) {
-            if (matchingExisting.symbols.includes(symbol) === false) {
-              matchingExisting.symbols.push(symbol)
-            }
-          }
-        } else if (current.symbols) {
-          matchingExisting.symbols = [...current.symbols]
+        if (current.symbols) {
+          matchingExisting.symbols = [...new Set([...(matchingExisting.symbols ?? []), ...current.symbols])]
         }
       } else {
-        prev.push(current)
+        prev.push({ ...current })
       }
 
       return prev
@@ -535,7 +529,8 @@ async function openDownloadResponse(url: string, options: DownloadRequestOptions
     return { response }
   }
 
-  response.destroy()
+  // Read the redirect to its end instead of destroying it, so the next download reuses the connection.
+  response.resume()
   const sourceUrl = new URL(url)
   const redirectUrl = new URL(location, sourceUrl)
   const headers: Record<string, string> = { ...options.headers }
@@ -1074,6 +1069,8 @@ export class CircularBuffer<T> {
 
 export class CappedSet<T> {
   private _set = new Set<T>()
+  private _keys?: SetIterator<T>
+
   constructor(private readonly _maxSize: number) {}
 
   public has(value: T) {
@@ -1081,13 +1078,17 @@ export class CappedSet<T> {
   }
 
   public add(value: T) {
-    if (this._set.size >= this._maxSize) {
-      this._set.delete(this._set.keys().next().value!)
+    if (this._set.size > 0 && this._set.size >= this._maxSize) {
+      // Set iterators see later additions, so evictions can skip the deleted prefix.
+      this._keys ??= this._set.keys()
+      this._set.delete(this._keys.next().value!)
     }
     this._set.add(value)
   }
 
   public remove(value: T) {
+    // Repeated refreshes without eviction can otherwise keep old Set tables alive.
+    this._keys = undefined
     this._set.delete(value)
   }
 
