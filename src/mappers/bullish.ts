@@ -13,6 +13,17 @@ export const bullishMappers = exchangeMappers({
   }
 })
 
+function getTickerFilters(symbols: string[]) {
+  const tickers = { channel: 'V1TATickerResponse' as const, symbols }
+  // Spot pairs such as BTCUSDC have no index price, and Bullish rejects a subscription that asks for one
+  const derivatives = symbols.filter((symbol) => symbol.includes('-'))
+  if (symbols.length > 0 && derivatives.length === 0) {
+    return [tickers]
+  }
+
+  return [tickers, { channel: 'V1TAIndexPrice' as const, symbols: [...new Set(derivatives.map((symbol) => symbol.split('-')[0]))] }]
+}
+
 function getBullishOrderBookTimestamp(value: string, localTimestamp: Date) {
   const timestamp = Number(value)
   return value.length === 13 && Number.isSafeInteger(timestamp) ? new Date(timestamp) : localTimestamp
@@ -142,16 +153,7 @@ class BullishDerivativeTickerMapper implements Mapper<'bullish', DerivativeTicke
   }
 
   getFilters(symbols: string[] = []) {
-    return [
-      {
-        channel: 'V1TATickerResponse' as const,
-        symbols
-      },
-      {
-        channel: 'V1TAIndexPrice' as const,
-        symbols: [...new Set(symbols.map((symbol) => symbol.split('-')[0]))]
-      }
-    ]
+    return getTickerFilters(symbols)
   }
 
   *map(message: BullishDerivativeTickerMessage | BullishIndexPriceMessage, localTimestamp: Date): IterableIterator<DerivativeTicker> {
@@ -203,16 +205,7 @@ class BullishOptionSummaryMapper implements Mapper<'bullish', OptionSummary> {
   }
 
   getFilters(symbols: string[] = []) {
-    return [
-      {
-        channel: 'V1TATickerResponse' as const,
-        symbols
-      },
-      {
-        channel: 'V1TAIndexPrice' as const,
-        symbols: [...new Set(symbols.map((symbol) => symbol.split('-')[0]))]
-      }
-    ]
+    return getTickerFilters(symbols)
   }
 
   *map(message: BullishOptionTickerMessage | BullishIndexPriceMessage, localTimestamp: Date): IterableIterator<OptionSummary> {
