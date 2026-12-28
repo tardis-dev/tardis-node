@@ -92,7 +92,7 @@ export const okexMappers = exchangeMappers({
         until: OKCOIN_V5_API_SWITCH_DATE,
         use: () => new OkexBookChangeMapper('okcoin', { market: 'spot', useTickByTickChannel: true })
       },
-      { use: () => new OkexV5BookChangeMapper('okcoin', { allowPublicBooksChannel: true }) }
+      { use: () => new OkexV5BookChangeMapper('okcoin', 'books') }
     ]),
     bookTickers: mapper([
       { until: OKCOIN_V5_API_SWITCH_DATE, use: () => new OkexBookTickerMapper('okcoin', { market: 'spot' }) },
@@ -118,14 +118,28 @@ function okexBookChangesMapper(
   exchange: OKEX_EXCHANGES,
   { market, depthL2TbtSwitchDate }: { market: OKEX_MARKETS; depthL2TbtSwitchDate: Date }
 ) {
-  return mapper([
+  const createMapper = mapper([
     { until: depthL2TbtSwitchDate, use: () => new OkexBookChangeMapper(exchange, { market, useTickByTickChannel: false }) },
     { until: OKEX_V5_API_SWITCH_DATE, use: () => new OkexBookChangeMapper(exchange, { market, useTickByTickChannel: true }) },
-    { until: OKX_PUBLIC_BOOKS_CHANNEL_START_DATE, use: () => new OkexV5BookChangeMapper(exchange, { allowPublicBooksChannel: false }) },
-    { until: OKX_PUBLIC_BOOKS_CHANNEL_END_DATE, use: () => new OkexV5BookChangeMapper(exchange, { allowPublicBooksChannel: true }) },
-    { until: OKEX_PUBLIC_BOOKS_SWITCH_DATE, use: () => new OkexV5BookChangeMapper(exchange, { allowPublicBooksChannel: false }) },
-    { use: () => new OkexV5BookChangeMapper(exchange, { allowPublicBooksChannel: true }) }
+    { until: OKX_PUBLIC_BOOKS_CHANNEL_START_DATE, use: () => new OkexV5BookChangeMapper(exchange, 'books-l2-tbt') },
+    { until: OKX_PUBLIC_BOOKS_CHANNEL_END_DATE, use: () => new OkexV5BookChangeMapper(exchange, 'books') },
+    { until: OKEX_PUBLIC_BOOKS_SWITCH_DATE, use: () => new OkexV5BookChangeMapper(exchange, 'books-l2-tbt') },
+    { use: () => new OkexV5BookChangeMapper(exchange, 'books') }
   ])
+
+  // Credentials choose a faster channel for real-time data only. Replay must ask for the recorded one.
+  createMapper.getLatest = () => new OkexV5BookChangeMapper(exchange, getRealTimeBooksChannel())
+  return createMapper
+}
+
+function getRealTimeBooksChannel() {
+  const hasCredentials = process.env.OKX_API_KEY !== undefined
+
+  if (process.env.OKX_API_COLO !== undefined || (hasCredentials && process.env.OKX_API_VIP_5 !== undefined)) {
+    return 'books-l2-tbt'
+  }
+
+  return hasCredentials ? 'books50-l2-tbt' : 'books'
 }
 
 function okexBookTickersMapper(exchange: OKEX_EXCHANGES, { market }: { market: OKEX_MARKETS }) {
@@ -201,14 +215,10 @@ const mapV5BookLevel = (level: OkexV5BookLevel) => {
 }
 
 class OkexV5BookChangeMapper implements Mapper<OKEX_EXCHANGES, BookChange> {
-  private _channelName: string
-
   constructor(
     private readonly _exchange: Exchange,
-    { allowPublicBooksChannel }: { allowPublicBooksChannel: boolean }
-  ) {
-    this._channelName = this._getBooksChannelName(allowPublicBooksChannel)
-  }
+    private readonly _channelName: string
+  ) {}
 
   canHandle(message: any) {
     if (message.event !== undefined || message.arg === undefined) {
@@ -216,31 +226,6 @@ class OkexV5BookChangeMapper implements Mapper<OKEX_EXCHANGES, BookChange> {
     }
 
     return message.arg.channel === this._channelName
-  }
-
-  private _hasCredentials = process.env.OKX_API_KEY !== undefined
-  private _hasVip5Access = process.env.OKX_API_VIP_5 !== undefined
-  private _hasColoAccess = process.env.OKX_API_COLO !== undefined
-
-  private _getBooksChannelName(allowPublicBooksChannel: boolean) {
-    if (allowPublicBooksChannel === false) {
-      // historical data always uses books-l2-tbt
-      return 'books-l2-tbt'
-    }
-
-    if (this._hasCredentials && this._hasVip5Access) {
-      return 'books-l2-tbt'
-    }
-
-    if (this._hasColoAccess) {
-      return 'books-l2-tbt'
-    }
-
-    if (this._hasCredentials) {
-      return 'books50-l2-tbt'
-    }
-
-    return 'books'
   }
 
   getFilters(symbols: string[] = []) {
