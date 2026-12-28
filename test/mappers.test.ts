@@ -670,20 +670,33 @@ describe('mappers', () => {
     }
   })
 
-  test('Bitfinex reports a liquidation once, without the rest taken over by the system', () => {
+  test('Bitfinex reports a liquidation once, and positions the system takes over together', () => {
     const mapper = normalizeLiquidations('bitfinex-derivatives', new Date('2025-10-01T08:41:27.017Z'))
     const messages = [
       { event: 'subscribed', channel: 'status', chanId: 2461, key: 'liq:global' },
-      [2461, [['pos', 185506460, 1759308086950, null, 'tETHF0:USTF0', -43.02311672, 4162.650577073278, null, 0, 1, null, null]]],
+      // recorded order: the taken-over rest can arrive before the trigger
       [2461, [['pos', 185506460, 1759308086951, null, 'tETHF0:USTF0', -43.02311672, 4162.650577073278, null, 1, 1, null, 4239.1]]],
-      [2461, [['pos', 185506460, 1759308086966, null, 'tETHF0:USTF0', -19.30001279, 4162.6505770733, null, 0, 0, null, 4239.9]]]
+      [2461, [['pos', 185506460, 1759308086966, null, 'tETHF0:USTF0', -19.30001279, 4162.6505770733, null, 0, 0, null, 4239.9]]],
+      [2461, [['pos', 185506460, 1759308086950, null, 'tETHF0:USTF0', -43.02311672, 4162.650577073278, null, 0, 1, null, null]]],
+      // two of the positions Bitfinex took over at once on 12 May 2022
+      [
+        2461,
+        [
+          ['pos', 152619563, 1652368023053, null, 'tETHF0:BTCF0', 634.17898228, 0.074222451935, null, 0, 0, null, 0.068237],
+          ['pos', 154182668, 1652368023053, null, 'tBTCF0:USTF0', -188.81267399, 27324.090560568, null, 0, 0, null, 29647.5]
+        ]
+      ]
     ] as any[]
     const liquidations = messages.flatMap((message) =>
       mapper.canHandle(message) ? [...mapper.map(message, new Date('2025-10-01T08:41:27.017Z'))!] : []
     )
     assert.deepStrictEqual(
       liquidations.map(({ id, side, amount }) => ({ id, side, amount })),
-      [{ id: '185506460', side: 'buy', amount: 43.02311672 }]
+      [
+        { id: '185506460', side: 'buy', amount: 43.02311672 },
+        { id: '152619563', side: 'sell', amount: 634.17898228 },
+        { id: '154182668', side: 'buy', amount: 188.81267399 }
+      ]
     )
   })
 
