@@ -60,11 +60,10 @@ export class PendingTickerInfoHelper {
     resetSymbolState(this._pendingTickers, symbols)
   }
 
-  /** Returns the next ticker of these symbols even when no value changed. Keeps the values: healthy channels may never resend theirs. */
-  public repeatNext(symbols: readonly string[] | undefined) {
-    const repeated = symbols && new Set(symbols.map((symbol) => symbol.toUpperCase()))
+  /** The next valid value of these symbols counts as a change. Keeps the other values: healthy channels may never resend theirs. */
+  public repeatNext(isRepeated: (symbol: string) => boolean) {
     for (const [symbol, pendingTickerInfo] of this._pendingTickers) {
-      if (repeated === undefined || repeated.has(symbol.toUpperCase())) {
+      if (isRepeated(symbol)) {
         pendingTickerInfo.repeatNext()
       }
     }
@@ -85,6 +84,7 @@ class PendingDerivativeTickerInfo {
   private _markPrice?: number
   private _timestamp?: Date
   private _hasChanged = false
+  private _repeatNext = false
   private readonly _asPrice: typeof asNumberOrUndefined
 
   constructor(
@@ -131,7 +131,7 @@ class PendingDerivativeTickerInfo {
 
     const time = fundingTimestamp.valueOf()
     const valid = time > 0
-    if (valid && this._fundingTimestamp?.valueOf() !== time) {
+    if (valid && (this._repeatNext || this._fundingTimestamp?.valueOf() !== time)) {
       this._fundingTimestamp = fundingTimestamp
       this._hasChanged = true
     }
@@ -151,7 +151,7 @@ class PendingDerivativeTickerInfo {
   }
 
   private _updateNumber(previous: number | undefined, value: number | undefined) {
-    if (value === undefined || value === previous) {
+    if (value === undefined || (value === previous && !this._repeatNext)) {
       return previous
     }
     this._hasChanged = true
@@ -170,11 +170,12 @@ class PendingDerivativeTickerInfo {
   }
 
   public repeatNext() {
-    this._hasChanged = true
+    this._repeatNext = true
   }
 
   public getSnapshot(localTimestamp: Date): DerivativeTicker {
     this._hasChanged = false
+    this._repeatNext = false
     this._timestamp ??= localTimestamp
 
     return {

@@ -43,7 +43,8 @@ export function* restartScopedStreams(
       } else if (createMapper !== undefined) {
         mappers[mapperIndex] = createMapper(normalizers[mapperIndex])
       } else {
-        mapper.pendingTickerInfoHelper?.repeatNext(restart.symbols)
+        // The mapper knows which streams feed each ticker. An index price, for example, disconnects under its own name.
+        mapper.pendingTickerInfoHelper?.repeatNext((symbol) => matchScope(exchange, scope, mapper.getFilters([symbol])) !== undefined)
       }
       yield { symbols: restart.symbols && toNormalizedSymbols(exchange, restart.symbols), dataType: normalizers[mapperIndex].dataType }
     }

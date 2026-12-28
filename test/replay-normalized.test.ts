@@ -1,7 +1,7 @@
 import { afterEach, mock, test } from 'node:test'
 import { EventEmitter } from 'node:events'
 import { assert } from './assertions.ts'
-import type { Exchange } from '../dist/index.js'
+import type { Exchange, Mapper } from '../dist/index.js'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -54,6 +54,7 @@ const {
   compute,
   computeBookSnapshots,
   computeTradeBars,
+  EXCHANGES,
   normalizeBookChanges,
   normalizeDerivativeTickers,
   normalizeTrades,
@@ -188,7 +189,7 @@ test('scoped disconnect markers restart only the named channels of requested sym
   assert.deepStrictEqual(snapshots, ['BTCUSDT 100', 'ETHUSDT 100', 'BTCUSDT 105', 'ETHUSDT 101', 'BTCUSDT 110', 'ETHUSDT 110'])
 })
 
-test('tickers are sent again with all their values after a disconnect of their own symbol, even when no value changed', async () => {
+test('tickers are sent again with all their values after a disconnect of a channel that feeds them, even when no value changed', async () => {
   const values = { symbol: 'BTCUSDT', lastPrice: '28560.00', markPrice: '28560.00', indexPrice: '28566.94', openInterest: '449736676' }
   const bybit = { topic: 'tickers.BTCUSDT', type: 'snapshot', data: values, ts: 1782864000000 }
   const result = [{ contract: 'BTC_USDT', last: '5.67', funding_rate: '0.0001', mark_price: '5.735', index_price: '5.734' }]
@@ -201,7 +202,12 @@ test('tickers are sent again with all their values after a disconnect of their o
     { stream: 'btcusdt@markPrice@1s', data: { ...mark, T: 1782892800000 } },
     { stream: 'btcusdt@ticker', data: { e: '24hrTicker', E: 1782864000766, s: 'BTCUSDT', c: '60924.20' } }
   ]
+  const deltaMark = { type: 'mark_price', sy: 'MARK:BTCUSD', p: '81273.22788379', ts: 1792174098648749 }
+  // OKX sends the index price under the name of the index, on a channel of its own.
+  const okx = { instId: 'BTC-USDT-SWAP', last: '30378', ts: '1782864000000' }
   for (const [exchange, messages, channel, symbol] of [
+    ['delta-india', [deltaMark], 'mark_price', 'MARK:BTCUSD'],
+    ['okex-swap', [{ arg: { channel: 'tickers', instId: okx.instId }, data: [okx] }], 'index-tickers', 'BTC-USDT'],
     ['bybit', [bybit], 'tickers', 'BTCUSDT'],
     ['gate-io-futures', [gate], 'tickers', 'BTC_USDT'],
     ['hyperliquid', [hyperliquid], 'activeAssetCtx', 'MOODENG'],
@@ -217,6 +223,41 @@ test('tickers are sent again with all their values after a disconnect of their o
     )
     const withoutTimes = (ticker: object) => ({ ...ticker, timestamp: undefined, localTimestamp: undefined })
     assert.deepStrictEqual(withoutTimes(repeated[0]), withoutTimes(before))
+  }
+})
+
+test('an update without a value is not sent as a ticker after a disconnect', async () => {
+  const ticker = (price: string) => ({
+    channel: 'ticker',
+    timestamp: '2026-07-01T00:00:00.000Z',
+    events: [{ tickers: [{ product_id: 'BIP-20DEC30-CDE', price }] }]
+  })
+  const disconnect = { tardisType: 'disconnect', scope: [{ channels: ['ticker'], symbols: ['BIP-20DEC30-CDE'] }] }
+  feed = messageLines(ticker(''), disconnect, ticker(''), ticker('60445'), disconnect, ticker(''), ticker('60445'), ticker('60445'))
+  const options = { ...normalizedOptions(), exchange: 'coinbase-derivatives' as const }
+  const tickers = await Array.fromAsync(replayNormalized(options, normalizeDerivativeTickers))
+  assert.deepStrictEqual(
+    tickers.map((ticker) => [ticker.localTimestamp.getUTCSeconds(), 'lastPrice' in ticker && ticker.lastPrice]),
+    [
+      [3, 60445],
+      [6, 60445]
+    ]
+  )
+})
+
+test('every version of every derivative ticker mapper can send a ticker again after a disconnect', () => {
+  const isSupported = (exchange: Exchange) => {
+    try {
+      return normalizeDerivativeTickers(exchange as never, new Date()) !== undefined
+    } catch {
+      return false
+    }
+  }
+  for (const exchange of EXCHANGES.filter(isSupported)) {
+    for (const date of [new Date(0), ...normalizeDerivativeTickers.getSwitchDates(exchange as never)]) {
+      const mapper: Mapper<any, any> = normalizeDerivativeTickers(exchange as never, date)
+      assert.ok(mapper.reset ?? mapper.pendingTickerInfoHelper, `${exchange} from ${date.toISOString()}`)
+    }
   }
 })
 
