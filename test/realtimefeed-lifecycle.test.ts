@@ -461,19 +461,23 @@ test('backs off after an HTTP 418 snapshot error and cancels the wait when close
   }
 })
 
-test('waits a second before it connects again when a connection closed without a message', async () => {
+test('waits a second before it connects again when a connection closed right after its first message', async () => {
   const server = new WebSocketServer({ host: '127.0.0.1', port: 0 })
   await once(server, 'listening')
 
   const address = server.address()
   assert.ok(address !== null && typeof address === 'object')
-  server.on('connection', (socket) => socket.close())
+  server.on('connection', (socket) => {
+    socket.send('{}')
+    socket.close()
+  })
 
   const iterator = new TestRealTimeFeed(`ws://127.0.0.1:${address.port}`, async () => {})[Symbol.asyncIterator]()
   requestedWaits.length = 0
   try {
+    assert.deepStrictEqual((await withTimeout(iterator.next())).value, {})
     assert.strictEqual((await withTimeout(iterator.next())).value.__disconnect__, true)
-    assert.strictEqual((await withTimeout(iterator.next())).value.__disconnect__, true)
+    assert.deepStrictEqual((await withTimeout(iterator.next())).value, {})
     assert.ok(requestedWaits.includes(1000))
   } finally {
     await withTimeout(iterator.return())
@@ -481,14 +485,15 @@ test('waits a second before it connects again when a connection closed without a
   }
 })
 
-test('stops polling while the exchange bans the IP', async () => {
-  const pollingFeed = new ControlledPollingFeed(ipBannedError())
+test('polls again only after the ban of the IP ends', async () => {
+  const pollingFeed = new ControlledPollingFeed(ipBannedError({ 'retry-after': '0.2' }))
   const iterator = new TestMultiConnectionFeed([pollingFeed])[Symbol.asyncIterator]()
   const pendingRead = iterator.next()
 
   try {
     await sleep(50)
     assert.strictEqual(pollingFeed.polls, 1)
+    await waitFor(() => pollingFeed.polls === 2)
   } finally {
     await withTimeout(iterator.return())
     await withTimeout(pendingRead)
@@ -705,8 +710,8 @@ class RateLimitedSnapshotRealTimeFeed extends RealTimeFeedBase {
   }
 }
 
-function ipBannedError() {
-  return new HttpClientError({ statusCode: 418, headers: {}, body: 'IP banned' }, 'GET', 'https://exchange.test/depth')
+function ipBannedError(headers: Record<string, string> = {}) {
+  return new HttpClientError({ statusCode: 418, headers, body: 'IP banned' }, 'GET', 'https://exchange.test/depth')
 }
 
 async function waitFor(condition: () => boolean, timeoutMS = 1000) {

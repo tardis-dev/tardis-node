@@ -125,7 +125,7 @@ export abstract class RealTimeFeedBase implements RealTimeFeedIterable {
       let staleConnectionTimerId: NodeJS.Timeout | undefined
       let pingTimerId: NodeJS.Timeout | undefined
       let connectionError: Error | undefined
-      let delivered = false
+      const startedAt = Date.now()
 
       try {
         this.manualSnapshotsBuffer.length = 0
@@ -221,7 +221,6 @@ export abstract class RealTimeFeedBase implements RealTimeFeedIterable {
           this.onMessage(messageDeserialized)
 
           yield messageDeserialized
-          delivered = true
 
           if (retries > 0) {
             // reset retries counter as we've received correct message from the connection
@@ -275,7 +274,7 @@ export abstract class RealTimeFeedBase implements RealTimeFeedIterable {
           retryDelay,
           connectionError
         )
-      } else if (delivered === false) {
+      } else if (Date.now() - startedAt < ONE_SEC_IN_MS) {
         // An exchange that accepts connections and closes them at once must not be called in a tight loop.
         retryDelay = ONE_SEC_IN_MS
       }
