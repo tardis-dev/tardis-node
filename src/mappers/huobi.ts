@@ -8,7 +8,7 @@ import {
   upperCaseSymbols
 } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, FilterForExchange, Liquidation, OptionSummary, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 // https://huobiapi.github.io/docs/spot/v1/en/#websocket-market-data
@@ -288,10 +288,13 @@ function normalizeSymbols(symbols: string[]) {
   })
 }
 
-class HuobiDerivativeTickerMapper implements Mapper<'huobi-dm' | 'huobi-dm-swap' | 'huobi-dm-linear-swap', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
-  constructor(private readonly _exchange: Exchange) {}
+class HuobiDerivativeTickerMapper
+  extends DerivativeTickerMapper
+  implements Mapper<'huobi-dm' | 'huobi-dm-swap' | 'huobi-dm-linear-swap', DerivativeTicker>
+{
+  constructor(private readonly _exchange: Exchange) {
+    super()
+  }
 
   canHandle(message: any) {
     if (message.ch !== undefined) {

@@ -28,15 +28,26 @@ export type Mapper<T extends Exchange, U extends NormalizedData> = {
    * the mapper in replay and creates a new one in real time.
    */
   reset?: (symbols: readonly string[] | undefined) => void
-
-  /** Every mapper that skips unchanged tickers has it, so that replay returns the next one after a partial disconnect. */
-  readonly pendingTickerInfoHelper?: PendingTickerInfoHelper
 }
 
 export type MapperFactory<T extends Exchange, U extends NormalizedData> = ((exchange: T, localTimestamp: Date) => Mapper<T, U>) & {
   getLatest?: (exchange: T) => Mapper<T, U>
   getSwitchDates?: (exchange: T) => readonly Date[]
   dataType?: U['type']
+}
+
+/** Every derivative ticker mapper extends this class. It keeps the last values of each ticker and returns it when one of them changes. */
+export abstract class DerivativeTickerMapper {
+  protected readonly pendingTickerInfoHelper: PendingTickerInfoHelper
+
+  constructor(options?: { allowNonPositivePrice: (symbol: string) => boolean }) {
+    this.pendingTickerInfoHelper = new PendingTickerInfoHelper(options)
+  }
+
+  /** Returns the next ticker of these symbols even when nothing changed; `undefined` means every symbol. */
+  resendTickers(symbols: readonly string[] | undefined) {
+    this.pendingTickerInfoHelper.resend(symbols)
+  }
 }
 
 export class PendingTickerInfoHelper {
@@ -60,11 +71,11 @@ export class PendingTickerInfoHelper {
     resetSymbolState(this._pendingTickers, symbols)
   }
 
-  /** The next valid value of these symbols counts as a change. Keeps the other values: healthy channels may never resend theirs. */
-  public repeatNext(isRepeated: (symbol: string) => boolean) {
+  public resend(symbols: readonly string[] | undefined) {
+    const resentSymbols = symbols && new Set(symbols.map((symbol) => symbol.toUpperCase()))
     for (const [symbol, pendingTickerInfo] of this._pendingTickers) {
-      if (isRepeated(symbol)) {
-        pendingTickerInfo.repeatNext()
+      if (resentSymbols === undefined || resentSymbols.has(symbol.toUpperCase())) {
+        pendingTickerInfo.resend()
       }
     }
   }
@@ -84,7 +95,7 @@ class PendingDerivativeTickerInfo {
   private _markPrice?: number
   private _timestamp?: Date
   private _hasChanged = false
-  private _repeatNext = false
+  private _wasReturned = false
   private readonly _asPrice: typeof asNumberOrUndefined
 
   constructor(
@@ -99,7 +110,7 @@ class PendingDerivativeTickerInfo {
     return this._fundingTimestamp
   }
 
-  // A valid repeat is accepted for timestamp handling but marks the ticker as changed only after `repeatNext`.
+  // A valid repeat is accepted for timestamp handling but does not mark the ticker as changed.
   public updateOpenInterest(value: NumericInput, options?: NumericOptions) {
     const parsed = asNonNegativeNumberOrUndefined(value, options)
     this._openInterest = this._updateNumber(this._openInterest, parsed)
@@ -131,7 +142,7 @@ class PendingDerivativeTickerInfo {
 
     const time = fundingTimestamp.valueOf()
     const valid = time > 0
-    if (valid && (this._repeatNext || this._fundingTimestamp?.valueOf() !== time)) {
+    if (valid && this._fundingTimestamp?.valueOf() !== time) {
       this._fundingTimestamp = fundingTimestamp
       this._hasChanged = true
     }
@@ -151,7 +162,7 @@ class PendingDerivativeTickerInfo {
   }
 
   private _updateNumber(previous: number | undefined, value: number | undefined) {
-    if (value === undefined || (value === previous && !this._repeatNext)) {
+    if (value === undefined || value === previous) {
       return previous
     }
     this._hasChanged = true
@@ -169,13 +180,14 @@ class PendingDerivativeTickerInfo {
     return this._hasChanged
   }
 
-  public repeatNext() {
-    this._repeatNext = true
+  // A ticker that was never returned may not have any value yet.
+  public resend() {
+    this._hasChanged ||= this._wasReturned
   }
 
   public getSnapshot(localTimestamp: Date): DerivativeTicker {
     this._hasChanged = false
-    this._repeatNext = false
+    this._wasReturned = true
     this._timestamp ??= localTimestamp
 
     return {

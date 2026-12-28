@@ -1,6 +1,6 @@
 import { nextUTCHour, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookPriceLevel, BookTicker, DerivativeTicker, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 export const coinbaseInternationalMappers = exchangeMappers({
@@ -163,9 +163,10 @@ const coinbaseInternationalBookTickerMapper: Mapper<'coinbase-international', Bo
   }
 }
 
-class CoinbaseInternationalDerivativeTickerMapper implements Mapper<'coinbase-international', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
+class CoinbaseInternationalDerivativeTickerMapper
+  extends DerivativeTickerMapper
+  implements Mapper<'coinbase-international', DerivativeTicker>
+{
   canHandle(message: CoinbaseInternationalTradeMessage | CoinbaseInternationalRiskMessage | CoinbaseInternationalFundingMessage) {
     if (message.channel === 'MATCH' && message.type === 'UPDATE') {
       return true

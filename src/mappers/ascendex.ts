@@ -1,6 +1,6 @@
 import { asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 export const ascendexMappers = exchangeMappers({
@@ -87,9 +87,7 @@ class AscendexBookChangeMapper implements Mapper<'ascendex', BookChange> {
   }
 }
 
-class AscendexDerivativeTickerMapper implements Mapper<'ascendex', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
+class AscendexDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'ascendex', DerivativeTicker> {
   canHandle(message: AscendexFuturesData | AscendexTrade) {
     return message.m === 'futures-pricing-data' || message.m === 'trades'
   }

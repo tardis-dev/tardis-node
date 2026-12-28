@@ -7,7 +7,7 @@ import {
 } from '../handy.ts'
 import { getOkexOptionsFamilyOrIndex, getOkexOptionsUnderlyingIndex } from '../okexsymbols.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, Liquidation, OptionSummary, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { OkexSpreadsBookChangeMapper, OkexSpreadsBookTickerMapper, OkexSpreadsTradesMapper } from './okexspreads.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
@@ -365,8 +365,7 @@ class OkexV5BookTickerMapper implements Mapper<OKEX_EXCHANGES, BookTicker> {
   }
 }
 
-class OkexV5DerivativeTickerMapper implements Mapper<'okex-futures' | 'okex-swap', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+class OkexV5DerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'okex-futures' | 'okex-swap', DerivativeTicker> {
   private readonly _indexPrices = new Map<string, number>()
 
   private _futuresChannels = ['tickers', 'open-interest', 'mark-price', 'index-tickers', 'funding-rate'] as const
@@ -376,7 +375,9 @@ class OkexV5DerivativeTickerMapper implements Mapper<'okex-futures' | 'okex-swap
   constructor(
     private readonly _exchange: Exchange,
     private readonly _options: { useLegacyUSDCIndex: boolean }
-  ) {}
+  ) {
+    super()
+  }
 
   canHandle(message: any) {
     const channels = this._exchange === 'okex-futures' ? this._futuresChannels : this._swapChannels
@@ -978,12 +979,13 @@ class OkexBookChangeMapper implements Mapper<OKEX_EXCHANGES, BookChange> {
   }
 }
 
-class OkexDerivativeTickerMapper implements Mapper<'okex-futures' | 'okex-swap', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+class OkexDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'okex-futures' | 'okex-swap', DerivativeTicker> {
   private _futuresChannels = ['futures/ticker', 'futures/mark_price']
   private _swapChannels = ['swap/ticker', 'swap/mark_price', 'swap/funding_rate']
 
-  constructor(private readonly _exchange: Exchange) {}
+  constructor(private readonly _exchange: Exchange) {
+    super()
+  }
 
   canHandle(message: OkexDataMessage) {
     const channels = this._exchange === 'okex-futures' ? this._futuresChannels : this._swapChannels

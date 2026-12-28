@@ -1,6 +1,6 @@
 import { upperCaseSymbols } from '../handy.ts'
 import { BookChange, DerivativeTicker, Exchange, Trade, BookTicker, Liquidation } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 // https://www.gate.io/docs/futures/ws/index.html
@@ -184,10 +184,10 @@ class GateIOFuturesBookChangeMapper implements Mapper<'gate-io-futures', BookCha
   }
 }
 
-class GateIOFuturesDerivativeTickerMapper implements Mapper<'gate-io-futures', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
-  constructor(private readonly _hasPredictedFundingRate: boolean) {}
+class GateIOFuturesDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'gate-io-futures', DerivativeTicker> {
+  constructor(private readonly _hasPredictedFundingRate: boolean) {
+    super()
+  }
 
   reset(symbols: readonly string[] | undefined) {
     this.pendingTickerInfoHelper.reset(symbols)

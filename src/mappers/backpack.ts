@@ -1,6 +1,6 @@
 import { asQuoteSideOrUndefined, CircularBuffer, fromMicroSecondsToDate, resetSymbolState } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
 
 export const backpackMappers = exchangeMappers({
@@ -179,9 +179,7 @@ class BackpackBookTickerMapper implements Mapper<'backpack', BookTicker> {
   }
 }
 
-class BackpackDerivativeTickerMapper implements Mapper<'backpack', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
+class BackpackDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'backpack', DerivativeTicker> {
   canHandle(message: BackpackMessage<unknown>) {
     return /^(markPrice|openInterest|ticker)\./.test(message.stream)
   }

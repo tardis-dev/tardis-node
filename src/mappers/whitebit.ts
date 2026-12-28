@@ -1,6 +1,6 @@
 import { asQuoteSideOrUndefined, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 export const whitebitMappers = exchangeMappers({
@@ -110,8 +110,7 @@ class WhiteBitBookTickerMapper implements Mapper<'whitebit', BookTicker> {
   }
 }
 
-class WhiteBitDerivativeTickerMapper implements Mapper<'whitebit', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+class WhiteBitDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'whitebit', DerivativeTicker> {
   private readonly _symbolsWithTrades = new Set<string>()
 
   canHandle(message: WhiteBitMessage) {

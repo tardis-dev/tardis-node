@@ -6,7 +6,7 @@ import {
   upperCaseSymbols
 } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, OptionSummary, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 // https://www.cryptofacilities.com/resources/hc/en-us/categories/115000132213-API
@@ -120,8 +120,7 @@ function isFuturesTicker(message: CryptofacilitiesMessage): message is Cryptofac
   return isTicker(message) && !message.product_id.startsWith('OF_')
 }
 
-class CryptofacilitiesDerivativeTickerMapper implements Mapper<'cryptofacilities', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+class CryptofacilitiesDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'cryptofacilities', DerivativeTicker> {
   readonly canHandle = isFuturesTicker
   readonly getFilters = tickerFilters;
 

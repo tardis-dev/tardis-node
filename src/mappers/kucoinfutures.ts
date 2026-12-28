@@ -8,7 +8,7 @@ import {
   upperCaseSymbols
 } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
 
 export const kucoinFuturesMappers = exchangeMappers({
@@ -290,8 +290,7 @@ class KucoinFuturesBookTickerMapper implements Mapper<'kucoin-futures', BookTick
   }
 }
 
-class KucoinFuturesDerivativeTickerMapper implements Mapper<'kucoin-futures', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+class KucoinFuturesDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'kucoin-futures', DerivativeTicker> {
   private readonly _lastPrices = new Map<string, number>()
   private readonly _openInterests = new Map<string, number>()
 

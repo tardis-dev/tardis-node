@@ -1,6 +1,6 @@
 import { asNonNegativeNumberOrUndefined, asNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined } from '../handy.ts'
 import { BookChange, BookPriceLevel, BookTicker, DerivativeTicker, OptionSummary, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 export const bullishMappers = exchangeMappers({
@@ -133,8 +133,7 @@ class BullishBookTickerMapper implements Mapper<'bullish', BookTicker> {
   }
 }
 
-class BullishDerivativeTickerMapper implements Mapper<'bullish', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+class BullishDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'bullish', DerivativeTicker> {
   private readonly indexPrices = new Map<string, { price: number; timestamp: Date }>()
 
   canHandle(message: BullishMessage): message is BullishDerivativeTickerMessage | BullishIndexPriceMessage {

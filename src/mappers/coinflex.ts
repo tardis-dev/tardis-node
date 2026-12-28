@@ -1,6 +1,6 @@
 import { upperCaseSymbols } from '../handy.ts'
 import { BookChange, DerivativeTicker, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 // https://docs.coinflex.com/v2/#websocket-api-subscriptions-public
@@ -85,10 +85,10 @@ const coinflexBookChangeMapper: Mapper<'coinflex', BookChange> = {
   }
 }
 
-class CoinflexDerivativeTickerMapper implements Mapper<'coinflex', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper({
-    allowNonPositivePrice: (symbol) => /-(REPO|SPR|Rate)-/.test(symbol)
-  })
+class CoinflexDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'coinflex', DerivativeTicker> {
+  constructor() {
+    super({ allowNonPositivePrice: (symbol) => /-(REPO|SPR|Rate)-/.test(symbol) })
+  }
 
   canHandle(message: CoinflexTickerMessage) {
     return message.table === 'ticker'

@@ -1,6 +1,6 @@
 import { asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 type BingxExchange = 'bingx' | 'bingx-futures'
@@ -127,9 +127,7 @@ class BingxBookTickerMapper implements Mapper<BingxExchange, BookTicker> {
   }
 }
 
-class BingxDerivativeTickerMapper {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
+class BingxDerivativeTickerMapper extends DerivativeTickerMapper {
   canHandle(message: BingxMessage<unknown>) {
     return /@(markPrice|ticker|premiumIndex|openInterest)$/.test(message.dataType)
   }

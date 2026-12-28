@@ -1,6 +1,6 @@
 import { upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookPriceLevel, DerivativeTicker, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 export const dydxMappers = exchangeMappers({
@@ -148,9 +148,7 @@ class DydxBookChangeMapper implements Mapper<'dydx', BookChange> {
   }
 }
 
-class DydxDerivativeTickerMapper implements Mapper<'dydx', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
+class DydxDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'dydx', DerivativeTicker> {
   canHandle(message: DydxMarketsSnapshot | DyDxMarketsUpdate | DyDxTrade) {
     return message.channel === 'v3_markets' || (message.channel === 'v3_trades' && message.type === 'channel_data')
   }

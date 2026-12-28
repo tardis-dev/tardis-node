@@ -8,7 +8,7 @@ import {
   upperCaseSymbols
 } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, OptionSummary, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 const DELTA_V2_API_SWITCH_DATE = new Date('2020-10-14T00:00:00.000Z')
@@ -159,13 +159,13 @@ class DeltaBookTickerMapper implements Mapper<DeltaExchange, BookTicker> {
   }
 }
 
-class DeltaDerivativeTickerMapper implements Mapper<DeltaExchange, DerivativeTicker> {
+class DeltaDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<DeltaExchange, DerivativeTicker> {
   constructor(
     private readonly exchange: DeltaExchange,
     private readonly isDerivative: (symbol: string) => boolean
-  ) {}
-
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+  ) {
+    super()
+  }
 
   canHandle(message: DeltaTicker | DeltaPrice | DeltaFunding) {
     return message.type === 'ticker' || message.type === 'mark_price' || message.type === 'funding_rate'
@@ -436,12 +436,10 @@ class DeltaLegacyBookChangeMapper implements Mapper<'delta', BookChange> {
   }
 }
 
-class DeltaLegacyDerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
-  constructor(private readonly options: { tradeChannel: DeltaLegacyTrade['type']; hasPredictedFundingRate: boolean }) {}
-
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper({
-    allowNonPositivePrice: allowsNonPositivePrice
-  })
+class DeltaLegacyDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
+  constructor(private readonly options: { tradeChannel: DeltaLegacyTrade['type']; hasPredictedFundingRate: boolean }) {
+    super({ allowNonPositivePrice: allowsNonPositivePrice })
+  }
 
   canHandle(message: DeltaLegacyTrade | DeltaLegacyMarkPrice | DeltaLegacyFundingRate) {
     return message.type === this.options.tradeChannel || message.type === 'funding_rate' || message.type === 'mark_price'

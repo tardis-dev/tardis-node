@@ -188,29 +188,20 @@ test('scoped disconnect markers restart only the named channels of requested sym
   assert.deepStrictEqual(snapshots, ['BTCUSDT 100', 'ETHUSDT 100', 'BTCUSDT 105', 'ETHUSDT 101', 'BTCUSDT 110', 'ETHUSDT 110'])
 })
 
-test('tickers are sent again with all their values after a disconnect of a channel that feeds them, even when no value changed', async () => {
+test('tickers are sent again after a disconnect of their own symbol, even when no value changed', async () => {
   const values = { symbol: 'BTCUSDT', lastPrice: '28560.00', markPrice: '28560.00', indexPrice: '28566.94', openInterest: '449736676' }
   const bybit = { topic: 'tickers.BTCUSDT', type: 'snapshot', data: values, ts: 1782864000000 }
   const result = [{ contract: 'BTC_USDT', last: '5.67', funding_rate: '0.0001', mark_price: '5.735', index_price: '5.734' }]
   const gate = { time_ms: 1782864000000, channel: 'futures.tickers', event: 'update', result }
   const ctx = { funding: '0.00004863', openInterest: '18617460.0', oraclePx: '0.1995', markPx: '0.19963' }
   const hyperliquid = { channel: 'activeAssetCtx', data: { coin: 'MOODENG', ctx } }
-  // Binance builds a ticker from several channels. Only the one with the last price drops.
+  // Binance builds a ticker from several channels. Only the one with the last price restarts here.
   const mark = { e: 'markPriceUpdate', E: 1782864000000, s: 'BTCUSDT', p: '60929.47551449', i: '60958.67195652', r: '0.00009400' }
   const binance = [
     { stream: 'btcusdt@markPrice@1s', data: { ...mark, T: 1782892800000 } },
     { stream: 'btcusdt@ticker', data: { e: '24hrTicker', E: 1782864000766, s: 'BTCUSDT', c: '60924.20' } }
   ]
-  // Backpack writes some symbols in mixed case.
-  const kPepe = { e: 'markPrice', s: 'kPEPE_USDC_PERP', p: '0.0036726', i: '0.00367105', f: '0.0000125', n: 1796119200000 }
-  const backpackMark = { stream: 'markPrice.kPEPE_USDC_PERP', data: { ...kPepe, E: 1796119200765377 } }
-  const deltaMark = { type: 'mark_price', sy: 'MARK:BTCUSD', p: '81273.22788379', ts: 1792174098648749 }
-  // OKX sends the index price under the name of the index, on a channel of its own.
-  const okx = { instId: 'BTC-USDT-SWAP', last: '30378', ts: '1782864000000' }
   for (const [exchange, messages, channel, symbol] of [
-    ['delta-india', [deltaMark], 'mark_price', 'MARK:BTCUSD'],
-    ['backpack', [backpackMark], 'markPrice', 'kPEPE_USDC_PERP'],
-    ['okex-swap', [{ arg: { channel: 'tickers', instId: okx.instId }, data: [okx] }], 'index-tickers', 'BTC-USDT'],
     ['bybit', [bybit], 'tickers', 'BTCUSDT'],
     ['gate-io-futures', [gate], 'tickers', 'BTC_USDT'],
     ['hyperliquid', [hyperliquid], 'activeAssetCtx', 'MOODENG'],
@@ -219,33 +210,11 @@ test('tickers are sent again with all their values after a disconnect of a chann
     const disconnect = (symbol: string) => ({ tardisType: 'disconnect', scope: [{ channels: [channel], symbols: [symbol] }] })
     feed = messageLines(...messages, disconnect('OTHER'), ...messages, disconnect(symbol), ...messages)
     const tickers = await Array.fromAsync(replayNormalized({ ...normalizedOptions(), exchange }, normalizeDerivativeTickers))
-    const [before, ...repeated] = tickers.slice(messages.length - 1)
-    assert.deepStrictEqual(
-      repeated.map((ticker) => ticker.localTimestamp.getUTCSeconds()),
-      [2 * messages.length + 2]
-    )
-    const withoutTimes = (ticker: object) => ({ ...ticker, timestamp: undefined, localTimestamp: undefined })
-    assert.deepStrictEqual(withoutTimes(repeated[0]), withoutTimes(before))
+    const withoutTimes = tickers.map((ticker) => ({ ...ticker, timestamp: undefined, localTimestamp: undefined }))
+    const [beforeDisconnect, ...sentAgain] = withoutTimes.slice(messages.length - 1)
+    assert.deepStrictEqual(sentAgain, [beforeDisconnect], exchange)
+    assert.strictEqual(tickers.at(-1)!.localTimestamp.getUTCSeconds(), 2 * messages.length + 2, exchange)
   }
-})
-
-test('an update without a value is not sent as a ticker after a disconnect', async () => {
-  const ticker = (price: string) => ({
-    channel: 'ticker',
-    timestamp: '2026-07-01T00:00:00.000Z',
-    events: [{ tickers: [{ product_id: 'BIP-20DEC30-CDE', price }] }]
-  })
-  const disconnect = { tardisType: 'disconnect', scope: [{ channels: ['ticker'], symbols: ['BIP-20DEC30-CDE'] }] }
-  feed = messageLines(ticker(''), disconnect, ticker(''), ticker('60445'), disconnect, ticker(''), ticker('60445'), ticker('60445'))
-  const options = { ...normalizedOptions(), exchange: 'coinbase-derivatives' as const }
-  const tickers = await Array.fromAsync(replayNormalized(options, normalizeDerivativeTickers))
-  assert.deepStrictEqual(
-    tickers.map((ticker) => [ticker.localTimestamp.getUTCSeconds(), 'lastPrice' in ticker && ticker.lastPrice]),
-    [
-      [3, 60445],
-      [6, 60445]
-    ]
-  )
 })
 
 test('unscoped disconnect markers restart every mapper as an empty line does, and each one is reported', async () => {

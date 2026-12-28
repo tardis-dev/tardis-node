@@ -8,7 +8,7 @@ import {
   resetSymbolState
 } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, FilterForExchange, Liquidation, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
 
 // https://github.com/binance-exchange/binance-official-api-docs/blob/master/web-socket-streams.md
@@ -326,11 +326,15 @@ class BinanceFuturesBookChangeMapper extends BinanceBookChangeMapper implements 
   }
 }
 
-class BinanceFuturesDerivativeTickerMapper implements Mapper<'binance-futures' | 'binance-delivery', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+class BinanceFuturesDerivativeTickerMapper
+  extends DerivativeTickerMapper
+  implements Mapper<'binance-futures' | 'binance-delivery', DerivativeTicker>
+{
   private readonly _indexPrices = new Map<string, number>()
 
-  constructor(protected readonly exchange: Exchange) {}
+  constructor(protected readonly exchange: Exchange) {
+    super()
+  }
 
   canHandle(message: BinanceResponse<any>) {
     if (message.stream === undefined) {

@@ -1,6 +1,6 @@
 import { asNumberOrUndefined, parseISODateWithMicroseconds, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 export const coinbaseDerivativesMappers = exchangeMappers({
@@ -124,9 +124,7 @@ class CoinbaseDerivativesBookTickerMapper implements Mapper<'coinbase-derivative
   }
 }
 
-class CoinbaseDerivativesTickerMapper implements Mapper<'coinbase-derivatives', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
+class CoinbaseDerivativesTickerMapper extends DerivativeTickerMapper implements Mapper<'coinbase-derivatives', DerivativeTicker> {
   canHandle(message: CoinbaseDerivativesProducts | CoinbaseDerivativesTicker) {
     return message.channel === 'products' || message.channel === 'ticker'
   }

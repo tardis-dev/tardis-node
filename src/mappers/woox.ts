@@ -1,6 +1,6 @@
 import { asPositiveNumberOrUndefined, asQuoteSideOrUndefined, resetSymbolState, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 const WOOX_V3_SWITCH_DATE = new Date('2026-06-29T22:02:00.000Z')
@@ -324,8 +324,7 @@ class WooxV3BookChangeMapper implements Mapper<'woo-x', BookChange> {
   }
 }
 
-class WooxDerivativeTickerMapper implements Mapper<'woo-x', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+class WooxDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'woo-x', DerivativeTicker> {
   private readonly _indexPrices = new Map<string, number>()
 
   canHandle(message: WooxTradeMessage | WooxEstFundingRate | WooxMarkPrice | WooxIndexPrice | WooxOpenInterest) {
@@ -411,8 +410,7 @@ class WooxDerivativeTickerMapper implements Mapper<'woo-x', DerivativeTicker> {
   }
 }
 
-class WooxV3DerivativeTickerMapper implements Mapper<'woo-x', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+class WooxV3DerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'woo-x', DerivativeTicker> {
   private readonly _indexPrices = new Map<string, number>()
 
   canHandle(message: WooxV3TradeMessage | WooxV3EstFundingRate | WooxV3MarkPrice | WooxV3IndexPrice | WooxV3OpenInterest) {

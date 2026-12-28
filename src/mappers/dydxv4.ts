@@ -1,6 +1,6 @@
 import { asPositiveNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, DerivativeTicker, Liquidation, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 export const dydxV4Mappers = exchangeMappers({
@@ -109,8 +109,7 @@ class DydxV4BookChangeMapper implements Mapper<'dydx-v4', BookChange> {
   }
 }
 
-class DydxV4DerivativeTickerMapper implements Mapper<'dydx-v4', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+class DydxV4DerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'dydx-v4', DerivativeTicker> {
   // Oracle prices also cover price-only markets such as USDT-USD, so a price waits here until its market appears in a snapshot, trading update or trade.
   private readonly _unconfirmedOraclePrices = new Map<string, number>()
 

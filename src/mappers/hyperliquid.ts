@@ -1,6 +1,6 @@
 import { resetSymbolState } from '../handy.ts'
 import { BookChange, BookPriceLevel, BookTicker, DerivativeTicker, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 const HYPERLIQUID_FAST_BOOK_SWITCH_DATE = new Date('2026-06-17T00:00:00.000Z')
@@ -267,9 +267,7 @@ class HyperliquidBookTickerMapper implements Mapper<'hyperliquid', BookTicker> {
   }
 }
 
-class HyperliquidDerivativeTickerMapper implements Mapper<'hyperliquid', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
+class HyperliquidDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'hyperliquid', DerivativeTicker> {
   canHandle(message: HyperliquidContextMessage) {
     return message.channel === 'activeAssetCtx'
   }

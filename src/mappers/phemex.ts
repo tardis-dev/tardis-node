@@ -1,4 +1,4 @@
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { Trade, BookChange, DerivativeTicker } from '../types.ts'
 import { exchangeMappers } from './registry.ts'
 
@@ -428,9 +428,7 @@ const phemexBookChangeMapper: Mapper<'phemex', BookChange> = {
   }
 }
 
-class PhemexDerivativeTickerMapper implements Mapper<'phemex', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
+class PhemexDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'phemex', DerivativeTicker> {
   canHandle(message: PhemexTicker) {
     return 'market24h' in message || message.method === 'perp_market24h_pack_p.update'
   }

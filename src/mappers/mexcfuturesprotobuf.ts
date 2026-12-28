@@ -1,6 +1,6 @@
 import { upperCaseSymbols } from '../handy.ts'
 import type { BookChange, DerivativeTicker, Trade } from '../types.ts'
-import { type Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, type Mapper } from './mapper.ts'
 import { MexcFuturesBookChangeMapper, type MexcFuturesDepthLevel, type MexcFuturesDepthSnapshotMessage } from './mexcfutures.ts'
 import type { decodeMexcFuturesProtobufMessage } from '../realtimefeeds/mexcfuturesprotobuf.ts'
 
@@ -92,9 +92,7 @@ export class MexcFuturesProtobufBookChangeMapper implements Mapper<'mexc-futures
   }
 }
 
-export class MexcFuturesProtobufDerivativeTickerMapper implements Mapper<'mexc-futures', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
+export class MexcFuturesProtobufDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'mexc-futures', DerivativeTicker> {
   canHandle(message: MexcFuturesProtobufMessage) {
     return message.channel === 'push.ticker' || message.channel === 'push.funding.rate'
   }

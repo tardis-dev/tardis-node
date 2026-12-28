@@ -1,6 +1,6 @@
 import { lowerCaseSymbols, resetSymbolState } from '../handy.ts'
 import { BookChange, DerivativeTicker, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 // https://www.bitstamp.net/websocket/v2/
@@ -54,9 +54,7 @@ const bitstampTradesMapper: Mapper<'bitstamp', Trade> = {
   }
 }
 
-class BitstampDerivativeTickerMapper implements Mapper<'bitstamp', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
+class BitstampDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'bitstamp', DerivativeTicker> {
   canHandle(message: BitstampMessage) {
     if (message.data === undefined) {
       return false

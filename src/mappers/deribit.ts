@@ -1,6 +1,6 @@
 import { asNonNegativeNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, OptionSummary, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 // https://docs.deribit.com/v2/#subscriptions
@@ -111,10 +111,10 @@ class DeribitBookChangeMapper implements Mapper<'deribit', BookChange> {
   }
 }
 
-class DeribitDerivativeTickerMapper implements Mapper<'deribit', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper({
-    allowNonPositivePrice: isCombo
-  })
+class DeribitDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'deribit', DerivativeTicker> {
+  constructor() {
+    super({ allowNonPositivePrice: isCombo })
+  }
 
   readonly getFilters = tickerChannel.getFilters
 

@@ -8,7 +8,7 @@ import {
 } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { BybitSpotBookChangeMapper, BybitSpotBookTickerMapper, BybitSpotTradesMapper } from './bybitspot.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 const BYBIT_V5_API_SWITCH_DATE = new Date('2023-04-05T00:00:00.000Z')
@@ -213,9 +213,7 @@ class BybitV5BookTickerMapper implements Mapper<'bybit' | 'bybit-spot', BookTick
   }
 }
 
-class BybitV5DerivativeTickerMapper implements Mapper<'bybit', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
+class BybitV5DerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'bybit', DerivativeTicker> {
   reset(symbols: readonly string[] | undefined) {
     this.pendingTickerInfoHelper.reset(symbols)
   }
@@ -537,9 +535,7 @@ class BybitBookChangeMapper implements Mapper<'bybit', BookChange> {
   }
 }
 
-class BybitDerivativeTickerMapper implements Mapper<'bybit', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
+class BybitDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'bybit', DerivativeTicker> {
   canHandle(message: BybitDataMessage) {
     if (message.topic === undefined) {
       return false

@@ -1,6 +1,6 @@
 import { asPositiveNumberOrUndefined, parseμs, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, Liquidation, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 // https://docs.ftx.com/#websocket-api
@@ -113,10 +113,10 @@ class FTXBookChangeMapper implements Mapper<'ftx' | 'ftx-us', BookChange> {
   }
 }
 
-class FTXDerivativeTickerMapper implements Mapper<'ftx', DerivativeTicker> {
-  readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
-  constructor(private readonly _exchange: Exchange) {}
+class FTXDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'ftx', DerivativeTicker> {
+  constructor(private readonly _exchange: Exchange) {
+    super()
+  }
 
   canHandle(message: FTXInstrument) {
     if (message.data == undefined) {

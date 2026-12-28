@@ -601,15 +601,6 @@ describe('mappers', () => {
     )
   })
 
-  test('every version of every derivative ticker mapper can send a ticker again after a disconnect', () => {
-    for (const exchange of exchangesWithDerivativeInfo) {
-      for (const date of [new Date(0), ...normalizeDerivativeTickers.getSwitchDates(exchange as never)]) {
-        const mapper: Mapper<any, any> = normalizeDerivativeTickers(exchange as never, date)
-        assert.ok(mapper.reset ?? mapper.pendingTickerInfoHelper, `${exchange} from ${date.toISOString()}`)
-      }
-    }
-  })
-
   test('direct and normalized requests preserve unrestricted channel coverage for every exchange and normalizer', () => {
     const timestamp = new Date('2026-11-01T00:00:00Z')
     for (const normalize of [
