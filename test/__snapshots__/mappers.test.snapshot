@@ -378,6 +378,33 @@ exports[`map bitget messages 1`] = `
 ]
 `;
 
+exports[`map bitget messages 10`] = `
+[
+  {
+    "type": "trade",
+    "symbol": "BTCUSDT",
+    "exchange": "bitget",
+    "id": "1379388243912560665",
+    "price": 86035.57,
+    "amount": 0.01,
+    "side": "sell",
+    "timestamp": "2025-12-01T14:01:45.820Z",
+    "localTimestamp": "2024-08-23T00:00:00.498Z"
+  },
+  {
+    "type": "trade",
+    "symbol": "BTCUSDT",
+    "exchange": "bitget",
+    "id": "1379388243925143552",
+    "price": 86035,
+    "amount": 0.000026,
+    "side": "sell",
+    "timestamp": "2025-12-01T14:01:45.823Z",
+    "localTimestamp": "2024-08-23T00:00:00.498Z"
+  }
+]
+`;
+
 exports[`map bitget messages 2`] = `
 []
 `;
@@ -839,6 +866,33 @@ exports[`map bitget-futures v3 messages 7`] = `
     "amount": 143.330431857868,
     "side": "sell",
     "timestamp": "2026-04-28T06:47:56.983Z",
+    "localTimestamp": "2026-04-28T00:00:00.000Z"
+  }
+]
+`;
+
+exports[`map bitget-futures v3 messages 8`] = `
+[
+  {
+    "type": "trade",
+    "symbol": "BTCUSDT",
+    "exchange": "bitget-futures",
+    "id": "1511659577663045632",
+    "price": 60565.2,
+    "amount": 0.0007,
+    "side": "sell",
+    "timestamp": "2026-12-01T14:00:49.268Z",
+    "localTimestamp": "2026-04-28T00:00:00.000Z"
+  },
+  {
+    "type": "trade",
+    "symbol": "BTCUSDT",
+    "exchange": "bitget-futures",
+    "id": "1511659577667239936",
+    "price": 60564.9,
+    "amount": 0.0001,
+    "side": "sell",
+    "timestamp": "2026-12-01T14:00:49.269Z",
     "localTimestamp": "2026-04-28T00:00:00.000Z"
   }
 ]
@@ -3246,6 +3300,33 @@ exports[`map lighter RH trade messages 1`] = `
 ]
 `;
 
+exports[`map lighter RH trade messages 2`] = `
+[
+  {
+    "type": "trade",
+    "symbol": "1",
+    "exchange": "lighter-rh",
+    "id": "4266610733",
+    "price": 60440,
+    "amount": 0.0002,
+    "side": "sell",
+    "timestamp": "2026-12-01T14:18:49.821Z",
+    "localTimestamp": "2026-09-14T08:32:00.000Z"
+  },
+  {
+    "type": "trade",
+    "symbol": "1",
+    "exchange": "lighter-rh",
+    "id": "4266610734",
+    "price": 60434.1,
+    "amount": 0.0649,
+    "side": "sell",
+    "timestamp": "2026-12-01T14:18:49.821Z",
+    "localTimestamp": "2026-09-14T08:32:00.000Z"
+  }
+]
+`;
+
 exports[`map lighter market stats messages 1`] = `
 [
   {
@@ -3496,6 +3577,55 @@ exports[`map lighter trade messages 3`] = `
 
 exports[`map lighter trade messages 4`] = `
 []
+`;
+
+exports[`map lighter trade messages 5`] = `
+[
+  {
+    "type": "trade",
+    "symbol": "1",
+    "exchange": "lighter",
+    "id": "43018862415",
+    "price": 61118.4,
+    "amount": 0.06756,
+    "side": "buy",
+    "timestamp": "2026-12-01T14:48:39.428Z",
+    "localTimestamp": "2026-04-20T11:35:00.000Z"
+  },
+  {
+    "type": "trade",
+    "symbol": "1",
+    "exchange": "lighter",
+    "id": "43018862416",
+    "price": 61123,
+    "amount": 0.005,
+    "side": "buy",
+    "timestamp": "2026-12-01T14:48:39.428Z",
+    "localTimestamp": "2026-04-20T11:35:00.000Z"
+  },
+  {
+    "type": "liquidation",
+    "symbol": "1",
+    "exchange": "lighter",
+    "id": "43018862415",
+    "price": 61118.4,
+    "amount": 0.06756,
+    "side": "buy",
+    "timestamp": "2026-12-01T14:48:39.428Z",
+    "localTimestamp": "2026-04-20T11:35:00.000Z"
+  },
+  {
+    "type": "liquidation",
+    "symbol": "1",
+    "exchange": "lighter",
+    "id": "43018862416",
+    "price": 61123,
+    "amount": 0.005,
+    "side": "buy",
+    "timestamp": "2026-12-01T14:48:39.428Z",
+    "localTimestamp": "2026-04-20T11:35:00.000Z"
+  }
+]
 `;
 
 exports[`map okex-spreads messages 1`] = `
@@ -4424,6 +4554,28 @@ exports[`mappers > map Coinbase derivatives captured messages 1`] = `
     "amount": 2,
     "side": "sell",
     "timestamp": "2026-10-14T14:37:06.144077Z",
+    "localTimestamp": "2026-10-06T09:46:39.000Z"
+  },
+  {
+    "type": "trade",
+    "exchange": "coinbase-derivatives",
+    "symbol": "BIP-20DEC30-CDE",
+    "id": "145588175778",
+    "price": 60450,
+    "amount": 5,
+    "side": "sell",
+    "timestamp": "2026-12-01T14:00:57.559100Z",
+    "localTimestamp": "2026-10-06T09:46:39.000Z"
+  },
+  {
+    "type": "trade",
+    "exchange": "coinbase-derivatives",
+    "symbol": "BIP-20DEC30-CDE",
+    "id": "145588175785",
+    "price": 60445,
+    "amount": 1,
+    "side": "sell",
+    "timestamp": "2026-12-01T14:00:57.559152Z",
     "localTimestamp": "2026-10-06T09:46:39.000Z"
   }
 ]
@@ -12780,6 +12932,33 @@ exports[`mappers > map huobi messages 24`] = `
 ]
 `;
 
+exports[`mappers > map huobi messages 25`] = `
+[
+  {
+    "type": "trade",
+    "symbol": "BTCUSDT",
+    "exchange": "huobi",
+    "id": "103670752868",
+    "price": 60597.4,
+    "amount": 0.000029649298597194,
+    "side": "sell",
+    "timestamp": "2026-12-01T14:00:49.325Z",
+    "localTimestamp": "2020-07-03T00:00:01.275Z"
+  },
+  {
+    "type": "trade",
+    "symbol": "BTCUSDT",
+    "exchange": "huobi",
+    "id": "103670752869",
+    "price": 60595.95,
+    "amount": 0.001807,
+    "side": "sell",
+    "timestamp": "2026-12-01T14:00:49.325Z",
+    "localTimestamp": "2020-07-03T00:00:01.275Z"
+  }
+]
+`;
+
 exports[`mappers > map huobi messages 3`] = `
 [
   {
@@ -16066,6 +16245,60 @@ exports[`mappers > map phemex messages 16`] = `
 
 exports[`mappers > map phemex messages 17`] = `
 []
+`;
+
+exports[`mappers > map phemex messages 18`] = `
+[
+  {
+    "type": "trade",
+    "symbol": "BTCUSD",
+    "exchange": "phemex",
+    "id": undefined,
+    "price": 60466.4,
+    "amount": 2122,
+    "side": "sell",
+    "timestamp": "2026-12-01T14:00:54.000931Z",
+    "localTimestamp": "2019-12-01T00:00:01.275Z"
+  },
+  {
+    "type": "trade",
+    "symbol": "BTCUSD",
+    "exchange": "phemex",
+    "id": undefined,
+    "price": 60461.1,
+    "amount": 970,
+    "side": "sell",
+    "timestamp": "2026-12-01T14:00:54.000931Z",
+    "localTimestamp": "2019-12-01T00:00:01.275Z"
+  }
+]
+`;
+
+exports[`mappers > map phemex messages 19`] = `
+[
+  {
+    "type": "trade",
+    "symbol": "BTCUSDT",
+    "exchange": "phemex",
+    "id": undefined,
+    "price": 60414.8,
+    "amount": 0.02,
+    "side": "sell",
+    "timestamp": "2026-12-01T14:01:04.125623Z",
+    "localTimestamp": "2019-12-01T00:00:01.275Z"
+  },
+  {
+    "type": "trade",
+    "symbol": "BTCUSDT",
+    "exchange": "phemex",
+    "id": undefined,
+    "price": 60412.9,
+    "amount": 1.391,
+    "side": "sell",
+    "timestamp": "2026-12-01T14:01:04.138569Z",
+    "localTimestamp": "2019-12-01T00:00:01.275Z"
+  }
+]
 `;
 
 exports[`mappers > map phemex messages 2`] = `
