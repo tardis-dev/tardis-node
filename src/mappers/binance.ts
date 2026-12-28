@@ -454,8 +454,7 @@ class BinanceLiquidationsMapper implements Mapper<'binance-futures' | 'binance-d
       symbol: binanceLiquidation.s,
       exchange: this._exchange,
       id: undefined,
-      // ap and z are the average price and total quantity of all fills of the order.
-      // p is its limit price, which is away from the market, and l is the quantity of the last fill only.
+      // ap and z cover all fills of the order. p is only its limit price and l is only its last fill.
       price: Number(binanceLiquidation.ap),
       amount: Number(binanceLiquidation.z),
       side: binanceLiquidation.S === 'SELL' ? 'sell' : 'buy',
@@ -595,9 +594,9 @@ type BinanceFuturesForceOrderData = {
     q: string // Original Quantity
     p: string // Price
     ap: string // Average Price
-    X: 'FILLED' // Order Status
-    l: '0.014' // Order Last Filled Quantity
-    T: 1568014460893 // Order Trade Time
+    X: string // Order Status
+    l: string // Order Last Filled Quantity
+    T: number // Order Trade Time
     z: string // Order Filled Accumulated Quantity
   }
 }

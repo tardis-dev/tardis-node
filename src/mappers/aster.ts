@@ -340,7 +340,7 @@ class AsterFuturesLiquidationsMapper implements Mapper<'aster-futures', Liquidat
       symbol: order.s,
       exchange: 'aster-futures',
       id: undefined,
-      // The same fields as for Binance: average price and total quantity of all fills.
+      // ap and z cover all fills of the order, as on Binance.
       price: Number(order.ap),
       amount: Number(order.z),
       side: order.S === 'SELL' ? 'sell' : 'buy',
