@@ -34,7 +34,8 @@ class CoinbaseDerivativesTradesMapper implements Mapper<'coinbase-derivatives', 
         continue
       }
 
-      for (const trade of event.trades) {
+      // Coinbase lists the trades of an event newest first.
+      for (const trade of event.trades.toReversed()) {
         if (Number(trade.trade_id) <= (this._snapshotTradeIds.get(trade.product_id) ?? 0)) {
           continue
         }

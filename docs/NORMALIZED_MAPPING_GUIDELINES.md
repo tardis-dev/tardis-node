@@ -19,7 +19,7 @@ Use these rules to map exchange messages to [normalized types](../src/types.ts).
 
 ## Type Semantics
 
-- **Trades** report the taker’s side. Invert maker-side flags. Skip initial trade history when incremental updates are available.
+- **Trades** report the taker’s side. Invert maker-side flags. Skip initial trade history when incremental updates are available. Return the trades of one message oldest first, also when the exchange lists them newest first.
 - **Book changes** describe absolute amounts per price level. Zero removes a level. Verify what the sign means before converting signed amounts into nonnegative sizes. See [snapshot alignment](#book-snapshot-alignment).
 - **Book tickers** come from a verified native best bid and ask feed. Use a generic ticker only if it is the only source. Emit repeated, one-sided and empty quotes as received. Derive `quotes` from L2.
 - **Derivative tickers** track futures, perpetuals and combinations. Single options belong in option summaries; keep them here only if the exchange has no option summary mapper. Use the exchange’s price for the whole strategy. Keep quantities in exchange units. Exclude spot pairs. `lastPrice` is the last trade price, never a mid or mark price. Express funding as a decimal per period. `fundingRate` applies at the next `fundingTimestamp`, and `predictedFundingRate` estimates the following period. See [cached state](EXCHANGE_NUMERIC_FIELDS.md#cached-state).

@@ -76,7 +76,10 @@ class HuobiTradesMapper implements Mapper<'huobi' | 'huobi-dm' | 'huobi-dm-swap'
   *map(message: HuobiTradeDataMessage, localTimestamp: Date): IterableIterator<Trade> {
     const symbol = message.ch.split('.')[1].toUpperCase()
 
-    for (const huobiTrade of message.tick.data) {
+    // HTX Spot lists the trades of a message newest first, HTX derivatives list them oldest first.
+    const trades = this._exchange === 'huobi' ? message.tick.data.toReversed() : message.tick.data
+
+    for (const huobiTrade of trades) {
       yield {
         type: 'trade',
         symbol,
