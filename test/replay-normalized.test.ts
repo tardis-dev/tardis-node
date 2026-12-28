@@ -192,6 +192,25 @@ test('scoped disconnect markers restart only the named channels of requested sym
   assert.deepStrictEqual(snapshots, ['BTCUSDT 100', 'ETHUSDT 100', 'BTCUSDT 105', 'ETHUSDT 101', 'BTCUSDT 110', 'ETHUSDT 110'])
 })
 
+test('Bybit and Gate.io tickers are sent again after a disconnect of their own symbol, even when no value changed', async () => {
+  const values = { symbol: 'BTCUSDT', lastPrice: '28560.00', markPrice: '28560.00', indexPrice: '28566.94', openInterest: '449736676' }
+  const bybit = { topic: 'tickers.BTCUSDT', type: 'snapshot', data: values, ts: 1782864000000 }
+  const result = [{ contract: 'BTC_USDT', last: '5.67', funding_rate: '0.0001', mark_price: '5.735', index_price: '5.734' }]
+  const gate = { time_ms: 1782864000000, channel: 'futures.tickers', event: 'update', result }
+  const disconnect = (symbol: string) => ({ tardisType: 'disconnect', scope: [{ channels: ['tickers'], symbols: [symbol] }] })
+  for (const [exchange, ticker, symbol] of [
+    ['bybit', bybit, 'BTCUSDT'],
+    ['gate-io-futures', gate, 'BTC_USDT']
+  ] as const) {
+    feed = messageLines(ticker, disconnect('OTHER'), ticker, disconnect(symbol), ticker)
+    const tickers = await Array.fromAsync(replayNormalized({ ...normalizedOptions(), exchange }, normalizeDerivativeTickers))
+    assert.deepStrictEqual(
+      tickers.map((ticker) => ticker.localTimestamp.getUTCSeconds()),
+      [0, 4]
+    )
+  }
+})
+
 test('unscoped disconnect markers restart every mapper as an empty line does, and each one is reported', async () => {
   const scoped = { tardisType: 'disconnect', scope: [{ channels: ['trade'] }] }
   const full = { tardisType: 'disconnect', reason: 'scheduled_refresh' }

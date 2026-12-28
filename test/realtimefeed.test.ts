@@ -13,10 +13,13 @@ for (const connections of [1, 2]) {
       if (url.includes('/depth?')) return new Promise<Response>((resolve) => snapshotRequests.push(resolve))
       return Promise.resolve(Response.json({ rateLimits: [{ rateLimitType: 'REQUEST_WEIGHT', limit: 2400 }] }))
     })
-    const snapshotRequested = (count: number) =>
-      t.waitFor(() => assert.strictEqual(snapshotRequests.length, count), { interval: 5, timeout: 10_000 })
-    const answerSnapshot = (request: number, lastUpdateId: number, price: number) =>
-      snapshotRequests[request](Response.json({ lastUpdateId, bids: [[String(price), '1']], asks: [] }))
+    const waitForCount = (items: unknown[], count: number) =>
+      t.waitFor(() => assert.strictEqual(items.length, count), { interval: 5, timeout: 10_000 })
+    const snapshotRequest = async (count: number) => {
+      await waitForCount(snapshotRequests, count)
+      return (lastUpdateId: number, price: number) =>
+        snapshotRequests[count - 1](Response.json({ lastUpdateId, bids: [[String(price), '1']], asks: [] }))
+    }
 
     const sockets: { public: WebSocket[]; market: WebSocket[] } = { public: [], market: [] }
     const server = new WebSocketServer({ host: '127.0.0.1', port: 0 })
@@ -54,13 +57,17 @@ for (const connections of [1, 2]) {
 
     t.after(async () => {
       await messages.return?.()
+      // An unanswered request would keep the process running until it times out.
+      for (const answer of snapshotRequests) answer(Response.json({}))
       server.close()
       delete process.env.WSS_URL_BINANCE_FUTURES
     })
 
+    // The feed runs only while a message is awaited, so ask for the next one before waiting for its snapshot request.
     let received = next()
-    await snapshotRequested(1)
-    answerSnapshot(0, 10, 100)
+    const answerFirst = await snapshotRequest(1)
+    await waitForCount(sockets.market, connections - 1)
+    answerFirst(10, 100)
     assert.deepStrictEqual(await received, ['snapshot', 100])
     sendUpdate(10, 11, 101)
     assert.deepStrictEqual(await next(), ['update', 101])
@@ -71,14 +78,14 @@ for (const connections of [1, 2]) {
     assert.deepStrictEqual(errors, ['SequenceGapError'])
 
     received = next()
-    await snapshotRequested(2)
+    const answerDropped = await snapshotRequest(2)
     sockets.public[1].terminate()
     assert.deepStrictEqual(await received, bookDisconnect)
 
     received = next()
-    await snapshotRequested(3)
-    answerSnapshot(1, 20, 200)
-    answerSnapshot(2, 5, 300)
+    const answerCurrent = await snapshotRequest(3)
+    answerDropped(20, 200)
+    answerCurrent(5, 300)
     assert.deepStrictEqual(await received, ['snapshot', 300])
     sendUpdate(5, 6, 301)
     assert.deepStrictEqual(await next(), ['update', 301])
