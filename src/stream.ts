@@ -1,6 +1,7 @@
 import { debug } from './debug.ts'
+import { restartScopedStreams } from './disconnectmarker.ts'
 import { abortableWait, createNormalizedSymbolFilter, getFilters, getRetryDelay, normalizeMessages, toNormalizedSymbols } from './handy.ts'
-import { MapperFactory } from './mappers/index.ts'
+import { Mapper, MapperFactory } from './mappers/index.ts'
 import { createManagedRealTimeIterator, type ManagedRealTimeIterator } from './realtimeiterator.ts'
 import { createRealTimeFeed, getRealTimeFeedFactory } from './realtimefeeds/index.ts'
 import { Disconnect, Exchange, Filter, FilterForExchange } from './types.ts'
@@ -46,9 +47,9 @@ async function* _stream<T extends Exchange, U extends boolean = false>(
       const message = result.value
       if (message.__disconnect__ === true) {
         // __disconnect__ message means that websocket connection has been closed
-        // notify about it by yielding undefined if flag is set
+        // notify about it by yielding undefined if flag is set, or what it affects if other connections are still open
         if (withDisconnects) {
-          yield undefined as any
+          yield (message.scope && { localTimestamp: new Date(), message: { tardisType: 'disconnect', scope: message.scope } }) as any
         }
       } else {
         yield {
@@ -103,9 +104,17 @@ async function* _streamNormalized<T extends Exchange, U extends MapperFactory<T,
 
   while (state.closeController.signal.aborted === false) {
     try {
-      const createMappers = (localTimestamp: Date) =>
-        normalizers.map((m) => (m.getLatest === undefined ? m(exchange, localTimestamp) : m.getLatest(exchange)))
-      const mappers = createMappers(new Date())
+      const createMapper = (m: MapperFactory<any, any>) => (m.getLatest === undefined ? m(exchange, new Date()) : m.getLatest(exchange))
+      const createMappers = () => normalizers.map(createMapper)
+      const restartMappers = function* (mappers: Mapper<any, any>[], { localTimestamp, message }: { localTimestamp: Date; message: any }) {
+        for (const restart of restartScopedStreams(exchange, symbols, mappers, normalizers, message.scope, createMapper)) {
+          // A disconnect without a data type would incorrectly signal a full restart.
+          if (restart.dataType !== undefined) {
+            yield { type: 'disconnect', exchange, localTimestamp, ...restart } satisfies Disconnect
+          }
+        }
+      }
+      const mappers = createMappers()
       const filters = getFilters(mappers, symbols)
 
       const messages = stream({
@@ -129,6 +138,7 @@ async function* _streamNormalized<T extends Exchange, U extends MapperFactory<T,
         messages,
         mappers,
         createMappers,
+        restartMappers,
         withDisconnectMessages,
         filter,
         new Date()

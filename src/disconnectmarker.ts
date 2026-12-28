@@ -24,17 +24,24 @@ export function isDisconnectMarker(line: Buffer, offset: number) {
 }
 
 // Reset one mapper at a time so consumers can stop before the next one runs.
+// A mapper without `reset` is created again in real time: otherwise a ticker would repeat old prices while the connection that sends
+// them is down. Its values from other connections are missing until they are sent again. Replay keeps the mapper and those values.
 export function* restartScopedStreams(
   exchange: Exchange,
   symbols: string[] | undefined,
   mappers: Mapper<any, any>[],
   normalizers: MapperFactory<any, any>[],
-  scope: NonNullable<DisconnectMarker['scope']>
+  scope: NonNullable<DisconnectMarker['scope']>,
+  createMapper?: (normalizer: MapperFactory<any, any>) => Mapper<any, any>
 ) {
   for (const [mapperIndex, mapper] of mappers.entries()) {
     const restart = matchScope(exchange, scope, mapper.getFilters(symbols ?? []))
     if (restart !== undefined) {
-      mapper.reset?.(restart.symbols)
+      if (mapper.reset !== undefined) {
+        mapper.reset(restart.symbols)
+      } else if (createMapper !== undefined) {
+        mappers[mapperIndex] = createMapper(normalizers[mapperIndex])
+      }
       yield { symbols: restart.symbols && toNormalizedSymbols(exchange, restart.symbols), dataType: normalizers[mapperIndex].dataType }
     }
   }

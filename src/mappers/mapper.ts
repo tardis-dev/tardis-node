@@ -3,7 +3,8 @@ import {
   asNumberOrUndefined,
   asPositiveNumberOrUndefined,
   type NumericInput,
-  type NumericOptions
+  type NumericOptions,
+  resetSymbolState
 } from '../handy.ts'
 import { DerivativeTicker, Exchange, FilterForExchange, NormalizedData } from '../types.ts'
 
@@ -23,7 +24,8 @@ export type Mapper<T extends Exchange, U extends NormalizedData> = {
 
   /**
    * Forgets state for the given exchange-native symbols, compared ignoring case; `undefined` means every symbol.
-   * Implement it only when remembered state would misread a restarted stream.
+   * Implement it only when remembered state would misread a restarted stream. Without it, a partial disconnect keeps
+   * the mapper in replay and creates a new one in real time.
    */
   reset?: (symbols: readonly string[] | undefined) => void
 }
@@ -49,6 +51,10 @@ export class PendingTickerInfoHelper {
     }
 
     return pendingTickerInfo
+  }
+
+  public reset(symbols: readonly string[] | undefined) {
+    resetSymbolState(this._pendingTickers, symbols)
   }
 
   public hasPendingTickerInfo(symbol: string) {

@@ -166,10 +166,15 @@ class BinanceFuturesOpenInterestClient extends PoolingClientBase {
       )
 
       let maxUsedWeight: number | undefined
+      let banError: Error | undefined
 
       for (const result of results) {
         if (result.status === 'rejected') {
-          this._notifyError(result.reason)
+          if (result.reason.status === 418) {
+            banError = result.reason
+          } else {
+            this._notifyError(result.reason)
+          }
           continue
         }
 
@@ -187,6 +192,10 @@ class BinanceFuturesOpenInterestClient extends PoolingClientBase {
       }
 
       this._requestWeightLimiter!.updateUsedWeight(maxUsedWeight, instrumentsBatch.length * OPEN_INTEREST_REQUEST_WEIGHT)
+
+      if (banError !== undefined) {
+        throw banError
+      }
     }
 
     if (waitedForRateLimit) {
