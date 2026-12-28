@@ -189,6 +189,10 @@ class GateIOFuturesDerivativeTickerMapper implements Mapper<'gate-io-futures', D
 
   constructor(private readonly _hasPredictedFundingRate: boolean) {}
 
+  reset(symbols: readonly string[] | undefined) {
+    this.pendingTickerInfoHelper.reset(symbols)
+  }
+
   canHandle(message: GateIOFuturesTicker) {
     return message.channel === 'futures.tickers' && message.event === 'update'
   }

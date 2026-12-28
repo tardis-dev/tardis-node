@@ -34,12 +34,13 @@
     "test": "npm run build && tsc -p test/tsconfig.json && node --experimental-test-module-mocks --import ./test/instant-waits.ts --test \"test/*.test.ts\"",
     "test:update-snapshots": "npm run build && tsc -p test/tsconfig.json && node --experimental-test-module-mocks --import ./test/instant-waits.ts --test --test-update-snapshots \"test/*.test.ts\"",
     "prepare": "npm run build",
-    "format": "prettier --write .",
+    "format": "prettier --write --cache .",
     "check-format": "prettier --check --cache ."
   },
   "files": [
     "src",
     "dist",
+    "!dist/*.tsbuildinfo",
     "example.js"
   ],
   "keywords": [

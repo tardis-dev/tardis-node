@@ -1,61 +1,92 @@
 import { once } from 'node:events'
+import type { AddressInfo } from 'node:net'
 import { test } from 'node:test'
 import { type WebSocket, WebSocketServer } from 'ws'
-import { normalizeBookChanges, normalizeTrades, streamNormalized } from '../dist/index.js'
+import { normalizeBookChanges, normalizeLiquidations, streamNormalized } from '../dist/index.js'
 import { assert } from './assertions.ts'
 
-test(
-  'a sequence gap drops the message, reports one disconnect and starts all connections with a new book',
-  { timeout: 10_000 },
-  async () => {
-    const instId = 'BTC-USDT-SWAP'
-    const book = (action: string, prevSeqId: number, seqId: number, price: number) => ({
-      arg: { channel: 'books', instId },
-      action,
-      data: [{ asks: [], bids: [[String(price), '1', '0', '1']], ts: '1798329600000', prevSeqId, seqId }]
+for (const connections of [1, 2]) {
+  test(`a dropped connection restarts only its own book from a new snapshot, with ${connections} open`, { timeout: 10_000 }, async (t) => {
+    // The test answers each REST snapshot request itself, so a snapshot can arrive after its connection dropped.
+    const snapshotRequests: ((response: Response) => void)[] = []
+    t.mock.method(globalThis, 'fetch', (url: string) => {
+      if (url.includes('/depth?')) return new Promise<Response>((resolve) => snapshotRequests.push(resolve))
+      return Promise.resolve(Response.json({ rateLimits: [{ rateLimitType: 'REQUEST_WEIGHT', limit: 2400 }] }))
     })
-    const subscriptions: string[] = []
-    let bookSocket: WebSocket
+    const snapshotRequested = (count: number) =>
+      t.waitFor(() => assert.strictEqual(snapshotRequests.length, count), { interval: 5, timeout: 10_000 })
+    const answerSnapshot = (request: number, lastUpdateId: number, price: number) =>
+      snapshotRequests[request](Response.json({ lastUpdateId, bids: [[String(price), '1']], asks: [] }))
+
+    const sockets: { public: WebSocket[]; market: WebSocket[] } = { public: [], market: [] }
     const server = new WebSocketServer({ host: '127.0.0.1', port: 0 })
-    server.on('connection', (socket) => {
-      socket.once('message', (data) => {
-        const [{ channel }] = JSON.parse(data.toString()).args
-        subscriptions.push(channel)
-        if (channel === 'books') bookSocket = socket
-        // Trades and books use separate connections. Send the books once both are open.
-        const messages = {
-          2: [book('snapshot', -1, 10, 100), book('update', 10, 11, 101), book('update', 12, 13, 102)],
-          4: [book('snapshot', -1, 50, 200), book('update', 50, 51, 201)]
-        }[subscriptions.length]
-        messages?.forEach((message) => bookSocket.send(JSON.stringify(message)))
-      })
+    server.on('connection', (socket, request) => {
+      sockets[request.url === '/public/stream' ? 'public' : 'market'].push(socket)
+      // The feed returns a REST snapshot only together with the next WebSocket message, so keep them coming.
+      const confirming = setInterval(() => socket.send('{"result":null,"id":1}'), 5)
+      socket.on('close', () => clearInterval(confirming))
     })
     await once(server, 'listening')
-    const address = server.address()
-    assert.ok(address !== null && typeof address === 'object')
-    process.env.WSS_URL_OKEX_SWAP = `ws://127.0.0.1:${address.port}`
+    process.env.WSS_URL_BINANCE_FUTURES = `ws://127.0.0.1:${(server.address() as AddressInfo).port}`
 
-    const errors: string[] = []
-    const options = {
-      exchange: 'okex-swap' as const,
-      symbols: [instId],
-      withDisconnectMessages: true,
-      onError: (error: Error) => errors.push(error.name)
+    const sendUpdate = (previousId: number, id: number, price: number) => {
+      const data = { e: 'depthUpdate', E: 1798329600000, s: 'BTCUSDT', U: id, u: id, pu: previousId, b: [[String(price), '1']], a: [] }
+      sockets.public.at(-1)!.send(JSON.stringify({ stream: 'btcusdt@depth@0ms', data }))
     }
-    const messages = streamNormalized(options, normalizeTrades, normalizeBookChanges)
-    try {
-      const received = []
-      while (received.length < 5) {
-        const message = (await messages.next()).value
-        received.push(message.type === 'book_change' ? [message.isSnapshot, message.bids[0].price] : message.type)
-      }
-      assert.deepStrictEqual(received, [[true, 100], [false, 101], 'disconnect', [true, 200], [false, 201]])
-      assert.deepStrictEqual(errors, ['SequenceGapError'])
-      assert.deepStrictEqual(subscriptions.toSorted(), ['books', 'books', 'trades-all', 'trades-all'])
-    } finally {
-      delete process.env.WSS_URL_OKEX_SWAP
+    const errors: string[] = []
+    const messages = streamNormalized(
+      {
+        exchange: 'binance-futures',
+        symbols: ['btcusdt'],
+        withDisconnectMessages: true,
+        onError: (error) => errors.push(error.name)
+      },
+      // Liquidations come over a second connection.
+      ...(connections === 1 ? [normalizeBookChanges] : [normalizeBookChanges, normalizeLiquidations])
+    )
+    const next = async () => {
+      const message = (await messages.next()).value
+      if (message.type === 'book_change') return [message.isSnapshot ? 'snapshot' : 'update', message.bids[0].price]
+      if (message.type === 'disconnect') return ['disconnect', message.dataType, message.symbols]
+      return [message.type, message.price]
+    }
+    const bookDisconnect = ['disconnect', connections === 1 ? undefined : 'book_change', ['BTCUSDT']]
+
+    t.after(async () => {
       await messages.return?.()
       server.close()
-    }
-  }
-)
+      delete process.env.WSS_URL_BINANCE_FUTURES
+    })
+
+    let received = next()
+    await snapshotRequested(1)
+    answerSnapshot(0, 10, 100)
+    assert.deepStrictEqual(await received, ['snapshot', 100])
+    sendUpdate(10, 11, 101)
+    assert.deepStrictEqual(await next(), ['update', 101])
+
+    // Update 12 is missing.
+    sendUpdate(12, 13, 103)
+    assert.deepStrictEqual(await next(), bookDisconnect)
+    assert.deepStrictEqual(errors, ['SequenceGapError'])
+
+    received = next()
+    await snapshotRequested(2)
+    sockets.public[1].terminate()
+    assert.deepStrictEqual(await received, bookDisconnect)
+
+    received = next()
+    await snapshotRequested(3)
+    answerSnapshot(1, 20, 200)
+    answerSnapshot(2, 5, 300)
+    assert.deepStrictEqual(await received, ['snapshot', 300])
+    sendUpdate(5, 6, 301)
+    assert.deepStrictEqual(await next(), ['update', 301])
+
+    if (connections === 1) return
+    const order = { s: 'BTCUSDT', S: 'SELL', X: 'FILLED', p: '99', z: '1', T: 1798329600000 }
+    sockets.market[0].send(JSON.stringify({ stream: 'btcusdt@forceOrder', data: { e: 'forceOrder', o: order } }))
+    assert.deepStrictEqual(await next(), ['liquidation', 99])
+    assert.deepStrictEqual([sockets.public.length, sockets.market.length], [3, 1])
+  })
+}
