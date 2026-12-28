@@ -62,15 +62,15 @@ export class CoinbaseRealTimeFeed extends RealTimeFeedBase {
         const subscribeToMatchesChannel = this.channelMappings.matches.includes(filter.channel)
         let channel
 
-        if (subscribeToFullChannel) {
-          channel = 'full'
-        } else if (subscribeToLevel2Channel) {
+        if (subscribeToLevel2Channel) {
           if (this._hasCredentials) {
             channel = 'level2'
           } else {
             // for not authenticated connections use batch channel, non batched l2 updates require auth
             channel = 'level2_batch'
           }
+        } else if (subscribeToFullChannel && (this.channelMappings.full.includes(filter.channel) || subscribeToMatchesChannel)) {
+          channel = 'full'
         } else if (subscribeToMatchesChannel) {
           channel = 'matches'
         } else {
