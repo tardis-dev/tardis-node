@@ -35,7 +35,7 @@ Use this shape in the PR description or implementation notes:
 | ------- | ---------------- | ---- | ---------- | ------------- | ----------------------- |
 |         |                  |      |            |               |                         |
 
-Mappers to implement depend on what the exchange provides: trades, book changes, tickers, derivative tickers, liquidations, book tickers, options summaries, etc. Do not stop at the channel list; inspect the fields each channel carries and map every supported normalized field. List each field left `undefined` in the table, with the recorded messages searched for it. Use [NORMALIZED_MAPPING_GUIDELINES.md](NORMALIZED_MAPPING_GUIDELINES.md) for normalized field semantics.
+Mappers to implement depend on what the exchange provides: trades, book changes, tickers, derivative tickers, liquidations, book tickers, options summaries, etc. Do not stop at the channel list; inspect the fields each channel carries and map every supported normalized type. Use [NORMALIZED_MAPPING_GUIDELINES.md](NORMALIZED_MAPPING_GUIDELINES.md) for normalized field semantics.
 
 Mapper decisions to make explicit:
 

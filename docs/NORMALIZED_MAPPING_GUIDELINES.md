@@ -5,7 +5,7 @@ Use these rules to map exchange messages to [normalized types](../src/types.ts).
 ## General Rules
 
 - Map a field only when exchange documentation or recordings confirm it has the same meaning, unit and time horizon as the normalized field after conversion. Preserve identifiers exactly. A trade `id` must identify one fill. Use an order or event ID only if the feed has no fill ID.
-- `timestamp` is the exchange time of the reported change, not of the last trade or a periodic refresh. If the feed has no such time, or it stands still while prices change, use `localTimestamp`. Always preserve the original receipt time.
+- Use the exchange time of the reported change for `timestamp`, not the time of the last trade. If the feed has no such time, use `localTimestamp`. Always preserve the original receipt time.
 - Use `reset(symbols)` and `resetSymbolState` when a restarted stream needs a fresh book or quote. Clear only the named symbols, or all symbols when `symbols` is `undefined`. For derivative tickers and option summaries, keep values from unaffected channels because they may never be resent.
 - Select the feed version by date. Keep incompatible formats in separate mappers. Add fallbacks or conversions only for verified feed variants.
 - When combining channels, define which messages update state, which can emit rows and which supply the timestamp. Check for stale values and time regressions at startup and after reconnects.
