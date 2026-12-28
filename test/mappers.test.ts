@@ -11713,6 +11713,32 @@ test('map crypto-com messages', () => {
         channel: 'estimatedfunding',
         data: [{ v: '0.000012248', t: 1727755259000 }]
       }
+    },
+    // Sent right after subscribing on 2026-12-01, shortened to two trades. They were made before the subscription.
+    {
+      id: 1,
+      method: 'subscribe',
+      code: 0,
+      result: {
+        instrument_name: 'STX_USD',
+        subscription: 'trade.STX_USD',
+        channel: 'trade',
+        data: [
+          { d: '1796082699131979709', t: 1796082699131, p: '0.2626', q: '16.8', s: 'BUY', i: 'STX_USD', m: '4611686018432117330' },
+          { d: '1796082476342577892', t: 1796082476342, p: '0.2637', q: '37.8', s: 'SELL', i: 'STX_USD', m: '4611686018432117329' }
+        ]
+      }
+    },
+    {
+      id: -1,
+      method: 'subscribe',
+      code: 0,
+      result: {
+        instrument_name: 'STX_USD',
+        subscription: 'trade.STX_USD',
+        channel: 'trade',
+        data: [{ d: '1796083203038780103', t: 1796083203038, p: '0.2632', q: '4.6', s: 'BUY', i: 'STX_USD', m: '4611686018432117331' }]
+      }
     }
   ]
 
