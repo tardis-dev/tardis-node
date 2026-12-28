@@ -6389,6 +6389,33 @@ describe('mappers', () => {
             volume_by_product: 37853.5120461
           }
         }
+      },
+      // ETH_USD with no sell orders on 2024-03-01, sent as price 0 and size 0
+      {
+        jsonrpc: '2.0',
+        method: 'channelMessage',
+        params: {
+          channel: 'lightning_ticker_ETH_USD',
+          message: {
+            product_code: 'ETH_USD',
+            state: 'RUNNING',
+            timestamp: '2024-03-01T00:17:28.8402899Z',
+            tick_id: 2686572,
+            best_bid: 3340.13,
+            best_ask: 0,
+            best_bid_size: 0.1221158,
+            best_ask_size: 0,
+            total_bid_depth: 11.7210263,
+            total_ask_depth: 0,
+            market_bid_size: 0,
+            market_ask_size: 0,
+            ltp: 3366.68,
+            volume: 224.441136,
+            volume_by_product: 224.441136,
+            preopen_end: null,
+            circuit_break_end: null
+          }
+        }
       }
     ]
 
@@ -14513,6 +14540,10 @@ test('map bullish derivative ticker messages', () => {
     }
     snapshot(mappedMessages)
   }
+
+  // A Spot pair has no index price to ask for
+  snapshot(mapper.getFilters(['BTCUSDC']))
+  snapshot(mapper.getFilters(['BTCUSDC', 'BTC-USDC-PERP']))
 })
 
 test('map bullish option summary messages', () => {
@@ -14721,6 +14752,10 @@ test('map bullish option summary messages', () => {
     }
     snapshot(mappedMessages)
   }
+
+  // A Spot pair has no index price to ask for
+  snapshot(mapper.getFilters(['BTCUSDC']))
+  snapshot(mapper.getFilters(['BTCUSDC', 'BTC-USDC-20260425-70000-C']))
 })
 
 test('map lighter trade messages', () => {
