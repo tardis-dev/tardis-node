@@ -82,21 +82,6 @@ abstract class HuobiRealTimeFeedBase extends MultiConnectionRealTimeFeedBase {
 
       yield new HuobiOpenInterestClient(exchange, this.httpURL, instruments, this.getOpenInterestURLPath.bind(this), onError)
     }
-
-    const optionMarketIndexFilters = filters.filter((f) => f.channel === 'option_market_index')
-    if (optionMarketIndexFilters.length > 0) {
-      const instruments = optionMarketIndexFilters.flatMap((s) => s.symbols ?? [])
-
-      yield new HuobiOptionsMarketIndexClient(exchange, this.httpURL, instruments, onError)
-    }
-
-    const optionIndexFilters = filters.filter((f) => f.channel === 'option_index')
-
-    if (optionIndexFilters.length > 0) {
-      const instruments = optionIndexFilters.flatMap((s) => s.symbols ?? [])
-
-      yield new HuobiOptionsIndexClient(exchange, this.httpURL, instruments, onError)
-    }
   }
 
   protected getOpenInterestURLPath(symbol: string) {
@@ -334,94 +319,6 @@ class HuobiOpenInterestClient extends PoolingClientBase {
   }
 }
 
-class HuobiOptionsMarketIndexClient extends PoolingClientBase {
-  constructor(
-    exchange: string,
-    private readonly _httpURL: string,
-    private readonly _instruments: string[],
-    onError?: (error: Error) => void
-  ) {
-    super(exchange, 4, onError)
-  }
-
-  protected async poolDataToStream(outputStream: Writable) {
-    if (this._instruments.length === 0) {
-      throw new Error('HuobiRealTimeFeed requires explicitly specified symbols when subscribing to live feed')
-    }
-
-    for (const instruments of batch(this._instruments, 10)) {
-      await Promise.all(
-        instruments.map(async (instrument) => {
-          if (outputStream.destroyed) {
-            return
-          }
-          const url = `${this._httpURL}/option_market_index?contract_code=${instrument}`
-          const { data: body } = await getJSON<any>(url, { timeout: 10000 })
-
-          if (body.status !== 'ok') {
-            throw new Error(`open interest response error:${JSON.stringify(body)}, url:${url}`)
-          }
-
-          const marketIndexMessage = {
-            ch: `market.${instrument}.option_market_index`,
-            generated: true,
-            data: body.data[0],
-            ts: body.ts
-          }
-
-          if (outputStream.writable) {
-            outputStream.write(marketIndexMessage)
-          }
-        })
-      )
-    }
-  }
-}
-
-class HuobiOptionsIndexClient extends PoolingClientBase {
-  constructor(
-    exchange: string,
-    private readonly _httpURL: string,
-    private readonly _instruments: string[],
-    onError?: (error: Error) => void
-  ) {
-    super(exchange, 4, onError)
-  }
-
-  protected async poolDataToStream(outputStream: Writable) {
-    if (this._instruments.length === 0) {
-      throw new Error('HuobiRealTimeFeed requires explicitly specified symbols when subscribing to live feed')
-    }
-
-    for (const instruments of batch(this._instruments, 10)) {
-      await Promise.allSettled(
-        instruments.map(async (instrument) => {
-          if (outputStream.destroyed) {
-            return
-          }
-          const url = `${this._httpURL}/option_index?symbol=${instrument}`
-          const { data: body } = await getJSON<any>(url, { timeout: 10000 })
-
-          if (body.status !== 'ok') {
-            throw new Error(`open interest response error:${JSON.stringify(body)}, url:${url}`)
-          }
-
-          const optionIndexMessage = {
-            ch: `market.${instrument}.option_index`,
-            generated: true,
-            data: body.data[0],
-            ts: body.ts
-          }
-
-          if (outputStream.writable) {
-            outputStream.write(optionIndexMessage)
-          }
-        })
-      )
-    }
-  }
-}
-
 export class HuobiRealTimeFeed extends HuobiRealTimeFeedBase {
   protected wssURL = 'wss://api-aws.huobi.pro/ws'
   protected httpURL = 'https://api.huobi.pro/v1'
@@ -486,20 +383,5 @@ export class HuobiDMLinearSwapRealTimeFeed extends HuobiRealTimeFeedBase {
 
   protected getOpenInterestURLPath(symbol: string) {
     return `swap_open_interest?contract_code=${symbol}`
-  }
-}
-
-export class HuobiDMOptionsRealTimeFeed extends HuobiRealTimeFeedBase {
-  protected wssURL = 'wss://api.hbdm.com/option-ws'
-  protected httpURL = 'https://api.hbdm.com/option-api/v1'
-
-  protected suffixes = {
-    trade: '.detail',
-    depth: '.size_150.high_freq',
-    basis: '.1min.close'
-  }
-
-  protected getOpenInterestURLPath(symbol: string) {
-    return `option_open_interest?contract_code=${symbol}`
   }
 }

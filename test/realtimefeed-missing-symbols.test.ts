@@ -24,17 +24,10 @@ for (const symbols of [undefined, []]) {
     assert.match(error.message, /DeltaRealTimeFeed requires explicitly specified symbols/)
   })
 
-  test(`FTX instrument poller reports missing symbols: ${JSON.stringify(symbols)}`, { timeout: 10000 }, async () => {
-    const error = await reportedError('ftx', [{ channel: 'instrument', symbols }])
-    assert.match(error.message, /FTXRealTimeFeed requires explicitly specified symbols/)
+  test(`Huobi open interest poller reports missing symbols: ${JSON.stringify(symbols)}`, { timeout: 10000 }, async () => {
+    const error = await reportedError('huobi-dm', [{ channel: 'open_interest', symbols }])
+    assert.match(error.message, /HuobiRealTimeFeed requires explicitly specified symbols/)
   })
-
-  for (const channel of ['open_interest', 'option_index', 'option_market_index']) {
-    test(`Huobi options ${channel} poller reports missing symbols: ${JSON.stringify(symbols)}`, { timeout: 10000 }, async () => {
-      const error = await reportedError('huobi-dm-options', [{ channel, symbols }])
-      assert.match(error.message, /HuobiRealTimeFeed requires explicitly specified symbols/)
-    })
-  }
 }
 
 test('streamNormalized waits before retrying a feed that rejects missing symbols', { timeout: 10000 }, async () => {
