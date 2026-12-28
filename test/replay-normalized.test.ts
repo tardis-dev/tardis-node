@@ -1,7 +1,6 @@
 import { afterEach, mock, test } from 'node:test'
 import { EventEmitter } from 'node:events'
 import { assert } from './assertions.ts'
-import { EXCHANGE_MESSAGES } from './exchange-messages.ts'
 import type { Exchange } from '../dist/index.js'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
@@ -56,23 +55,11 @@ const {
   computeBookSnapshots,
   computeTradeBars,
   normalizeBookChanges,
-  normalizeBookTickers,
   normalizeDerivativeTickers,
-  normalizeLiquidations,
-  normalizeOptionsSummary,
   normalizeTrades,
   replay,
   replayNormalized
 } = await import('../dist/index.js')
-
-const NORMALIZERS = [
-  normalizeTrades,
-  normalizeBookChanges,
-  normalizeBookTickers,
-  normalizeDerivativeTickers,
-  normalizeOptionsSummary,
-  normalizeLiquidations
-]
 
 afterEach(() => {
   feed = ''
@@ -82,24 +69,34 @@ afterEach(() => {
   }
 })
 
-// The snapshot has the requested channels of each connection, then its normalized messages.
-for (const [exchange, messages] of Object.entries(EXCHANGE_MESSAGES) as [Exchange, string][]) {
-  test(`replays recorded ${exchange} messages`, async (t) => {
-    const output = []
-    for (const connection of messages.trim().split('\n\n')) {
-      feed = connection + '\n'
-      const from = new Date(connection.slice(0, 16) + 'Z')
-      const options = { exchange, from: from.toISOString(), to: new Date(from.valueOf() + 60_000).toISOString() }
-      const normalizers = NORMALIZERS.filter((normalizer) => isSupported(() => normalizer(exchange, from)))
-      const all = await Array.fromAsync(replayNormalized(options, ...normalizers))
-      // Asking for the symbols found in the output must return the same messages.
-      const symbols = [...new Set(all.map((message) => message.symbol))]
-      assert.deepStrictEqual(await Array.fromAsync(replayNormalized({ ...options, symbols }, ...normalizers)), all)
-      output.push(requests.at(-1)?.filters, ...all)
-    }
-    t.assert.snapshot(output)
-  })
-}
+test('trade ids too large for JavaScript numbers are not rounded', async () => {
+  // The numbers are in the text because JavaScript would round them in an object.
+  const trades: [Exchange, string, string[]][] = [
+    [
+      'huobi-dm-linear-swap',
+      '{"ch":"market.BTC-USDT.trade.detail","ts":1796083217246,"tick":{"id":100136131718147,"ts":1796083217243,"data":[{"amount":8,"quantity":0.008,"trade_turnover":476.7144,"ts":1796083217243,"id":1001361317181470000,"price":59589.3,"direction":"sell","is_rpi_trade":false},{"amount":4,"quantity":0.004,"trade_turnover":238.3564,"ts":1796083217243,"id":1001361317181470001,"price":59589.1,"direction":"sell","is_rpi_trade":false}]}}',
+      ['1001361317181470000', '1001361317181470001']
+    ],
+    [
+      'crypto-com',
+      '{"code":0,"method":"subscribe","result":{"instrument_name":"AERGO_BTC","subscription":"trade.AERGO_BTC","channel":"trade","data":[{"dataTime":1656633599979,"d":2643981866627303306,"s":"SELL","p":0.0000058818,"q":0.1,"t":1656633599976,"i":"AERGO_BTC"}]}}',
+      ['2643981866627303306']
+    ],
+    [
+      'bithumb',
+      '{"type":"trade","code":"KRW-BTC","trade_price":116281000,"trade_volume":0.0012,"ask_bid":"ASK","trade_timestamp":1790071151078,"sequential_id":1077860633149466018,"timestamp":1790071151369,"stream_type":"REALTIME"}',
+      ['1077860633149466018']
+    ]
+  ]
+  for (const [exchange, message, ids] of trades) {
+    feed = `2026-07-01T00:00:00.0000000Z ${message}\n`
+    const output = await Array.fromAsync(replayNormalized({ ...normalizedOptions(), exchange }, normalizeTrades))
+    assert.deepStrictEqual(
+      output.map((message) => 'id' in message && message.id),
+      ids
+    )
+  }
+})
 
 test('a replay across a mapper switch date requests and maps the channel of each side, only for the requested symbol', async () => {
   const oldTrade = { ts: '1777334340000', price: '1', size: '2', side: 'buy', tradeId: 'old' }
@@ -229,16 +226,6 @@ test('does not silently skip malformed data', async () => {
   await assert.rejects(replay(rawOptions()).next(), SyntaxError)
   await assert.rejects(Array.fromAsync(replayNormalized(normalizedOptions(), resetAwareNormalizer('first', new Map()))), SyntaxError)
 })
-
-function isSupported(createMapper: () => unknown) {
-  try {
-    createMapper()
-    return true
-  } catch (error) {
-    if (error instanceof Error && error.message.includes('not supported')) return false
-    throw error
-  }
-}
 
 function normalizedOptions(withDisconnectMessages = false) {
   return {

@@ -1,22 +1,17 @@
 import assert from 'node:assert/strict'
 import path from 'node:path'
-import { snapshot } from 'node:test'
+import { afterEach, beforeEach, snapshot as snapshotConfiguration, type TestContext } from 'node:test'
 
 export { assert }
 
 const originalToISOString = Date.prototype.toISOString
 const undefinedSnapshotValue = '__TARDIS_NODE_SNAPSHOT_UNDEFINED__'
 
-snapshot.setDefaultSnapshotSerializers([
-  // One line per message keeps a long output readable in a diff.
-  (value) => (Array.isArray(value) ? value.map(snapshotLine).join('\n') : snapshotLine(value))
+snapshotConfiguration.setDefaultSnapshotSerializers([
+  (value) => JSON.stringify(snapshotValue(value), undefined, 2).replaceAll(`"${undefinedSnapshotValue}"`, 'undefined')
 ])
 
-function snapshotLine(value: unknown) {
-  return JSON.stringify(snapshotValue(value)).replaceAll(`"${undefinedSnapshotValue}"`, 'undefined')
-}
-
-snapshot.setResolveSnapshotPath((testFilePath) => {
+snapshotConfiguration.setResolveSnapshotPath((testFilePath) => {
   if (testFilePath === undefined) {
     throw new Error('Cannot resolve snapshot path without a test file path')
   }
@@ -24,6 +19,36 @@ snapshot.setResolveSnapshotPath((testFilePath) => {
   const testName = path.basename(testFilePath, '.ts')
   return path.join(process.cwd(), 'test', '__snapshots__', `${testName}.snapshot`)
 })
+
+let currentTest: TestContext | undefined
+
+beforeEach((context) => {
+  if ('assert' in context) {
+    currentTest = context
+  }
+})
+
+afterEach(() => {
+  currentTest = undefined
+})
+
+export function snapshot(value: unknown) {
+  if (currentTest === undefined) {
+    throw new Error('Snapshots can only be created inside a test')
+  }
+  currentTest.assert.snapshot(value)
+}
+
+export function errorMessageIncludes(expected: string) {
+  return (error: unknown) => {
+    assert.ok(error instanceof Error)
+    assert.ok(
+      error.message.includes(expected),
+      `Expected error message to include ${JSON.stringify(expected)}, received ${JSON.stringify(error.message)}`
+    )
+    return true
+  }
+}
 
 function snapshotValue(value: unknown): unknown {
   if (value === undefined) {
