@@ -5947,6 +5947,22 @@ exports[`mappers > map binance futures messages 15`] = `
 ]
 `;
 
+exports[`mappers > map binance futures messages 16`] = `
+[
+  {
+    "type": "liquidation",
+    "symbol": "ETHUSDT",
+    "exchange": "binance-futures",
+    "id": undefined,
+    "price": 163.67,
+    "amount": 56.364,
+    "side": "sell",
+    "timestamp": "2020-01-15T00:00:56.090Z",
+    "localTimestamp": "2019-09-01T00:00:01.275Z"
+  }
+]
+`;
+
 exports[`mappers > map binance futures messages 2`] = `
 [
   {
