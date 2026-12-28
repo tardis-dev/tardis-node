@@ -22,3 +22,7 @@
 2023-09-15T12:00:00.4938271Z {"market24h":{"close":0,"fundingRate":0,"high":0,"indexPrice":547087,"low":0,"markPrice":0,"open":0,"openInterest":0,"predFundingRate":0,"symbol":"AAVEUSD","turnover":0,"volume":0},"timestamp":1694779200450226492}
 
 2025-03-06T13:09:15.5143498Z {"sequence":12441482889,"symbol":"sREDUSDT","trades":[[1741266555465747983,"Buy",83530000,13526000000]],"type":"incremental"}
+
+2026-12-01T14:00:54.0614907Z {"sequence":24409004343,"symbol":"BTCUSD","trades":[[1796133654000931896,"Sell",604611000,970],[1796133654000931896,"Sell",604664000,2122]],"type":"incremental"}
+
+2026-12-01T14:01:04.1827270Z {"dts":1796133664146481571,"mts":1796133664145041018,"sequence":72766732840,"symbol":"BTCUSDT","trades_p":[[1796133664138569835,"Sell","60412.9","1.391"],[1796133664125623106,"Sell","60414.8","0.02"]],"type":"incremental"}

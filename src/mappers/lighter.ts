@@ -49,7 +49,8 @@ class LighterTradesMapper<T extends LighterExchange> implements Mapper<T, Trade>
   }
 
   *map(message: LighterTradeMessage, localTimestamp: Date): IterableIterator<Trade> {
-    for (const trade of message.trades) {
+    // Lighter lists the trades of a message newest first.
+    for (const trade of message.trades.toReversed()) {
       yield {
         type: 'trade',
         symbol: trade.market_id.toString(),
@@ -86,7 +87,7 @@ class LighterLiquidationMapper<T extends LighterExchange> implements Mapper<T, L
       return
     }
 
-    for (const trade of message.liquidation_trades) {
+    for (const trade of message.liquidation_trades.toReversed()) {
       if (trade.type !== 'liquidation') {
         continue
       }

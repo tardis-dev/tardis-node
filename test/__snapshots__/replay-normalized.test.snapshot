@@ -254,6 +254,9 @@ exports[`replays recorded bitget messages 1`] = `
 {"type":"book_change","symbol":"BTCUSDT","exchange":"bitget","isSnapshot":true,"bids":[{"price":76794,"amount":0.062194},{"price":76793,"amount":0.000032}],"asks":[{"price":76794.01,"amount":1.049783},{"price":76794.05,"amount":0.002881}],"timestamp":"2026-04-28T07:50:56.332Z","localTimestamp":"2026-04-28T00:00:00.000000Z"}
 {"type":"book_change","symbol":"BTCUSDT","exchange":"bitget","isSnapshot":false,"bids":[{"price":76646.9,"amount":0.03914},{"price":76439.78,"amount":0}],"asks":[{"price":76679.99,"amount":0},{"price":76681.49,"amount":0.026085}],"timestamp":"2026-04-28T06:48:00.011Z","localTimestamp":"2026-04-28T00:00:00.000000Z"}
 {"type":"book_ticker","symbol":"BTCUSDT","exchange":"bitget","askPrice":76671.23,"askAmount":0.41581,"bidPrice":76671.22,"bidAmount":0.531211,"timestamp":"2026-04-28T06:48:00.105Z","localTimestamp":"2026-04-28T00:00:00.000000Z"}
+[{"channel":"trade","symbols":["BTCUSDT"]},{"channel":"books15","symbols":["BTCUSDT"]},{"channel":"books1","symbols":["BTCUSDT"]}]
+{"type":"trade","symbol":"BTCUSDT","exchange":"bitget","id":"1379388243912560665","price":86035.57,"amount":0.01,"side":"sell","timestamp":"2025-12-01T14:01:45.820Z","localTimestamp":"2025-12-01T14:01:45.836876Z"}
+{"type":"trade","symbol":"BTCUSDT","exchange":"bitget","id":"1379388243925143552","price":86035,"amount":0.000026,"side":"sell","timestamp":"2025-12-01T14:01:45.823Z","localTimestamp":"2025-12-01T14:01:45.836876Z"}
 `;
 
 exports[`replays recorded bitget-futures messages 1`] = `
@@ -277,6 +280,9 @@ exports[`replays recorded bitget-futures messages 1`] = `
 {"type":"derivative_ticker","symbol":"STORJUSDT","exchange":"bitget-futures","lastPrice":0.4706,"openInterest":8572031.1,"fundingRate":0.0001,"fundingTimestamp":"2024-10-31T08:00:00.000Z","predictedFundingRate":undefined,"indexPrice":0.47080586,"markPrice":0.4705,"timestamp":"2024-10-31T00:00:23.155Z","localTimestamp":"2024-08-23T00:00:00.498525Z"}
 {"type":"derivative_ticker","symbol":"BTCUSDZ24","exchange":"bitget-futures","lastPrice":73733.7,"openInterest":57.714,"fundingRate":undefined,"fundingTimestamp":undefined,"predictedFundingRate":undefined,"indexPrice":72327.926666,"markPrice":73731.8,"timestamp":"2024-10-31T00:00:23.217Z","localTimestamp":"2024-08-23T00:00:00.498525Z"}
 {"type":"book_ticker","symbol":"AQTUSDT","exchange":"bitget-futures","askAmount":4.58,"askPrice":1.4138,"bidPrice":undefined,"bidAmount":undefined,"timestamp":"2024-11-06T02:32:10.169Z","localTimestamp":"2024-08-23T00:00:00.498525Z"}
+[{"channel":"publicTrade","symbols":["BTCUSDT"]},{"channel":"books","symbols":["BTCUSDT"]},{"channel":"books1","symbols":["BTCUSDT"]},{"channel":"ticker","symbols":["BTCUSDT"]},{"channel":"liquidation","symbols":[]}]
+{"type":"trade","symbol":"BTCUSDT","exchange":"bitget-futures","id":"1511659577663045632","price":60565.2,"amount":0.0007,"side":"sell","timestamp":"2026-12-01T14:00:49.268Z","localTimestamp":"2026-12-01T14:00:49.311474Z"}
+{"type":"trade","symbol":"BTCUSDT","exchange":"bitget-futures","id":"1511659577667239936","price":60564.9,"amount":0.0001,"side":"sell","timestamp":"2026-12-01T14:00:49.269Z","localTimestamp":"2026-12-01T14:00:49.311474Z"}
 `;
 
 exports[`replays recorded bithumb messages 1`] = `
@@ -493,6 +499,9 @@ exports[`replays recorded coinbase-derivatives messages 1`] = `
 {"type":"book_ticker","exchange":"coinbase-derivatives","symbol":"BIP-20DEC30-CDE","bidPrice":85925,"bidAmount":25,"askPrice":85935,"askAmount":241,"timestamp":"2026-10-06T09:47:00.391461Z","localTimestamp":"2026-12-20T00:00:00.000000Z"}
 {"type":"derivative_ticker","symbol":"BIP-20DEC30-CDE","exchange":"coinbase-derivatives","lastPrice":85920,"openInterest":undefined,"fundingRate":undefined,"fundingTimestamp":undefined,"predictedFundingRate":undefined,"indexPrice":undefined,"markPrice":undefined,"timestamp":"2026-10-06T09:47:00.391461Z","localTimestamp":"2026-12-20T00:00:00.000000Z"}
 {"type":"derivative_ticker","symbol":"BIP-20DEC30-CDE","exchange":"coinbase-derivatives","lastPrice":85920,"openInterest":5,"fundingRate":0,"fundingTimestamp":undefined,"predictedFundingRate":undefined,"indexPrice":103,"markPrice":undefined,"timestamp":"2026-12-20T00:00:00.000000Z","localTimestamp":"2026-12-20T00:00:00.000000Z"}
+[{"channel":"market_trades","symbols":["BIP-20DEC30-CDE"]},{"channel":"l2_data","symbols":["BIP-20DEC30-CDE"]},{"channel":"ticker","symbols":["BIP-20DEC30-CDE"]},{"channel":"products","symbols":["BIP-20DEC30-CDE"]}]
+{"type":"trade","exchange":"coinbase-derivatives","symbol":"BIP-20DEC30-CDE","id":"145588175778","price":60450,"amount":5,"side":"sell","timestamp":"2026-12-01T14:00:57.559100Z","localTimestamp":"2026-12-01T14:00:57.652700Z"}
+{"type":"trade","exchange":"coinbase-derivatives","symbol":"BIP-20DEC30-CDE","id":"145588175785","price":60445,"amount":1,"side":"sell","timestamp":"2026-12-01T14:00:57.559152Z","localTimestamp":"2026-12-01T14:00:57.652700Z"}
 `;
 
 exports[`replays recorded coinbase-international messages 1`] = `
@@ -840,6 +849,9 @@ exports[`replays recorded huobi messages 1`] = `
 [{"channel":"trade","symbols":["btcusdt"]},{"channel":"mbp","symbols":["btcusdt"]},{"channel":"bbo","symbols":["btcusdt"]}]
 {"type":"book_change","symbol":"BTCUSDT","exchange":"huobi","isSnapshot":true,"bids":[{"price":9137.67,"amount":4.683547},{"price":9137.35,"amount":0.0089},{"price":9137.17,"amount":0.00606},{"price":9137.06,"amount":0.11}],"asks":[{"price":9137.68,"amount":0.190075},{"price":9137.75,"amount":0.01},{"price":9138.23,"amount":0.010945},{"price":9138.27,"amount":0.131941},{"price":9138.47,"amount":0.003},{"price":9138.6,"amount":0.010259},{"price":9138.61,"amount":0.01767},{"price":9138.62,"amount":0.0074},{"price":9138.67,"amount":0.014126}],"timestamp":"2020-07-01T00:00:01.666Z","localTimestamp":"2020-07-03T00:00:01.275054Z"}
 {"type":"book_change","symbol":"BTCUSDT","exchange":"huobi","isSnapshot":false,"bids":[{"price":9137.67,"amount":2.389677}],"asks":[{"price":9137.68,"amount":3.691799}],"timestamp":"2020-07-01T00:00:01.727Z","localTimestamp":"2020-07-03T00:00:01.275054Z"}
+[{"channel":"trade","symbols":["btcusdt"]},{"channel":"mbp","symbols":["btcusdt"]},{"channel":"bbo","symbols":["btcusdt"]}]
+{"type":"trade","symbol":"BTCUSDT","exchange":"huobi","id":"103670752868","price":60597.4,"amount":0.000029649298597194,"side":"sell","timestamp":"2026-12-01T14:00:49.325Z","localTimestamp":"2026-12-01T14:00:49.334716Z"}
+{"type":"trade","symbol":"BTCUSDT","exchange":"huobi","id":"103670752869","price":60595.95,"amount":0.001807,"side":"sell","timestamp":"2026-12-01T14:00:49.325Z","localTimestamp":"2026-12-01T14:00:49.334716Z"}
 `;
 
 exports[`replays recorded huobi-dm messages 1`] = `
@@ -1000,6 +1012,11 @@ exports[`replays recorded lighter messages 1`] = `
 [{"channel":"trade","symbols":["1","75"]},{"channel":"order_book","symbols":["1","75"]},{"channel":"ticker","symbols":["1","75"]},{"channel":"market_stats","symbols":[]}]
 {"type":"derivative_ticker","symbol":"1","exchange":"lighter","lastPrice":84375.2,"openInterest":182560941.50528,"fundingRate":0.000011999999999999999,"fundingTimestamp":undefined,"predictedFundingRate":undefined,"indexPrice":84396.9,"markPrice":84370.4,"timestamp":"2026-09-24T00:00:00.761Z","localTimestamp":"2026-09-24T00:00:00.774000Z"}
 {"type":"derivative_ticker","symbol":"75","exchange":"lighter","lastPrice":0.02955,"openInterest":0,"fundingRate":0.00018800000000000002,"fundingTimestamp":undefined,"predictedFundingRate":undefined,"indexPrice":0.0294,"markPrice":0.02955,"timestamp":"2026-09-24T00:00:00.761Z","localTimestamp":"2026-09-24T00:00:00.774000Z"}
+[{"channel":"trade","symbols":["1"]},{"channel":"order_book","symbols":["1"]},{"channel":"ticker","symbols":["1"]},{"channel":"market_stats","symbols":[]}]
+{"type":"trade","symbol":"1","exchange":"lighter","id":"43018862415","price":61118.4,"amount":0.06756,"side":"buy","timestamp":"2026-12-01T14:48:39.428Z","localTimestamp":"2026-12-01T14:48:39.447613Z"}
+{"type":"trade","symbol":"1","exchange":"lighter","id":"43018862416","price":61123,"amount":0.005,"side":"buy","timestamp":"2026-12-01T14:48:39.428Z","localTimestamp":"2026-12-01T14:48:39.447613Z"}
+{"type":"liquidation","symbol":"1","exchange":"lighter","id":"43018862415","price":61118.4,"amount":0.06756,"side":"buy","timestamp":"2026-12-01T14:48:39.428Z","localTimestamp":"2026-12-01T14:48:39.447613Z"}
+{"type":"liquidation","symbol":"1","exchange":"lighter","id":"43018862416","price":61123,"amount":0.005,"side":"buy","timestamp":"2026-12-01T14:48:39.428Z","localTimestamp":"2026-12-01T14:48:39.447613Z"}
 `;
 
 exports[`replays recorded lighter-rh messages 1`] = `
@@ -1015,6 +1032,9 @@ exports[`replays recorded lighter-rh messages 1`] = `
 [{"channel":"trade","symbols":["1","75"]},{"channel":"order_book","symbols":["1","75"]},{"channel":"ticker","symbols":["1","75"]},{"channel":"market_stats","symbols":[]}]
 {"type":"derivative_ticker","symbol":"1","exchange":"lighter-rh","lastPrice":84375.2,"openInterest":182560941.50528,"fundingRate":0.000011999999999999999,"fundingTimestamp":undefined,"predictedFundingRate":undefined,"indexPrice":84396.9,"markPrice":84370.4,"timestamp":"2026-09-24T00:00:00.761Z","localTimestamp":"2026-09-24T00:00:00.774000Z"}
 {"type":"derivative_ticker","symbol":"75","exchange":"lighter-rh","lastPrice":0.02955,"openInterest":0,"fundingRate":0.00018800000000000002,"fundingTimestamp":undefined,"predictedFundingRate":undefined,"indexPrice":0.0294,"markPrice":0.02955,"timestamp":"2026-09-24T00:00:00.761Z","localTimestamp":"2026-09-24T00:00:00.774000Z"}
+[{"channel":"trade","symbols":["1"]},{"channel":"order_book","symbols":["1"]},{"channel":"ticker","symbols":["1"]},{"channel":"market_stats","symbols":[]}]
+{"type":"trade","symbol":"1","exchange":"lighter-rh","id":"4266610733","price":60440,"amount":0.0002,"side":"sell","timestamp":"2026-12-01T14:18:49.821Z","localTimestamp":"2026-12-01T14:18:49.916495Z"}
+{"type":"trade","symbol":"1","exchange":"lighter-rh","id":"4266610734","price":60434.1,"amount":0.0649,"side":"sell","timestamp":"2026-12-01T14:18:49.821Z","localTimestamp":"2026-12-01T14:18:49.916495Z"}
 `;
 
 exports[`replays recorded mexc messages 1`] = `
@@ -1214,6 +1234,12 @@ exports[`replays recorded phemex messages 1`] = `
 {"type":"derivative_ticker","symbol":"AAVEUSD","exchange":"phemex","lastPrice":undefined,"openInterest":0,"fundingRate":0,"fundingTimestamp":undefined,"predictedFundingRate":0,"indexPrice":54.7087,"markPrice":undefined,"timestamp":"2023-09-15T12:00:00.450226Z","localTimestamp":"2023-09-15T12:00:00.493827Z"}
 [{"channel":"trades","symbols":["sREDUSDT"]},{"channel":"book","symbols":["sREDUSDT"]},{"channel":"market24h","symbols":["sREDUSDT"]}]
 {"type":"trade","symbol":"SREDUSDT","exchange":"phemex","id":undefined,"price":0.8353,"amount":135.26,"side":"buy","timestamp":"2025-03-06T13:09:15.465748Z","localTimestamp":"2025-03-06T13:09:15.514349Z"}
+[{"channel":"trades","symbols":["BTCUSD"]},{"channel":"book","symbols":["BTCUSD"]},{"channel":"market24h","symbols":["BTCUSD"]}]
+{"type":"trade","symbol":"BTCUSD","exchange":"phemex","id":undefined,"price":60466.4,"amount":2122,"side":"sell","timestamp":"2026-12-01T14:00:54.000931Z","localTimestamp":"2026-12-01T14:00:54.061490Z"}
+{"type":"trade","symbol":"BTCUSD","exchange":"phemex","id":undefined,"price":60461.1,"amount":970,"side":"sell","timestamp":"2026-12-01T14:00:54.000931Z","localTimestamp":"2026-12-01T14:00:54.061490Z"}
+[{"channel":"trades_p","symbols":["BTCUSDT"]},{"channel":"orderbook_p","symbols":["BTCUSDT"]},{"channel":"perp_market24h_pack_p","symbols":["BTCUSDT"]}]
+{"type":"trade","symbol":"BTCUSDT","exchange":"phemex","id":undefined,"price":60414.8,"amount":0.02,"side":"sell","timestamp":"2026-12-01T14:01:04.125623Z","localTimestamp":"2026-12-01T14:01:04.182727Z"}
+{"type":"trade","symbol":"BTCUSDT","exchange":"phemex","id":undefined,"price":60412.9,"amount":1.391,"side":"sell","timestamp":"2026-12-01T14:01:04.138569Z","localTimestamp":"2026-12-01T14:01:04.182727Z"}
 `;
 
 exports[`replays recorded poloniex messages 1`] = `

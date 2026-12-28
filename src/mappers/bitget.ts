@@ -60,7 +60,8 @@ class BitgetTradesMapper implements Mapper<'bitget' | 'bitget-futures', Trade> {
   }
 
   *map(message: BitgetTradeMessage, localTimestamp: Date): IterableIterator<Trade> {
-    for (let trade of message.data) {
+    // Bitget lists the trades of a message newest first.
+    for (const trade of message.data.toReversed()) {
       yield {
         type: 'trade',
         symbol: message.arg.instId,
@@ -215,7 +216,8 @@ class BitgetV3TradesMapper implements Mapper<'bitget' | 'bitget-futures', Trade>
   }
 
   *map(message: BitgetV3TradeMessage, localTimestamp: Date): IterableIterator<Trade> {
-    for (const trade of message.data) {
+    // Bitget lists the trades of a message newest first.
+    for (const trade of message.data.toReversed()) {
       yield {
         type: 'trade',
         symbol: message.arg.symbol,

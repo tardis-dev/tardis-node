@@ -14,3 +14,5 @@
 2026-12-20T00:00:00.0000000Z {"channel":"ticker","timestamp":"2026-10-06T09:47:00.391461681Z","events":[{"type":"snapshot","tickers":[{"product_id":"BIP-20DEC30-CDE","price":"85920","best_bid":"85925","best_ask":"85935","best_bid_quantity":"25","best_ask_quantity":"241"}]}]}
 2026-12-20T00:00:00.0000000Z {"channel":"products","generated":true,"events":[{"product_id":"BIP-20DEC30-CDE","price":"99","future_product_details":{"open_interest":"5","funding_rate":"0","index_price":"103"}}]}
 2026-12-20T00:00:00.0000000Z {"channel":"products","generated":true,"events":[{"product_id":"BIP-20DEC30-CDE","price":"99","future_product_details":{"open_interest":"5","funding_rate":"0","index_price":"103"}}]}
+
+2026-12-01T14:00:57.6527003Z {"channel":"market_trades","timestamp":"2026-12-01T14:00:57.607918682Z","sequence_num":3912897,"events":[{"type":"update","trades":[{"product_id":"BIP-20DEC30-CDE","trade_id":"145588175785","price":"60445","size":"1","time":"2026-12-01T14:00:57.559152Z","side":"BUY"},{"product_id":"BIP-20DEC30-CDE","trade_id":"145588175778","price":"60450","size":"5","time":"2026-12-01T14:00:57.5591Z","side":"BUY"}]}]}
