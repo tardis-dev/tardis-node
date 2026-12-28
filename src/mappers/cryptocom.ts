@@ -15,7 +15,10 @@ export const cryptoComMappers = exchangeMappers({
 class CryptoComTradesMapper implements Mapper<'crypto-com', Trade> {
   constructor(private readonly _exchange: Exchange) {}
   canHandle(message: CryptoComTradeMessage) {
-    return message.result !== undefined && message.result.channel === 'trade'
+    // The first message after subscribing has the positive id of the subscription and holds past trades.
+    // Live trades have id -1, or no id in older recordings.
+    const holdsPastTrades = message.id !== undefined && message.id > 0
+    return message.result !== undefined && message.result.channel === 'trade' && !holdsPastTrades
   }
 
   getFilters(symbols: string[] = []) {
@@ -250,6 +253,7 @@ class CryptoComDerivativeTickerMapper implements Mapper<'crypto-com', Derivative
 
 type CryptoComTradeMessage =
   | {
+      id?: undefined
       method: 'subscribe'
       result: {
         instrument_name: 'ETH_CRO' // instrument_name
@@ -268,7 +272,7 @@ type CryptoComTradeMessage =
       }
     }
   | {
-      id: -1
+      id: number
       code: 0
       method: 'subscribe'
       result: {
