@@ -307,8 +307,9 @@ const phemexTradesMapper: Mapper<'phemex', Trade> = {
       return
     }
 
+    // Phemex lists the trades of a message newest first.
     if ('trades' in message) {
-      for (const [timestamp, side, priceEp, qty] of message.trades) {
+      for (const [timestamp, side, priceEp, qty] of message.trades.toReversed()) {
         yield {
           type: 'trade',
           symbol: symbol.toUpperCase(),
@@ -322,7 +323,7 @@ const phemexTradesMapper: Mapper<'phemex', Trade> = {
         }
       }
     } else if ('trades_p' in message) {
-      for (const [timestamp, side, price, qty] of message.trades_p) {
+      for (const [timestamp, side, price, qty] of message.trades_p.toReversed()) {
         yield {
           type: 'trade',
           symbol: symbol.toUpperCase(),

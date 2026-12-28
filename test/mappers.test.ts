@@ -1089,6 +1089,35 @@ describe('mappers', () => {
             ]
           }
         ]
+      },
+      // Recorded, newest trade first
+      {
+        channel: 'market_trades',
+        timestamp: '2026-12-01T14:00:57.607918682Z',
+        sequence_num: 3912897,
+        events: [
+          {
+            type: 'update',
+            trades: [
+              {
+                product_id: 'BIP-20DEC30-CDE',
+                trade_id: '145588175785',
+                price: '60445',
+                size: '1',
+                time: '2026-12-01T14:00:57.559152Z',
+                side: 'BUY'
+              },
+              {
+                product_id: 'BIP-20DEC30-CDE',
+                trade_id: '145588175778',
+                price: '60450',
+                size: '5',
+                time: '2026-12-01T14:00:57.5591Z',
+                side: 'BUY'
+              }
+            ]
+          }
+        ]
       }
     ]
     const mapper = createMapper('coinbase-derivatives')
@@ -7630,6 +7659,35 @@ describe('mappers', () => {
         ch: 'market.btchusd.bbo',
         ts: 1588227079008,
         tick: { ask: 9434.09, askSize: 0.3, bid: 9422.13, bidSize: 0.3, quoteTime: 1588227079007, symbol: 'btchusd' }
+      },
+      // Recorded, newest trade first
+      {
+        ch: 'market.btcusdt.trade.detail',
+        ts: 1796133649326,
+        tick: {
+          id: 196052077220,
+          ts: 1796133649325,
+          data: [
+            {
+              id: 1960520772201742035036872347,
+              ts: 1796133649325,
+              tradeId: 103670752869,
+              amount: 0.001807,
+              price: 60595.95,
+              direction: 'sell',
+              isRpiTrade: false
+            },
+            {
+              id: 1960520772201742032780330753,
+              ts: 1796133649325,
+              tradeId: 103670752868,
+              amount: 2.9649298597194e-5,
+              price: 60597.4,
+              direction: 'sell',
+              isRpiTrade: false
+            }
+          ]
+        }
       }
     ]
 
@@ -9731,7 +9789,28 @@ describe('mappers', () => {
         timestamp: 1772323195423084785,
         type: 'incremental'
       },
-      { sequence: 23912236867, symbol: 'sOLUSDT', trades: [[1772323222771984119, 'Sell', 1228700, 41250000000]], type: 'incremental' }
+      { sequence: 23912236867, symbol: 'sOLUSDT', trades: [[1772323222771984119, 'Sell', 1228700, 41250000000]], type: 'incremental' },
+      // Recorded, newest trade first. In the first one, a seller took two price levels at the same time.
+      {
+        sequence: 24409004343,
+        symbol: 'BTCUSD',
+        trades: [
+          [1796133654000931896, 'Sell', 604611000, 970],
+          [1796133654000931896, 'Sell', 604664000, 2122]
+        ],
+        type: 'incremental'
+      },
+      {
+        dts: 1796133664146481571,
+        mts: 1796133664145041018,
+        sequence: 72766732840,
+        symbol: 'BTCUSDT',
+        trades_p: [
+          [1796133664138569835, 'Sell', '60412.9', '1.391'],
+          [1796133664125623106, 'Sell', '60414.8', '0.02']
+        ],
+        type: 'incremental'
+      }
     ]
     const phemex = createMapper('phemex')
 
@@ -13216,6 +13295,16 @@ test('map bitget messages', () => {
         }
       ],
       ts: 1730963759994
+    },
+    // Recorded, newest trade first
+    {
+      action: 'update',
+      arg: { instType: 'SPOT', channel: 'trade', instId: 'BTCUSDT' },
+      data: [
+        { ts: '1764597705823', price: '86035.00', size: '0.000026', side: 'sell', tradeId: '1379388243925143552' },
+        { ts: '1764597705820', price: '86035.57', size: '0.010000', side: 'sell', tradeId: '1379388243912560665' }
+      ],
+      ts: 1764597705830
     }
   ]
   const mapper = createMapper('bitget', new Date('2024-08-23T00:00:00.4985250Z'))
@@ -13540,6 +13629,16 @@ test('map bitget-futures v3 messages', () => {
         { symbol: 'IPUSDT', side: 'buy', price: '0.500280739469', amount: '143.330431857868', ts: '1777358876983' }
       ],
       ts: 1777358897167
+    },
+    // Recorded, newest trade first
+    {
+      action: 'update',
+      arg: { instType: 'usdt-futures', topic: 'publicTrade', symbol: 'BTCUSDT' },
+      data: [
+        { i: '1511659577667239936', p: '60564.9', v: '0.0001', S: 'sell', T: '1796133649269', L: '1511659577667239937', isRPI: 'no' },
+        { i: '1511659577663045632', p: '60565.2', v: '0.0007', S: 'sell', T: '1796133649268', L: '1511659577663045633', isRPI: 'no' }
+      ],
+      ts: 1796133649270
     }
   ]
 
@@ -14824,6 +14923,164 @@ test('map lighter trade messages', () => {
       channel: 'trade:1',
       nonce: 10380968791,
       trades: []
+    },
+    // Recorded, newest trade first
+    {
+      channel: 'trade:1',
+      liquidation_trades: [
+        {
+          trade_id: 43018862416,
+          trade_id_str: '43018862416',
+          tx_hash: '00000025561608c0000001a232144704000000000000000000000000000000000000000000000000',
+          type: 'liquidation',
+          market_id: 1,
+          market_symbol: 'BTC',
+          market_kind: 'perps',
+          size: '0.00500',
+          price: '61123.0',
+          usd_amount: '305.615000',
+          ask_id: 562954072079277,
+          ask_id_str: '562954072079277',
+          bid_id: 844420754007726,
+          bid_id_str: '844420754007726',
+          ask_client_id: 25558595735623,
+          ask_client_id_str: '25558595735623',
+          bid_client_id: 0,
+          bid_client_id_str: '0',
+          ask_account_id: 281474976499586,
+          bid_account_id: 726706,
+          is_maker_ask: true,
+          block_height: 409286601,
+          timestamp: 1796136519428,
+          taker_fee: 10000,
+          taker_position_size_before: '-0.00500',
+          taker_entry_quote_before: '302.855666',
+          taker_initial_margin_fraction_before: 200,
+          taker_position_sign_changed: true,
+          maker_fee: 28,
+          maker_position_size_before: '0.37412',
+          maker_entry_quote_before: '22828.596042',
+          maker_initial_margin_fraction_before: 400,
+          transaction_time: 1796136519430948,
+          taker_allocated_margin_usdc_before: 6211984,
+          ask_order_version: 0,
+          bid_order_version: 0
+        },
+        {
+          trade_id: 43018862415,
+          trade_id_str: '43018862415',
+          tx_hash: '000000255616088a000001a232144704000000000000000000000000000000000000000000000000',
+          type: 'liquidation',
+          market_id: 1,
+          market_symbol: 'BTC',
+          market_kind: 'perps',
+          size: '0.06756',
+          price: '61118.4',
+          usd_amount: '4129.159104',
+          ask_id: 562954072079274,
+          ask_id_str: '562954072079274',
+          bid_id: 844420754007727,
+          bid_id_str: '844420754007727',
+          ask_client_id: 25558064303539,
+          ask_client_id_str: '25558064303539',
+          bid_client_id: 0,
+          bid_client_id_str: '0',
+          ask_account_id: 281474976499586,
+          bid_account_id: 290975,
+          is_maker_ask: true,
+          block_height: 409286601,
+          timestamp: 1796136519428,
+          taker_fee: 10000,
+          taker_position_size_before: '-0.20819',
+          taker_entry_quote_before: '12553.033228',
+          taker_initial_margin_fraction_before: 200,
+          maker_fee: 28,
+          maker_position_size_before: '0.44168',
+          maker_entry_quote_before: '26951.069978',
+          maker_initial_margin_fraction_before: 400,
+          transaction_time: 1796136519429422,
+          ask_order_version: 0,
+          bid_order_version: 0
+        }
+      ],
+      nonce: 29534196078,
+      trades: [
+        {
+          trade_id: 43018862416,
+          trade_id_str: '43018862416',
+          tx_hash: '00000025561608c0000001a232144704000000000000000000000000000000000000000000000000',
+          type: 'liquidation',
+          market_id: 1,
+          market_symbol: 'BTC',
+          market_kind: 'perps',
+          size: '0.00500',
+          price: '61123.0',
+          usd_amount: '305.615000',
+          ask_id: 562954072079277,
+          ask_id_str: '562954072079277',
+          bid_id: 844420754007726,
+          bid_id_str: '844420754007726',
+          ask_client_id: 25558595735623,
+          ask_client_id_str: '25558595735623',
+          bid_client_id: 0,
+          bid_client_id_str: '0',
+          ask_account_id: 281474976499586,
+          bid_account_id: 726706,
+          is_maker_ask: true,
+          block_height: 409286601,
+          timestamp: 1796136519428,
+          taker_fee: 10000,
+          taker_position_size_before: '-0.00500',
+          taker_entry_quote_before: '302.855666',
+          taker_initial_margin_fraction_before: 200,
+          taker_position_sign_changed: true,
+          maker_fee: 28,
+          maker_position_size_before: '0.37412',
+          maker_entry_quote_before: '22828.596042',
+          maker_initial_margin_fraction_before: 400,
+          transaction_time: 1796136519430948,
+          taker_allocated_margin_usdc_before: 6211984,
+          ask_order_version: 0,
+          bid_order_version: 0
+        },
+        {
+          trade_id: 43018862415,
+          trade_id_str: '43018862415',
+          tx_hash: '000000255616088a000001a232144704000000000000000000000000000000000000000000000000',
+          type: 'liquidation',
+          market_id: 1,
+          market_symbol: 'BTC',
+          market_kind: 'perps',
+          size: '0.06756',
+          price: '61118.4',
+          usd_amount: '4129.159104',
+          ask_id: 562954072079274,
+          ask_id_str: '562954072079274',
+          bid_id: 844420754007727,
+          bid_id_str: '844420754007727',
+          ask_client_id: 25558064303539,
+          ask_client_id_str: '25558064303539',
+          bid_client_id: 0,
+          bid_client_id_str: '0',
+          ask_account_id: 281474976499586,
+          bid_account_id: 290975,
+          is_maker_ask: true,
+          block_height: 409286601,
+          timestamp: 1796136519428,
+          taker_fee: 10000,
+          taker_position_size_before: '-0.20819',
+          taker_entry_quote_before: '12553.033228',
+          taker_initial_margin_fraction_before: 200,
+          maker_fee: 28,
+          maker_position_size_before: '0.44168',
+          maker_entry_quote_before: '26951.069978',
+          maker_initial_margin_fraction_before: 400,
+          transaction_time: 1796136519429422,
+          ask_order_version: 0,
+          bid_order_version: 0
+        }
+      ],
+      type: 'update/trade'
     }
   ]
 
@@ -15243,6 +15500,84 @@ test('map lighter RH trade messages', () => {
           transaction_time: 1789374722613391,
           maker_allocated_margin_usdc_before: 118083597,
           maker_allocated_margin_usdc_after: 115431344,
+          ask_order_version: 0,
+          bid_order_version: 0
+        }
+      ],
+      type: 'update/trade'
+    },
+    // Recorded, newest trade first
+    {
+      channel: 'trade:1',
+      liquidation_trades: [],
+      nonce: 6563439397,
+      trades: [
+        {
+          trade_id: 4266610734,
+          trade_id_str: '4266610734',
+          tx_hash: '000000035bcc9623000001a231f8f85d000000000000000000000000000000000000000000000000',
+          type: 'trade',
+          market_id: 1,
+          market_symbol: 'BTC',
+          market_kind: 'perps',
+          size: '0.06490',
+          price: '60434.1',
+          usd_amount: '3922.173090',
+          ask_id: 562950247654250,
+          ask_id_str: '562950247654250',
+          bid_id: 844424636742949,
+          bid_id_str: '844424636742949',
+          ask_client_id: 2140154876310,
+          ask_client_id_str: '2140154876310',
+          bid_client_id: 9360995903786,
+          bid_client_id_str: '9360995903786',
+          ask_account_id: 39873,
+          bid_account_id: 39,
+          is_maker_ask: false,
+          block_height: 81273967,
+          timestamp: 1796134729821,
+          taker_position_size_before: '0.07932',
+          taker_entry_quote_before: '4796.717834',
+          taker_initial_margin_fraction_before: 500,
+          maker_fee: 84,
+          maker_position_size_before: '0.06137',
+          maker_entry_quote_before: '3709.389025',
+          maker_initial_margin_fraction_before: 200,
+          transaction_time: 1796134729902995,
+          ask_order_version: 0,
+          bid_order_version: 0
+        },
+        {
+          trade_id: 4266610733,
+          trade_id_str: '4266610733',
+          tx_hash: 'b88a730c056e1bcf98772b9057d27cc42d85db37295343c96ee664b327475058929b3ae596ca2405',
+          type: 'trade',
+          market_id: 1,
+          market_symbol: 'BTC',
+          market_kind: 'perps',
+          size: '0.00020',
+          price: '60440.0',
+          usd_amount: '12.088000',
+          ask_id: 562950247654250,
+          ask_id_str: '562950247654250',
+          bid_id: 844424636745374,
+          bid_id_str: '844424636745374',
+          ask_client_id: 2140154876310,
+          ask_client_id_str: '2140154876310',
+          bid_client_id: 1796117881811,
+          bid_client_id_str: '1796117881811',
+          ask_account_id: 39873,
+          bid_account_id: 22269,
+          is_maker_ask: false,
+          block_height: 81273967,
+          timestamp: 1796134729821,
+          taker_position_size_before: '0.07952',
+          taker_entry_quote_before: '4808.812433',
+          taker_initial_margin_fraction_before: 500,
+          maker_position_size_before: '0.00220',
+          maker_entry_quote_before: '133.079365',
+          maker_initial_margin_fraction_before: 1000,
+          transaction_time: 1796134729902930,
           ask_order_version: 0,
           bid_order_version: 0
         }
