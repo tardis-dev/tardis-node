@@ -201,7 +201,10 @@ test('tickers are sent again after a disconnect of their own symbol, even when n
     { stream: 'btcusdt@markPrice@1s', data: { ...mark, T: 1782892800000 } },
     { stream: 'btcusdt@ticker', data: { e: '24hrTicker', E: 1782864000766, s: 'BTCUSDT', c: '60924.20' } }
   ]
-  const disconnect = (channel: string, symbol: string) => ({ tardisType: 'disconnect', scope: [{ channels: [channel], symbols: [symbol] }] })
+  const disconnect = (channel: string, symbol: string) => ({
+    tardisType: 'disconnect',
+    scope: [{ channels: [channel], symbols: [symbol] }]
+  })
   for (const [exchange, messages, channel, symbol] of [
     ['bybit', [bybit], 'tickers', 'BTCUSDT'],
     ['gate-io-futures', [gate], 'tickers', 'BTC_USDT'],
