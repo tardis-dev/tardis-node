@@ -379,12 +379,4 @@ type MexcFuturesTickerMessage = MexcFuturesMessage<
   }
 >
 
-type MexcFuturesIndexPriceMessage = MexcFuturesMessage<'push.index.price', MexcFuturesPriceData>
-type MexcFuturesFairPriceMessage = MexcFuturesMessage<'push.fair.price', MexcFuturesPriceData>
-
-type MexcFuturesPriceData = {
-  price: number
-  symbol: string
-}
-
 type MexcFuturesFundingRateMessage = MexcFuturesMessage<'push.funding.rate', { rate: number; symbol: string; nextSettleTime?: number }>

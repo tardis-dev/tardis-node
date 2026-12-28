@@ -468,17 +468,6 @@ export class BinanceRealTimeFeed extends BinanceRealTimeFeedBase {
     this.depthSnapshotLimit <= 100 ? 5 : this.depthSnapshotLimit <= 500 ? 25 : this.depthSnapshotLimit <= 1000 ? 50 : 250
 }
 
-export class BinanceJerseyRealTimeFeed extends BinanceRealTimeFeedBase {
-  protected wssURL = 'wss://stream.binance.je:9443/stream'
-  protected httpURL = 'https://api.binance.je/api/v1'
-
-  protected suffixes = {
-    depth: '100ms'
-  }
-
-  protected depthRequestRequestWeight = 10
-}
-
 export class BinanceUSRealTimeFeed extends BinanceRealTimeFeedBase {
   protected wssURL = 'wss://stream.binance.us:9443/stream'
   protected httpURL = 'https://api.binance.us/api/v1'

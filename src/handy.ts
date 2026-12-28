@@ -117,20 +117,6 @@ export class HttpClientError extends Error {
   }
 }
 
-export function* take(iterable: Iterable<any>, length: number) {
-  if (length === 0) {
-    return
-  }
-  for (const item of iterable) {
-    yield item
-    length--
-
-    if (length === 0) {
-      return
-    }
-  }
-}
-
 export async function* normalizeMessages(
   exchange: Exchange,
   disconnectSymbols: string[] | undefined,
