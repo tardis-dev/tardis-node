@@ -45,5 +45,12 @@ jobs:
         if: strategy.job-index == 0
         run: npm run check-format
 
+      - name: Cache Recorded API Responses
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/tardis-api-test
+          key: test-api-responses-${{ hashFiles('test/replay.test.ts') }}
+          restore-keys: test-api-responses-
+
       - name: Run Tests
         run: npm run test

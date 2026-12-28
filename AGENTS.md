@@ -19,7 +19,7 @@ The suite is a small core, not coverage. A test belongs in it only if a silent b
 - `test/mapper-switches.test.ts` checks which channel is requested on each side of a switch date.
 - Do not add other tests by default, not even for a new feature or bug fix. Prove the change on real or recorded data as described in [Validation](#validation) and put the evidence in the PR.
 - Add another test only when it meets the rule above and no existing test covers the case. Extend an existing test when one fits, go through the public API, and see the test fail with the code broken on purpose before keeping it. Do not add a test file for one exchange's real-time feed.
-- One test replays a short fixed range from the public Tardis API, so the suite needs network access.
+- One test replays a short fixed range of the public Tardis API. Its responses are kept in `~/.cache/tardis-api-test`, so only the first run needs network access.
 
 ## Editing Rules
 

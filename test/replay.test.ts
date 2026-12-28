@@ -7,16 +7,18 @@ import os from 'node:os'
 import path from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { assert } from './assertions.ts'
+import { startRecordedApi } from './helpers/recordedapi.ts'
 import { init, normalizeTrades, replay, replayNormalized } from '../dist/index.js'
 
 describe('replay validation', () => {
   test('replays and normalizes a fixed two-minute Coinbase slice from the Tardis API', { timeout: 60_000 }, async (t) => {
+    const api = await startRecordedApi()
     const cacheDir = mkdtempSync(path.join(os.tmpdir(), 'tardis-node-replay-e2e-'))
     const from = '2019-06-01T00:00:00.000Z'
     const to = '2019-06-01T00:02:00.000Z'
 
     try {
-      init({ cacheDir })
+      init({ endpoint: api.endpoint, cacheDir })
       const rawMessages = []
       const normalizedMessages = []
 
@@ -39,6 +41,7 @@ describe('replay validation', () => {
       t.assert.snapshot({ rawMessages, normalizedMessages })
     } finally {
       init()
+      api.close()
       rmSync(cacheDir, { force: true, recursive: true })
     }
   })
