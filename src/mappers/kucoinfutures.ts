@@ -294,6 +294,12 @@ class KucoinFuturesDerivativeTickerMapper extends DerivativeTickerMapper impleme
   private readonly _lastPrices = new Map<string, number>()
   private readonly _openInterests = new Map<string, number>()
 
+  reset(symbols: readonly string[] | undefined) {
+    super.reset(symbols)
+    resetSymbolState(this._lastPrices, symbols)
+    resetSymbolState(this._openInterests, symbols)
+  }
+
   canHandle(message: KucoinFuturesTickerMessage) {
     return (
       message.type === 'message' &&

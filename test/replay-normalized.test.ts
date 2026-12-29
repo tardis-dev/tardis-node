@@ -199,6 +199,7 @@ test('derivative tickers start again after a disconnect of their own symbol', as
     { stream: 'btcusdt@markPrice@1s', data: { ...mark, T: 1782892800000 } },
     { stream: 'btcusdt@ticker', data: { e: '24hrTicker', E: 1782864000766, s: 'BTCUSDT', c: '60924.20' } }
   ]
+  const delta = { p: '60934.79996883', sy: 'MARK:BTCUSD', ts: 1782864000483640, type: 'mark_price' }
   const disconnect = (channel: string, symbol: string) => ({
     tardisType: 'disconnect',
     scope: [{ channels: [channel], symbols: [symbol] }]
@@ -206,11 +207,13 @@ test('derivative tickers start again after a disconnect of their own symbol', as
   for (const [exchange, messages, channel, symbol] of [
     ['bybit', [bybit], 'tickers', 'BTCUSDT'],
     ['gate-io-futures', [gate], 'tickers', 'BTC_USDT'],
-    ['binance-futures', binance, 'ticker', 'btcusdt']
+    ['binance-futures', binance, 'ticker', 'btcusdt'],
+    ['delta-india', [delta], 'mark_price', 'MARK:BTCUSD']
   ] as const) {
     // The same messages after the disconnect give the same tickers again, one per message.
     feed = messageLines(...messages, disconnect(channel, 'OTHER'), ...messages, disconnect(channel, symbol), ...messages)
     const tickers = await Array.fromAsync(replayNormalized({ ...normalizedOptions(), exchange }, normalizeDerivativeTickers))
+    assert.strictEqual(tickers.length, 2 * messages.length, exchange)
     const [first, again] = [tickers.slice(0, messages.length), tickers.slice(messages.length)]
     const restartedAt = 2 * messages.length + 2
     assert.deepStrictEqual(

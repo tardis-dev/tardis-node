@@ -112,6 +112,7 @@ class DydxV4BookChangeMapper implements Mapper<'dydx-v4', BookChange> {
 class DydxV4DerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'dydx-v4', DerivativeTicker> {
   // Oracle prices also cover price-only markets such as USDT-USD, so a price waits here until its market appears in a snapshot, trading update or trade.
   private readonly _unconfirmedOraclePrices = new Map<string, number>()
+  private readonly _confirmedMarkets = new Set<string>()
 
   canHandle(message: DydxMarketsSnapshot | DyDxMarketsUpdate | DyDxTrade) {
     return message.channel === 'v4_markets' || (message.channel === 'v4_trades' && message.type === 'channel_data')
@@ -166,7 +167,7 @@ class DydxV4DerivativeTickerMapper extends DerivativeTickerMapper implements Map
     if (message.type === 'channel_data' && message.contents.oraclePrices !== undefined) {
       for (const key in message.contents.oraclePrices) {
         const oraclePriceInfo = (message.contents.oraclePrices as any)[key] as OraclePriceInfo
-        if (this.hasTicker(key) === false) {
+        if (this._confirmedMarkets.has(key) === false) {
           const price = asPositiveNumberOrUndefined(oraclePriceInfo.oraclePrice)
           if (price !== undefined) {
             this._unconfirmedOraclePrices.set(key, price)
@@ -185,6 +186,7 @@ class DydxV4DerivativeTickerMapper extends DerivativeTickerMapper implements Map
   }
 
   private _getMarketTickerInfo(market: string) {
+    this._confirmedMarkets.add(market)
     const pendingTickerInfo = this.getTicker(market, 'dydx-v4')
     const oraclePrice = this._unconfirmedOraclePrices.get(market)
     if (oraclePrice !== undefined) {
