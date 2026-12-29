@@ -188,6 +188,18 @@ test('scoped disconnect markers restart only the named channels of requested sym
   assert.deepStrictEqual(snapshots, ['BTCUSDT 100', 'ETHUSDT 100', 'BTCUSDT 105', 'ETHUSDT 101', 'BTCUSDT 110', 'ETHUSDT 110'])
 })
 
+test('scoped disconnect markers match requested symbols in the spelling of normalized data', async () => {
+  for (const [exchange, recorded, normalized] of [
+    ['gemini', 'btcusd', 'BTCUSD'],
+    ['kraken', 'AAPLx/USD', 'AAPLx/USD']
+  ] as const) {
+    feed = messageLines({ tardisType: 'disconnect', scope: [{ channels: ['trade'], symbols: [recorded, 'OTHER'] }] })
+    const options = { ...normalizedOptions(true), exchange, symbols: [normalized] }
+    const messages = await Array.fromAsync(replayNormalized(options, normalizeTrades))
+    assert.deepStrictEqual(messages, [{ ...disconnectAt(0, { symbols: [normalized], dataType: 'trade' }), exchange }])
+  }
+})
+
 test('derivative tickers start again after a disconnect of their own symbol', async () => {
   const values = { symbol: 'BTCUSDT', lastPrice: '28560.00', markPrice: '28560.00', indexPrice: '28566.94', openInterest: '449736676' }
   const bybit = { topic: 'tickers.BTCUSDT', type: 'snapshot', data: values, ts: 1782864000000 }

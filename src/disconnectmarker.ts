@@ -1,6 +1,5 @@
-import { toNormalizedSymbols, upperCaseSymbols } from './handy.ts'
+import { toNormalizedSymbols } from './handy.ts'
 import { Mapper, MapperFactory } from './mappers/mapper.ts'
-import { isExcludedFromNormalizedOutput as isExcludedPhemexSymbol } from './mappers/phemex.ts'
 import { Disconnect, Exchange, FilterForExchange } from './types.ts'
 
 // A missing scope means the entire feed restarted. Channels and symbols use the same names as replay filters.
@@ -24,8 +23,8 @@ export function isDisconnectMarker(line: Buffer, offset: number) {
 }
 
 // Reset one mapper at a time so consumers can stop before the next one runs.
-// A mapper without `reset` is created again in real time: otherwise a ticker would repeat old prices while the connection that sends
-// them is down. Its values from other connections are missing until they are sent again. Replay keeps the mapper and those values.
+// A mapper without `reset` is created again in real time: otherwise an option summary would repeat old prices while the connection
+// that sends them is down. Its values from other connections are missing until they are sent again. Replay keeps the mapper and those values.
 export function* restartScopedStreams(
   exchange: Exchange,
   symbols: string[] | undefined,
@@ -47,14 +46,13 @@ export function* restartScopedStreams(
   }
 }
 
-// Match each channel with its own symbols. No match returns undefined, a whole channel returns { symbols: undefined }.
+// Match each channel with its own symbols, spelled as in normalized data, because an exchange may use another case in its messages.
+// No match returns undefined, a whole channel returns { symbols: undefined }.
 function matchScope(
   exchange: Exchange,
   scope: NonNullable<DisconnectMarker['scope']>,
   filters: FilterForExchange[Exchange][]
 ): { symbols: string[] | undefined } | undefined {
-  // Gemini symbols are matched ignoring case, all others exactly.
-  const ignoreSymbolCase = exchange === 'gemini'
   const symbols = new Set<string>()
 
   for (const filter of filters) {
@@ -67,13 +65,10 @@ function matchScope(
         return { symbols: undefined }
       }
       if (filter.symbols?.length) {
-        filterSymbols ??= new Set(ignoreSymbolCase ? upperCaseSymbols(filter.symbols) : filter.symbols)
+        filterSymbols ??= new Set(toNormalizedSymbols(exchange, filter.symbols))
       }
       for (const symbol of entry.symbols) {
-        if (exchange === 'phemex' && isExcludedPhemexSymbol(symbol)) {
-          continue
-        }
-        if (filterSymbols === undefined || filterSymbols.has(ignoreSymbolCase ? symbol.toUpperCase() : symbol)) {
+        if (filterSymbols === undefined || filterSymbols.has(toNormalizedSymbols(exchange, [symbol])[0])) {
           symbols.add(symbol)
         }
       }
