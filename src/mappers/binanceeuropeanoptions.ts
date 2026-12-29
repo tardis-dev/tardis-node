@@ -293,9 +293,9 @@ class BinanceEuropeanOptionSummaryMapperV2 implements Mapper<'binance-european-o
   reset(symbols: readonly string[] | undefined) {
     resetSymbolState(this._lastPrices, symbols)
     // Open interest is published per underlying, such as btcusdt.
-    const underlyings = symbols && upperCaseSymbols([...symbols])
+    const underlyings = symbols && new Set(symbols.map((symbol) => symbol.toUpperCase()))
     for (const symbol of this._openInterests.keys()) {
-      if (underlyings === undefined || underlyings.includes(`${symbol.split('-')[0]}USDT`)) {
+      if (underlyings === undefined || underlyings.has(`${symbol.split('-')[0]}USDT`)) {
         this._openInterests.delete(symbol)
       }
     }

@@ -562,9 +562,9 @@ class OkexV5OptionSummaryMapper implements Mapper<'okex-options', OptionSummary>
   private readonly expiration_regex = /(\d{2})(\d{2})(\d{2})/
 
   reset(symbols: readonly string[] | undefined) {
-    for (const values of [this._indexPrices, this._openInterests, this._markPrices, this._tickers]) {
-      resetSymbolState(values, symbols)
-    }
+    resetSymbolState(this._openInterests, symbols)
+    resetSymbolState(this._markPrices, symbols)
+    resetSymbolState(this._tickers, symbols)
   }
 
   canHandle(message: any) {

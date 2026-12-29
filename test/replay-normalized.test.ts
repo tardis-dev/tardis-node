@@ -256,12 +256,13 @@ test('option summaries forget the values of a disconnected channel until it send
       [
         okxData('tickers', { last: '0.25', bidPx: '0.2', bidSz: '1', askPx: '0.3', askSz: '2' }),
         okxData('open-interest', { oi: '77' }),
-        okxData('mark-price', { markPx: '0.22' })
+        okxData('mark-price', { markPx: '0.22' }),
+        { arg: { channel: 'index-tickers', instId: 'BTC-USD' }, data: [{ instId: 'BTC-USD', idxPx: '65000' }] }
       ],
       okxData('opt-summary', { uly: 'BTC-USD', markVol: '0.55' }),
       [disconnect('tickers', okx)],
-      { bestBidPrice: 0.2, lastPrice: 0.25, openInterest: 77, markPrice: 0.22 },
-      { bestBidPrice: undefined, lastPrice: undefined, openInterest: undefined, markPrice: undefined }
+      { bestBidPrice: 0.2, lastPrice: 0.25, openInterest: 77, markPrice: 0.22, underlyingPrice: 65000 },
+      [{ bestBidPrice: undefined, lastPrice: undefined, openInterest: undefined, markPrice: undefined, underlyingPrice: 65000 }]
     ],
     [
       'binance-european-options',
@@ -269,28 +270,30 @@ test('option summaries forget the values of a disconnected channel until it send
         binanceData(`${binance.toLowerCase()}@optionTicker`, { s: binance, c: '120' }),
         binanceData('btcusdt@optionOpenInterest@261230', [{ s: binance, o: '77' }])
       ],
-      binanceData('btcusdt@optionMarkPrice', [{ s: binance, E: 1782864000000, mp: '121', bo: '119', bq: '1' }]),
+      binanceData('btcusdt@optionMarkPrice', [{ s: binance, E: 1782864000000, mp: '121', i: '87000', bo: '119', bq: '1' }]),
       [disconnect('optionTicker', binance.toLowerCase()), disconnect('optionOpenInterest', 'btcusdt')],
-      { bestBidPrice: 119, lastPrice: 120, openInterest: 77, markPrice: 121 },
-      { bestBidPrice: 119, lastPrice: undefined, openInterest: undefined, markPrice: 121 }
+      { bestBidPrice: 119, lastPrice: 120, openInterest: 77, markPrice: 121, underlyingPrice: 87000 },
+      [
+        { bestBidPrice: 119, lastPrice: undefined, openInterest: 77, markPrice: 121, underlyingPrice: 87000 },
+        { bestBidPrice: 119, lastPrice: undefined, openInterest: undefined, markPrice: 121, underlyingPrice: 87000 }
+      ]
     ]
   ] as const) {
-    feed = messageLines(
-      ...sources,
-      summary,
-      disconnect(disconnects[0].scope[0].channels[0], 'OTHER'),
-      summary,
-      ...disconnects,
-      summary,
-      ...sources,
-      summary
-    )
+    const other = disconnect(disconnects[0].scope[0].channels[0], 'OTHER')
+    const disconnected = [other, ...disconnects].flatMap((message) => [message, summary])
+    feed = messageLines(...sources, summary, ...disconnected, ...sources, summary)
     const summaries = (await Array.fromAsync(
       replayNormalized({ ...normalizedOptions(), exchange }, normalizeOptionsSummary)
     )) as OptionSummary[]
     assert.deepStrictEqual(
-      summaries.map(({ bestBidPrice, lastPrice, openInterest, markPrice }) => ({ bestBidPrice, lastPrice, openInterest, markPrice })),
-      [values, values, cleared, values],
+      summaries.map(({ bestBidPrice, lastPrice, openInterest, markPrice, underlyingPrice }) => ({
+        bestBidPrice,
+        lastPrice,
+        openInterest,
+        markPrice,
+        underlyingPrice
+      })),
+      [values, values, ...cleared, values],
       exchange
     )
   }
