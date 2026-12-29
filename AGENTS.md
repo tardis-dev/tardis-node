@@ -27,7 +27,7 @@ The suite is a small core, not coverage. A test belongs in it only if a silent b
 - Maintain cache key stability (filters are normalized/sorted intentionally)
 - Preserve memory-safe streaming behavior (avoid large in-memory buffering)
 - Exchange additions must update realtime feed + mapper registries consistently
-- Code must read every recording correctly, old and new. A delisted symbol, a closed exchange or a retired message format is no reason to remove its handling from mappers, filters or replay. Before removing a rule there, compare the replay output before and after on recordings from the time the rule was needed.
+- Keep handling for old recordings, including delisted symbols, closed exchanges and retired message formats: customers replay them and CSV files are rebuilt from them.
 - Run the repo formatter/check-format before handoff and before staging, committing, or opening a PR.
 
 ## Validation
