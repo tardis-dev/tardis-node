@@ -43,3 +43,7 @@ A feed subscribes everything the caller requested on one connection per exchange
 Mappers transform raw exchange messages into normalized types (trades, book changes, tickers, liquidations, etc.). Each exchange defines its mapper registry next to its mapper classes in `src/mappers/{exchange}.ts`; `src/mappers/index.ts` aggregates those registries for the public normalizers.
 
 Some exchanges have date-based mapper versioning through `mapper()` entries — different mapper implementations for different time periods when the exchange changed its API format.
+
+## Combining Streams
+
+`combine()` orders historical iterators by local timestamp and emits real-time ones as they arrive. It decides by the first input, so do not mix historical and real-time inputs. Pass iterators from `stream()`, `streamNormalized()`, `compute()` or `combine()` directly: a plain generator around the first one switches to historical ordering, which waits for every input.

@@ -15,6 +15,8 @@ Create `src/mappers/{exchange}.ts`. Implement `Mapper` from the target exchange 
 
 Mappers to implement depend on what the exchange provides: trades, book changes, tickers, derivative tickers, liquidations, book tickers, options summaries, etc. Do not stop at the channel list; inspect the fields each channel carries and map every supported normalized type. Use [NORMALIZED_MAPPING_GUIDELINES.md](NORMALIZED_MAPPING_GUIDELINES.md) for normalized field semantics.
 
+Put a coverage table in the pull request: every channel and message variant, its role (snapshot, delta, event, acknowledgement, status), the normalizer, the mapper action, and the evidence for it, such as a docs section, a captured payload, a replay range or a test case.
+
 Mapper decisions to make explicit:
 
 - **Symbols** — `availableSymbols[].id` from the Exchanges API is the case-sensitive public symbol used in native replay filters and real-time subscriptions. Normalized output uses the uppercase canonical instrument ID, so call `toUpperCase()` when the exchange can list mixed-case names. `disconnect` messages follow the same rule through `toNormalizedSymbols`, whose only exception is Kraken. Phemex derivative tickers break the rule (`cETHUSD`); do not copy them. Keep any subscription conversion explicit.
