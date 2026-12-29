@@ -358,7 +358,7 @@ class GateIOTradesMapper implements Mapper<'gate-io', Trade> {
     }
 
     // gate io sends trades from newest to oldest for some reason
-    for (const gateIOTrade of tradesMessage.params[1].reverse()) {
+    for (const gateIOTrade of tradesMessage.params[1].toReversed()) {
       // always ignore first returned trade as it's a 'stale' trade, which has already been published before disconnect
       if (this._seenSymbols.has(symbol) === false) {
         this._seenSymbols.add(symbol)
