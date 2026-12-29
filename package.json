@@ -1,6 +1,6 @@
 {
   "name": "tardis-dev",
-  "version": "21.0.0",
+  "version": "21.0.1",
   "engines": {
     "node": "^24.24.0 || >=26.15.1"
   },
