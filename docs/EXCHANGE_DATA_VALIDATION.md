@@ -29,4 +29,4 @@ If a mapper rule skips messages, check what it drops on the first recorded days 
 
 Check the trade side against the order book, not only against the exchange docs, which can be wrong or ambiguous. If exactly the traded size leaves the best ask, the taker bought. If it leaves the best bid, the taker sold. Run the same check on a market whose side is already known.
 
-For numeric fields, look at the raw message before conversion: is the field omitted, `null`, `""`, `0` or `"0"`? Sample where edge cases occur: thinly traded symbols for empty bid or ask sides, options near expiry for missing IV. Report cases that did not appear in the sample as unobserved.
+For numeric fields, look at the raw message before conversion: is the field omitted, `null`, `""`, `0` or `"0"`? Sample where edge cases occur: thinly traded symbols for empty bid or ask sides, options near expiry for missing IV. For a cached field, check what each message does to the previous value. Report cases that did not appear in the sample as unobserved.
