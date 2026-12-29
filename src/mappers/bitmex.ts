@@ -1,6 +1,6 @@
 import { asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookPriceLevel, BookTicker, DerivativeTicker, FilterForExchange, Liquidation, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 // https://www.bitmex.com/app/wsAPI
@@ -169,9 +169,7 @@ class BitmexBookChangeMapper implements Mapper<'bitmex', BookChange> {
   }
 }
 
-class BitmexDerivativeTickerMapper implements Mapper<'bitmex', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
+class BitmexDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'bitmex', DerivativeTicker> {
   canHandle(message: BitmexDataMessage) {
     return message.table === 'instrument'
   }
@@ -194,10 +192,10 @@ class BitmexDerivativeTickerMapper implements Mapper<'bitmex', DerivativeTicker>
       // - and instruments aren't settled or unlisted already
       const isOpen = bitmexInstrument.state === undefined || bitmexInstrument.state === 'Open' || bitmexInstrument.state === 'Closed'
       const isPartial = message.action === 'partial'
-      const hasPendingInfo = this.pendingTickerInfoHelper.hasPendingTickerInfo(bitmexInstrument.symbol)
+      const hasPendingInfo = this.hasTicker(bitmexInstrument.symbol)
 
       if ((isPartial || hasPendingInfo) && isOpen) {
-        const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(bitmexInstrument.symbol, 'bitmex')
+        const pendingTickerInfo = this.getTicker(bitmexInstrument.symbol, 'bitmex')
 
         pendingTickerInfo.updateFundingRate(bitmexInstrument.fundingRate)
         pendingTickerInfo.updatePredictedFundingRate(bitmexInstrument.indicativeFundingRate)

@@ -1,6 +1,6 @@
 import { asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, Liquidation, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 const BITGET_V3_API_SWITCH_DATE = new Date('2026-04-28T00:00:00.000Z')
@@ -158,9 +158,7 @@ class BitgetBookTickerMapper implements Mapper<'bitget' | 'bitget-futures', Book
   }
 }
 
-class BitgetDerivativeTickerMapper implements Mapper<'bitget-futures', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
+class BitgetDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'bitget-futures', DerivativeTicker> {
   canHandle(message: BitgetTickerMessage) {
     return message.arg?.channel === 'ticker' && message.action === 'snapshot'
   }
@@ -176,7 +174,7 @@ class BitgetDerivativeTickerMapper implements Mapper<'bitget-futures', Derivativ
 
   *map(message: BitgetTickerMessage, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     for (const tickerMessage of message.data) {
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(tickerMessage.symbol, 'bitget-futures')
+      const pendingTickerInfo = this.getTicker(tickerMessage.symbol, 'bitget-futures')
 
       pendingTickerInfo.updateIndexPrice(tickerMessage.indexPrice)
       pendingTickerInfo.updateMarkPrice(tickerMessage.markPrice)
@@ -305,9 +303,7 @@ class BitgetV3BookTickerMapper implements Mapper<'bitget' | 'bitget-futures', Bo
   }
 }
 
-class BitgetV3DerivativeTickerMapper implements Mapper<'bitget-futures', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
+class BitgetV3DerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'bitget-futures', DerivativeTicker> {
   canHandle(message: BitgetV3TickerMessage) {
     return message.arg?.topic === 'ticker' && (message.action === 'snapshot' || message.action === 'update')
   }
@@ -325,7 +321,7 @@ class BitgetV3DerivativeTickerMapper implements Mapper<'bitget-futures', Derivat
 
   *map(message: BitgetV3TickerMessage, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     for (const tickerMessage of message.data) {
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.arg.symbol, 'bitget-futures')
+      const pendingTickerInfo = this.getTicker(message.arg.symbol, 'bitget-futures')
 
       pendingTickerInfo.updateIndexPrice(tickerMessage.indexPrice)
       pendingTickerInfo.updateMarkPrice(tickerMessage.markPrice)

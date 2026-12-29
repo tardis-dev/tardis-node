@@ -1,4 +1,4 @@
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { Trade, BookChange, DerivativeTicker } from '../types.ts'
 import { exchangeMappers } from './registry.ts'
 
@@ -428,9 +428,7 @@ const phemexBookChangeMapper: Mapper<'phemex', BookChange> = {
   }
 }
 
-class PhemexDerivativeTickerMapper implements Mapper<'phemex', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
+class PhemexDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'phemex', DerivativeTicker> {
   canHandle(message: PhemexTicker) {
     return 'market24h' in message || message.method === 'perp_market24h_pack_p.update'
   }
@@ -476,7 +474,7 @@ class PhemexDerivativeTickerMapper implements Mapper<'phemex', DerivativeTicker>
         return
       }
 
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(phemexTicker.symbol, 'phemex')
+      const pendingTickerInfo = this.getTicker(phemexTicker.symbol, 'phemex')
       pendingTickerInfo.updateFundingRate(phemexTicker.fundingRate, { scale: 100_000_000 })
       pendingTickerInfo.updatePredictedFundingRate(phemexTicker.predFundingRate, { scale: 100_000_000 })
       pendingTickerInfo.updateIndexPrice(phemexTicker.indexPrice, { scale: 10_000 })
@@ -508,7 +506,7 @@ class PhemexDerivativeTickerMapper implements Mapper<'phemex', DerivativeTicker>
           continue
         }
 
-        const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'phemex')
+        const pendingTickerInfo = this.getTicker(symbol, 'phemex')
 
         pendingTickerInfo.updateFundingRate(fundingRateRr)
         pendingTickerInfo.updatePredictedFundingRate(predFundingRateRr)

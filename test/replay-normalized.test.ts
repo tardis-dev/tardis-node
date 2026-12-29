@@ -188,21 +188,38 @@ test('scoped disconnect markers restart only the named channels of requested sym
   assert.deepStrictEqual(snapshots, ['BTCUSDT 100', 'ETHUSDT 100', 'BTCUSDT 105', 'ETHUSDT 101', 'BTCUSDT 110', 'ETHUSDT 110'])
 })
 
-test('Bybit and Gate.io tickers are sent again after a disconnect of their own symbol, even when no value changed', async () => {
+test('derivative tickers start again after a disconnect of their own symbol', async () => {
   const values = { symbol: 'BTCUSDT', lastPrice: '28560.00', markPrice: '28560.00', indexPrice: '28566.94', openInterest: '449736676' }
   const bybit = { topic: 'tickers.BTCUSDT', type: 'snapshot', data: values, ts: 1782864000000 }
   const result = [{ contract: 'BTC_USDT', last: '5.67', funding_rate: '0.0001', mark_price: '5.735', index_price: '5.734' }]
   const gate = { time_ms: 1782864000000, channel: 'futures.tickers', event: 'update', result }
-  const disconnect = (symbol: string) => ({ tardisType: 'disconnect', scope: [{ channels: ['tickers'], symbols: [symbol] }] })
-  for (const [exchange, ticker, symbol] of [
-    ['bybit', bybit, 'BTCUSDT'],
-    ['gate-io-futures', gate, 'BTC_USDT']
+  // Binance builds a ticker from several channels. Only the one with the last price restarts here.
+  const mark = { e: 'markPriceUpdate', E: 1782864000000, s: 'BTCUSDT', p: '60929.47551449', i: '60958.67195652', r: '0.00009400' }
+  const binance = [
+    { stream: 'btcusdt@markPrice@1s', data: { ...mark, T: 1782892800000 } },
+    { stream: 'btcusdt@ticker', data: { e: '24hrTicker', E: 1782864000766, s: 'BTCUSDT', c: '60924.20' } }
+  ]
+  const delta = { p: '60934.79996883', sy: 'MARK:BTCUSD', ts: 1782864000483640, type: 'mark_price' }
+  const disconnect = (channel: string, symbol: string) => ({
+    tardisType: 'disconnect',
+    scope: [{ channels: [channel], symbols: [symbol] }]
+  })
+  for (const [exchange, messages, channel, symbol] of [
+    ['bybit', [bybit], 'tickers', 'BTCUSDT'],
+    ['gate-io-futures', [gate], 'tickers', 'BTC_USDT'],
+    ['binance-futures', binance, 'ticker', 'btcusdt'],
+    ['delta-india', [delta], 'mark_price', 'MARK:BTCUSD']
   ] as const) {
-    feed = messageLines(ticker, disconnect('OTHER'), ticker, disconnect(symbol), ticker)
+    // The same messages after the disconnect give the same tickers again, one per message.
+    feed = messageLines(...messages, disconnect(channel, 'OTHER'), ...messages, disconnect(channel, symbol), ...messages)
     const tickers = await Array.fromAsync(replayNormalized({ ...normalizedOptions(), exchange }, normalizeDerivativeTickers))
+    assert.strictEqual(tickers.length, 2 * messages.length, exchange)
+    const [first, again] = [tickers.slice(0, messages.length), tickers.slice(messages.length)]
+    const restartedAt = 2 * messages.length + 2
     assert.deepStrictEqual(
-      tickers.map((ticker) => ticker.localTimestamp.getUTCSeconds()),
-      [0, 4]
+      again.map((ticker) => ({ ...ticker, localTimestamp: ticker.localTimestamp.getUTCSeconds() })),
+      first.map((ticker, index) => ({ ...ticker, localTimestamp: restartedAt + index })),
+      exchange
     )
   }
 })

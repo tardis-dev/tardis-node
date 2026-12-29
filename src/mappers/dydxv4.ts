@@ -1,6 +1,6 @@
 import { asPositiveNumberOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, DerivativeTicker, Liquidation, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 export const dydxV4Mappers = exchangeMappers({
@@ -109,10 +109,11 @@ class DydxV4BookChangeMapper implements Mapper<'dydx-v4', BookChange> {
   }
 }
 
-class DydxV4DerivativeTickerMapper implements Mapper<'dydx-v4', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+class DydxV4DerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'dydx-v4', DerivativeTicker> {
   // Oracle prices also cover price-only markets such as USDT-USD, so a price waits here until its market appears in a snapshot, trading update or trade.
   private readonly _unconfirmedOraclePrices = new Map<string, number>()
+  // Kept on a reset, so oracle prices are returned again right away.
+  private readonly _confirmedMarkets = new Set<string>()
 
   canHandle(message: DydxMarketsSnapshot | DyDxMarketsUpdate | DyDxTrade) {
     return message.channel === 'v4_markets' || (message.channel === 'v4_trades' && message.type === 'channel_data')
@@ -167,14 +168,14 @@ class DydxV4DerivativeTickerMapper implements Mapper<'dydx-v4', DerivativeTicker
     if (message.type === 'channel_data' && message.contents.oraclePrices !== undefined) {
       for (const key in message.contents.oraclePrices) {
         const oraclePriceInfo = (message.contents.oraclePrices as any)[key] as OraclePriceInfo
-        if (this.pendingTickerInfoHelper.hasPendingTickerInfo(key) === false) {
+        if (this._confirmedMarkets.has(key) === false) {
           const price = asPositiveNumberOrUndefined(oraclePriceInfo.oraclePrice)
           if (price !== undefined) {
             this._unconfirmedOraclePrices.set(key, price)
           }
           continue
         }
-        const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(key, 'dydx-v4')
+        const pendingTickerInfo = this.getTicker(key, 'dydx-v4')
         pendingTickerInfo.updateMarkPrice(oraclePriceInfo.oraclePrice)
         pendingTickerInfo.updateTimestamp(localTimestamp)
 
@@ -186,7 +187,8 @@ class DydxV4DerivativeTickerMapper implements Mapper<'dydx-v4', DerivativeTicker
   }
 
   private _getMarketTickerInfo(market: string) {
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(market, 'dydx-v4')
+    this._confirmedMarkets.add(market)
+    const pendingTickerInfo = this.getTicker(market, 'dydx-v4')
     const oraclePrice = this._unconfirmedOraclePrices.get(market)
     if (oraclePrice !== undefined) {
       pendingTickerInfo.updateMarkPrice(oraclePrice)

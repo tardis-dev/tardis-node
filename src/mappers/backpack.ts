@@ -1,6 +1,6 @@
 import { asQuoteSideOrUndefined, CircularBuffer, fromMicroSecondsToDate, resetSymbolState } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
 
 export const backpackMappers = exchangeMappers({
@@ -179,9 +179,7 @@ class BackpackBookTickerMapper implements Mapper<'backpack', BookTicker> {
   }
 }
 
-class BackpackDerivativeTickerMapper implements Mapper<'backpack', DerivativeTicker> {
-  private readonly pending = new PendingTickerInfoHelper()
-
+class BackpackDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'backpack', DerivativeTicker> {
   canHandle(message: BackpackMessage<unknown>) {
     return /^(markPrice|openInterest|ticker)\./.test(message.stream)
   }
@@ -198,7 +196,7 @@ class BackpackDerivativeTickerMapper implements Mapper<'backpack', DerivativeTic
     { stream, data }: BackpackTickerMessage | BackpackMarkPriceMessage | BackpackOpenInterestMessage,
     localTimestamp: Date
   ): IterableIterator<DerivativeTicker> {
-    const ticker = this.pending.getPendingTickerInfo(data.s.toUpperCase(), 'backpack')
+    const ticker = this.getTicker(data.s.toUpperCase(), 'backpack')
 
     // Ticker and open interest update cached state. markPrice owns output and its
     // microsecond event timestamp, avoiding regressions between independent channels.

@@ -8,7 +8,7 @@ import {
 } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, Liquidation, OptionSummary, Trade } from '../types.ts'
 import { BybitSpotBookChangeMapper, BybitSpotBookTickerMapper, BybitSpotTradesMapper } from './bybitspot.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 const BYBIT_V5_API_SWITCH_DATE = new Date('2023-04-05T00:00:00.000Z')
@@ -213,13 +213,7 @@ class BybitV5BookTickerMapper implements Mapper<'bybit' | 'bybit-spot', BookTick
   }
 }
 
-class BybitV5DerivativeTickerMapper implements Mapper<'bybit', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
-  reset(symbols: readonly string[] | undefined) {
-    this.pendingTickerInfoHelper.reset(symbols)
-  }
-
+class BybitV5DerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'bybit', DerivativeTicker> {
   canHandle(message: BybitV5DerivTickerMessage) {
     if (message.topic === undefined) {
       return false
@@ -242,7 +236,7 @@ class BybitV5DerivativeTickerMapper implements Mapper<'bybit', DerivativeTicker>
   *map(message: BybitV5DerivTickerMessage, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     const instrumentInfo = message.data
 
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(instrumentInfo.symbol, 'bybit')
+    const pendingTickerInfo = this.getTicker(instrumentInfo.symbol, 'bybit')
 
     pendingTickerInfo.updateFundingRate(instrumentInfo.fundingRate)
 
@@ -537,9 +531,7 @@ class BybitBookChangeMapper implements Mapper<'bybit', BookChange> {
   }
 }
 
-class BybitDerivativeTickerMapper implements Mapper<'bybit', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
+class BybitDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'bybit', DerivativeTicker> {
   canHandle(message: BybitDataMessage) {
     if (message.topic === undefined) {
       return false
@@ -562,7 +554,7 @@ class BybitDerivativeTickerMapper implements Mapper<'bybit', DerivativeTicker> {
   *map(message: BybitInstrumentDataMessage, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     const instrumentInfo = 'symbol' in message.data ? message.data : message.data.update[0]
 
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(instrumentInfo.symbol, 'bybit')
+    const pendingTickerInfo = this.getTicker(instrumentInfo.symbol, 'bybit')
     const fundingRate = 'funding_rate_e6' in instrumentInfo ? instrumentInfo.funding_rate_e6 : instrumentInfo.fundingRateE6
 
     pendingTickerInfo.updateFundingRate(fundingRate, { scale: 1_000_000 })

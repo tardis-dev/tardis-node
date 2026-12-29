@@ -1,6 +1,6 @@
 import { asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, FilterForExchange, Liquidation, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 // https://docs.bitfinex.com/v2/docs/ws-general
@@ -179,10 +179,8 @@ class BitfinexBookChangeMapper implements Mapper<'bitfinex' | 'bitfinex-derivati
   }
 }
 
-class BitfinexDerivativeTickerMapper implements Mapper<'bitfinex-derivatives', DerivativeTicker> {
+class BitfinexDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'bitfinex-derivatives', DerivativeTicker> {
   private readonly _channelIdToSymbolMap: Map<number, string> = new Map()
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
   canHandle(message: BitfinexMessage) {
     // non sub messages are provided as arrays
     if (Array.isArray(message)) {
@@ -242,7 +240,7 @@ class BitfinexDerivativeTickerMapper implements Mapper<'bitfinex-derivatives', D
     const openInterest = statusInfo[17]
     const nextFundingTimestamp = statusInfo[7]
 
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'bitfinex-derivatives')
+    const pendingTickerInfo = this.getTicker(symbol, 'bitfinex-derivatives')
 
     pendingTickerInfo.updateFundingRate(fundingRate)
     pendingTickerInfo.updateFundingTimestamp(nextFundingTimestamp !== undefined ? new Date(nextFundingTimestamp) : undefined)

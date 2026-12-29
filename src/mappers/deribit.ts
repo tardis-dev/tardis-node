@@ -1,6 +1,6 @@
 import { asNonNegativeNumberOrUndefined, asPositiveNumberOrUndefined, asQuoteSideOrUndefined } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, OptionSummary, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 // https://docs.deribit.com/v2/#subscriptions
@@ -111,10 +111,10 @@ class DeribitBookChangeMapper implements Mapper<'deribit', BookChange> {
   }
 }
 
-class DeribitDerivativeTickerMapper implements Mapper<'deribit', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper({
-    allowNonPositivePrice: isCombo
-  })
+class DeribitDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'deribit', DerivativeTicker> {
+  constructor() {
+    super(isCombo)
+  }
 
   readonly getFilters = tickerChannel.getFilters
 
@@ -129,7 +129,7 @@ class DeribitDerivativeTickerMapper implements Mapper<'deribit', DerivativeTicke
 
   *map(message: DeribitTickerMessage, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     const deribitTicker = message.params.data
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(deribitTicker.instrument_name.toUpperCase(), 'deribit')
+    const pendingTickerInfo = this.getTicker(deribitTicker.instrument_name.toUpperCase(), 'deribit')
 
     pendingTickerInfo.updateFundingRate(deribitTicker.current_funding)
     pendingTickerInfo.updateIndexPrice(deribitTicker.index_price)

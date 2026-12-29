@@ -1,6 +1,6 @@
 import { asPositiveNumberOrUndefined, asQuoteSideOrUndefined, nextUTCHour, upperCaseSymbols } from '../handy.ts'
 import { BookChange, Exchange, BookTicker, Trade, DerivativeTicker } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 export const cryptoComMappers = exchangeMappers({
@@ -134,11 +134,12 @@ class CryptoComBookTickerMapper implements Mapper<'crypto-com', BookTicker> {
   }
 }
 
-class CryptoComDerivativeTickerMapper implements Mapper<'crypto-com', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+class CryptoComDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'crypto-com', DerivativeTicker> {
   private readonly _indexPrices = new Map<string, number>()
 
-  constructor(protected readonly exchange: Exchange) {}
+  constructor(protected readonly exchange: Exchange) {
+    super()
+  }
 
   canHandle(
     message:
@@ -221,7 +222,7 @@ class CryptoComDerivativeTickerMapper implements Mapper<'crypto-com', Derivative
       return
     }
 
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.result.instrument_name, this.exchange)
+    const pendingTickerInfo = this.getTicker(message.result.instrument_name, this.exchange)
 
     const lastIndexPrice = this._indexPrices.get(message.result.instrument_name.split('-')[0])
     pendingTickerInfo.updateIndexPrice(lastIndexPrice)

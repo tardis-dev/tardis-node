@@ -36,29 +36,27 @@ export type MapperFactory<T extends Exchange, U extends NormalizedData> = ((exch
   dataType?: U['type']
 }
 
-export class PendingTickerInfoHelper {
-  private readonly _pendingTickers: Map<string, PendingDerivativeTickerInfo> = new Map()
+/** Every derivative ticker mapper extends this class. It keeps the last values of each ticker, which is returned only when one of them changes. */
+export abstract class DerivativeTickerMapper {
+  private readonly _tickers = new Map<string, PendingDerivativeTickerInfo>()
 
-  // The price rule is fixed when a symbol first enters this mapper's cache.
-  constructor(private readonly _options?: { allowNonPositivePrice: (symbol: string) => boolean }) {}
+  constructor(private readonly _allowsNonPositivePrice: (symbol: string) => boolean = () => false) {}
 
-  public getPendingTickerInfo(symbol: string, exchange: Exchange) {
-    let pendingTickerInfo = this._pendingTickers.get(symbol)
-    if (pendingTickerInfo === undefined) {
-      const allowNonPositivePrice = this._options?.allowNonPositivePrice(symbol) ?? false
-      pendingTickerInfo = new PendingDerivativeTickerInfo(symbol, exchange, allowNonPositivePrice)
-      this._pendingTickers.set(symbol, pendingTickerInfo)
+  reset(symbols: readonly string[] | undefined) {
+    resetSymbolState(this._tickers, symbols)
+  }
+
+  protected getTicker(symbol: string, exchange: Exchange) {
+    let ticker = this._tickers.get(symbol)
+    if (ticker === undefined) {
+      ticker = new PendingDerivativeTickerInfo(symbol, exchange, this._allowsNonPositivePrice(symbol))
+      this._tickers.set(symbol, ticker)
     }
-
-    return pendingTickerInfo
+    return ticker
   }
 
-  public reset(symbols: readonly string[] | undefined) {
-    resetSymbolState(this._pendingTickers, symbols)
-  }
-
-  public hasPendingTickerInfo(symbol: string) {
-    return this._pendingTickers.has(symbol)
+  protected hasTicker(symbol: string) {
+    return this._tickers.has(symbol)
   }
 }
 

@@ -8,7 +8,7 @@ import {
   upperCaseSymbols
 } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Exchange, FilterForExchange, Liquidation, OptionSummary, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 // https://huobiapi.github.io/docs/spot/v1/en/#websocket-market-data
@@ -288,10 +288,13 @@ function normalizeSymbols(symbols: string[]) {
   })
 }
 
-class HuobiDerivativeTickerMapper implements Mapper<'huobi-dm' | 'huobi-dm-swap' | 'huobi-dm-linear-swap', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
-  constructor(private readonly _exchange: Exchange) {}
+class HuobiDerivativeTickerMapper
+  extends DerivativeTickerMapper
+  implements Mapper<'huobi-dm' | 'huobi-dm-swap' | 'huobi-dm-linear-swap', DerivativeTicker>
+{
+  constructor(private readonly _exchange: Exchange) {
+    super()
+  }
 
   canHandle(message: any) {
     if (message.ch !== undefined) {
@@ -336,7 +339,7 @@ class HuobiDerivativeTickerMapper implements Mapper<'huobi-dm' | 'huobi-dm-swap'
     if ('op' in message) {
       // handle funding_rate notification message
       const fundingInfo = message.data[0]
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(fundingInfo.contract_code, this._exchange)
+      const pendingTickerInfo = this.getTicker(fundingInfo.contract_code, this._exchange)
 
       pendingTickerInfo.updateFundingRate(fundingInfo.funding_rate)
       pendingTickerInfo.updateFundingTimestamp(new Date(Number(fundingInfo.settlement_time)))
@@ -348,7 +351,7 @@ class HuobiDerivativeTickerMapper implements Mapper<'huobi-dm' | 'huobi-dm-swap'
       }
     } else {
       const symbol = message.ch.split('.')[1]
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, this._exchange)
+      const pendingTickerInfo = this.getTicker(symbol, this._exchange)
 
       // basis message
       if ('tick' in message) {
