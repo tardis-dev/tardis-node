@@ -1,9 +1,5 @@
 # Adding a New Exchange
 
-## Overview
-
-Adding an exchange to tardis-node requires three things: mappers (transform raw exchange messages into normalized types), a real-time feed (WebSocket connection), and constant definitions.
-
 ## Workflow
 
 ### 1. Add exchange constants
@@ -17,31 +13,12 @@ In `src/consts.ts`:
 
 Create `src/mappers/{exchange}.ts`. Implement `Mapper` from the target exchange contract. Use existing mappers for library conventions. Share only mapping or state behavior whose exchange or protocol semantics change together; keep variant-specific behavior with the variant.
 
-Before coding, inspect the contract in this order:
-
-1. Hosted Exchanges API: `https://api.tardis.dev/v1/exchanges/{exchange}` owns the current channels, symbol ids, and instrument classification for hosted exchanges.
-2. If the exchange is not hosted yet, use `../tardis-api/src/routes/exchanges/{exchange}.ts`.
-3. `src/types.ts` owns normalized TypeScript shapes.
-4. `src/mappers/{exchange}.ts` owns mapper registration, normalizer coverage, and date-based API version selection for that exchange. `src/mappers/index.ts` only aggregates exchange mapper registries.
-5. Official exchange docs and captured raw messages own upstream payload meaning.
-
-Make a coverage table from the channels exposed by the Exchanges API, exchange docs, captured WebSocket messages, and recorded raw replay when available. `sourceFor` is supporting context: use it to understand why a channel sources a normalized type, not as a replacement for inspecting the channel payload.
-
-For each channel and message variant, record the message role, exact mapper action, and concrete evidence for the decision. Evidence should point to a docs section, captured payload, replay range, or test case. Do not infer the role from the channel name alone; exchanges use different conventions for snapshots, deltas, events, subscription acknowledgements, cached payloads, and status messages.
-
-Use this shape in the PR description or implementation notes:
-
-| Channel | Message variants | Role | Normalizer | Mapper action | Evidence / test payload |
-| ------- | ---------------- | ---- | ---------- | ------------- | ----------------------- |
-|         |                  |      |            |               |                         |
-
 Mappers to implement depend on what the exchange provides: trades, book changes, tickers, derivative tickers, liquidations, book tickers, options summaries, etc. Do not stop at the channel list; inspect the fields each channel carries and map every supported normalized type. Use [NORMALIZED_MAPPING_GUIDELINES.md](NORMALIZED_MAPPING_GUIDELINES.md) for normalized field semantics.
 
 Mapper decisions to make explicit:
 
 - **Symbols** — `availableSymbols[].id` from the Exchanges API is the case-sensitive public symbol used in native replay filters and real-time subscriptions. Normalized output uses the uppercase canonical instrument ID, so call `toUpperCase()` when the exchange can list mixed-case names. `disconnect` messages follow the same rule through `toNormalizedSymbols`, whose only exception is Kraken. Phemex derivative tickers break the rule (`cETHUSD`); do not copy them. Keep any subscription conversion explicit.
 - **Filters** — implement `getFilters()` for each mapper to request the channels needed by that normalizer in `replayNormalized()` and `streamNormalized()`. Return only channels defined for that exchange in `src/consts.ts`. Follow the [filter rules](NORMALIZED_MAPPING_GUIDELINES.md#filters) for `getFilters()`, `canHandle()` and which channel emits output.
-- **Message roles** — map snapshots, deltas, trades, ticker updates, status messages, and acknowledgements according to the exchange contract, not the channel name alone.
 - **Generated snapshots** — when `normalizeBookChanges()` needs a generated or REST-backed snapshot, prove the snapshot can synchronize with buffered deltas in both real-time and replay paths.
 - **Stream restarts** — if a mapper keeps state, [check whether it needs `reset(symbols)`](NORMALIZED_MAPPING_GUIDELINES.md#general-rules). Verify that restarting one symbol leaves other symbols unaffected.
 - **Partial feeds** — when a normalized output is built from multiple partial messages, document which message owns the output timestamp, which messages only update cached state, and any partial message intentionally chosen as an output source.
@@ -79,26 +56,6 @@ When stored raw payloads change, keep old and new parsing in separate mapper cla
 
 Add mapper tests in `test/mappers.test.ts` using real exchange payloads copied from docs or captured WebSocket messages. Keep them in the shared mapper snapshot test unless the exchange needs unusual replay behavior.
 
-Mapper tests should cover:
-
-- every mapper registered for the exchange
-- each normalized data type the exchange supports
-- representative message variants for each mapped channel
-- order book snapshot and delta behavior, when the exchange provides both
-- message variants that should intentionally emit nothing
-- numeric edge cases from [EXCHANGE_NUMERIC_FIELDS.md](EXCHANGE_NUMERIC_FIELDS.md)
-- separate price/index/underlying messages that update mapper state without directly emitting normalized output
-- no `NaN`, `Infinity`, invalid `Date`, or schema-required `undefined` values in emitted normalized messages
-
-Run tests and validation — see AGENTS.md for the full checklist.
-
 ### 5. Validate live and replay output
 
 Follow [Exchange Data Validation](EXCHANGE_DATA_VALIDATION.md) for live and replay checks against raw and normalized output.
-
-## Decision Points
-
-- **Date-based mapper versioning** — If the exchange changed its raw API format at some point, define the switch in the exchange mapper registry with `mapper([{ until, use }, { use }])`. Use separate mapper classes for each raw format even when public Tardis channel names stayed the same. Look at existing `*Mappers` exports in `src/mappers/{exchange}.ts` files for the pattern.
-- **Multi-connection feeds** — Some exchanges need multiple WebSocket connections, for example separate endpoints or REST pollers. The base class supports this via `MultiConnectionRealTimeFeedBase`. Do not split symbols across connections; see [ARCHITECTURE.md](../ARCHITECTURE.md#real-time-streaming).
-- **Decompression** — Some exchanges compress WebSocket messages. Override the decompress hook if needed.
-- **Filter optimization** — The base class has `optimizeFilters()` for normalizing subscription filters. Override if the exchange needs special handling.

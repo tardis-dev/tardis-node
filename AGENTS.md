@@ -27,7 +27,6 @@ The suite is a small core, not coverage. A test belongs in it only if a silent b
 - Maintain cache key stability (filters are normalized/sorted intentionally)
 - Preserve memory-safe streaming behavior (avoid large in-memory buffering)
 - Exchange additions must update realtime feed + mapper registries consistently
-- Run the repo formatter/check-format before handoff and before staging, committing, or opening a PR.
 
 ## Validation
 
