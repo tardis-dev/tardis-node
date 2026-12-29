@@ -3,6 +3,7 @@ import {
   asNumberOrUndefined,
   asPositiveNumberOrUndefined,
   asQuoteSideOrUndefined,
+  resetSymbolState,
   upperCaseSymbols
 } from '../handy.ts'
 import { getOkexOptionsFamilyOrIndex, getOkexOptionsUnderlyingIndex } from '../okexsymbols.ts'
@@ -559,6 +560,12 @@ class OkexV5OptionSummaryMapper implements Mapper<'okex-options', OptionSummary>
 
   private readonly _tickers = new Map<string, OkexV5TickerMessage['data'][0]>()
   private readonly expiration_regex = /(\d{2})(\d{2})(\d{2})/
+
+  reset(symbols: readonly string[] | undefined) {
+    for (const values of [this._indexPrices, this._openInterests, this._markPrices, this._tickers]) {
+      resetSymbolState(values, symbols)
+    }
+  }
 
   canHandle(message: any) {
     if (message.event !== undefined || message.arg === undefined) {
