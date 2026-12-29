@@ -112,6 +112,7 @@ class DydxV4BookChangeMapper implements Mapper<'dydx-v4', BookChange> {
 class DydxV4DerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'dydx-v4', DerivativeTicker> {
   // Oracle prices also cover price-only markets such as USDT-USD, so a price waits here until its market appears in a snapshot, trading update or trade.
   private readonly _unconfirmedOraclePrices = new Map<string, number>()
+  // Kept on a reset, so oracle prices are returned again right away.
   private readonly _confirmedMarkets = new Set<string>()
 
   canHandle(message: DydxMarketsSnapshot | DyDxMarketsUpdate | DyDxTrade) {

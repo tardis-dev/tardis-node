@@ -24,8 +24,8 @@ export function isDisconnectMarker(line: Buffer, offset: number) {
 }
 
 // Reset one mapper at a time so consumers can stop before the next one runs.
-// A mapper without `reset` is created again in real time: otherwise an option summary would repeat old prices while the connection
-// that sends them is down. Its values from other connections are missing until they are sent again. Replay keeps the mapper and those values.
+// A mapper without `reset` is created again in real time: otherwise a ticker would repeat old prices while the connection that sends
+// them is down. Its values from other connections are missing until they are sent again. Replay keeps the mapper and those values.
 export function* restartScopedStreams(
   exchange: Exchange,
   symbols: string[] | undefined,
@@ -74,8 +74,7 @@ function matchScope(
           continue
         }
         if (filterSymbols === undefined || filterSymbols.has(ignoreSymbolCase ? symbol.toUpperCase() : symbol)) {
-          // Delta names the mark price of BTCUSD `MARK:BTCUSD`.
-          symbols.add(symbol.replace(/^MARK:/, ''))
+          symbols.add(symbol)
         }
       }
     }

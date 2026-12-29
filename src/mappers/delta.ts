@@ -167,6 +167,11 @@ class DeltaDerivativeTickerMapper extends DerivativeTickerMapper implements Mapp
     super()
   }
 
+  // Delta sends the mark price of BTCUSD under the name MARK:BTCUSD.
+  reset(symbols: readonly string[] | undefined) {
+    super.reset(symbols?.map((symbol) => symbol.replace(/^MARK:/, '')))
+  }
+
   canHandle(message: DeltaTicker | DeltaPrice | DeltaFunding) {
     return message.type === 'ticker' || message.type === 'mark_price' || message.type === 'funding_rate'
   }
