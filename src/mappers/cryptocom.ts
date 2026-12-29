@@ -33,9 +33,7 @@ class CryptoComTradesMapper implements Mapper<'crypto-com', Trade> {
   }
 
   *map(message: CryptoComTradeMessage, localTimestamp: Date): IterableIterator<Trade> {
-    message.result.data.reverse()
-
-    for (const item of message.result.data) {
+    for (const item of message.result.data.toReversed()) {
       const trade: Trade = {
         type: 'trade',
         symbol: message.result.instrument_name,
