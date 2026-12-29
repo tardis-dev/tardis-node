@@ -302,14 +302,12 @@ class BitfinexLiquidationsMapper implements Mapper<'bitfinex-derivatives', Liqui
     if (!message[1]) {
       return
     }
-    // see https://docs.bitfinex.com/reference/rest-public-liquidations (the WebSocket docs swap the two IS_MARKET_SOLD values)
+    // see https://docs.bitfinex.com/reference#ws-public-status
     for (let bitfinexLiquidation of message[1]) {
       // process only initial liquidation triggers with the full position, not subsequent 'matches'
       // nor the row with IS_MARKET_SOLD 0 that ends a liquidation with the rest taken over by the system
       const isInitialLiquidationTrigger = bitfinexLiquidation[8] === 0 && bitfinexLiquidation[9] === 1
-      // positions the system takes over together come in one message and have no trigger
-      const isGroupTakeover = message[1].length > 1 && bitfinexLiquidation[8] === 0 && bitfinexLiquidation[9] === 0
-      if (isInitialLiquidationTrigger || isGroupTakeover) {
+      if (isInitialLiquidationTrigger) {
         const id = String(bitfinexLiquidation[1])
         const timestamp = new Date(bitfinexLiquidation[2])
         const symbol = bitfinexLiquidation[4].replace('t', '')
