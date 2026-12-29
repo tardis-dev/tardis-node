@@ -2,10 +2,6 @@
 
 tardis-node provides a unified async iterator API for consuming cryptocurrency market data. Two primary modes: **replay** (historical) and **stream** (real-time), both sharing the same normalized data types and mapper infrastructure.
 
-## Core Design
-
-Every data source produces an `AsyncIterableIterator`. This applies uniformly to raw replay, raw streaming, normalized replay, normalized streaming, combined streams, and computed/derived data.
-
 ## Replay Pipeline
 
 ```
@@ -48,12 +44,6 @@ Mappers transform raw exchange messages into normalized types (trades, book chan
 
 Some exchanges have date-based mapper versioning through `mapper()` entries — different mapper implementations for different time periods when the exchange changed its API format.
 
-## Key Abstractions
+## Combining Streams
 
-- **`combine()`** — Merges multiple async iterables into one. Historical streams are ordered by local timestamp. Real-time inputs must all be managed Tardis iterators from `stream()` or `streamNormalized()`, optionally passed through `compute()` or `combine()`; they are emitted as they arrive. Do not mix historical and real-time inputs.
-- **`compute()`** — Wraps an async iterable and produces derived data (book snapshots, trade bars) via computables.
-- **`OrderBook`** — Full limit order book reconstruction from incremental updates, using sorted price-level pages for efficient lookup, updates, and top-of-book iteration.
-
-## Configuration
-
-Exchange definitions and channel info in `src/consts.ts`. Mapper registries live in each exchange mapper file and are aggregated by `src/mappers/index.ts`; feed registrations live in `src/realtimefeeds/index.ts`.
+`combine()` orders historical iterators by local timestamp and emits real-time ones as they arrive. It decides by the first input, so do not mix historical and real-time inputs. Pass iterators from `stream()`, `streamNormalized()`, `compute()` or `combine()` directly: a plain generator around the first one switches to historical ordering, which waits for every input.

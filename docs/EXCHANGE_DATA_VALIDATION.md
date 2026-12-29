@@ -29,12 +29,4 @@ If a mapper rule skips messages, check what it drops on the first recorded days 
 
 Check the trade side against the order book, not only against the exchange docs, which can be wrong or ambiguous. If exactly the traded size leaves the best ask, the taker bought. If it leaves the best bid, the taker sold. Run the same check on a market whose side is already known.
 
-If a channel is intentionally state-only or should emit nothing for a message variant, validate the paired channel or later payload that should produce the normalized output. Record the symbol, time range, raw channel, normalized type, and any skipped live or replay checks in the PR notes.
-
-## Validate numeric field semantics
-
-1. Check the exchange docs for the exact channel and API version. Identify required fields, nullable fields, and placeholders.
-2. Inspect raw live or recorded messages before conversion. Check whether the field is omitted or contains `null`, `""`, `0`, or `"0"`. Record cases absent from the sample as unobserved. Choose symbols and time windows likely to show the edge case.
-   - For empty bid or ask sides, look at thinly traded symbols with shallow books.
-   - For missing IV, look around option expiry.
-3. Compare raw and normalized output for a typical value and the edge case. For cached fields, check what each message does to the previous value. Follow the [mapping rules](NORMALIZED_MAPPING_GUIDELINES.md#missing-zero-and-negative-values) and [parser guide](EXCHANGE_NUMERIC_FIELDS.md#choosing-a-parser).
+For numeric fields, look at the raw message before conversion: is the field omitted, `null`, `""`, `0` or `"0"`? Sample where edge cases occur: thinly traded symbols for empty bid or ask sides, options near expiry for missing IV. For a cached field, check what each message does to the previous value. Report cases that did not appear in the sample as unobserved.
