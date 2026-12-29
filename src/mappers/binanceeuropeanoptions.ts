@@ -4,6 +4,7 @@ import {
   asPositiveNumberOrUndefined,
   asQuoteSideOrUndefined,
   lowerCaseSymbols,
+  resetSymbolState,
   upperCaseSymbols
 } from '../handy.ts'
 import { BookChange, BookTicker, OptionSummary, Trade } from '../types.ts'
@@ -288,6 +289,17 @@ class BinanceEuropeanOptionSummaryMapper implements Mapper<'binance-european-opt
 class BinanceEuropeanOptionSummaryMapperV2 implements Mapper<'binance-european-options', OptionSummary> {
   private readonly _lastPrices = new Map<string, number>()
   private readonly _openInterests = new Map<string, number>()
+
+  reset(symbols: readonly string[] | undefined) {
+    resetSymbolState(this._lastPrices, symbols)
+    // Open interest is published per underlying, such as btcusdt.
+    const underlyings = symbols && new Set(symbols.map((symbol) => symbol.toUpperCase()))
+    for (const symbol of this._openInterests.keys()) {
+      if (underlyings === undefined || underlyings.has(`${symbol.split('-')[0]}USDT`)) {
+        this._openInterests.delete(symbol)
+      }
+    }
+  }
 
   canHandle(message: BinanceResponse<any>) {
     if (message.stream === undefined) {

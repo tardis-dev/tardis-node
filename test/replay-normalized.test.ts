@@ -1,7 +1,7 @@
 import { afterEach, mock, test } from 'node:test'
 import { EventEmitter } from 'node:events'
 import { assert } from './assertions.ts'
-import type { Exchange } from '../dist/index.js'
+import type { Exchange, OptionSummary } from '../dist/index.js'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -56,6 +56,7 @@ const {
   computeTradeBars,
   normalizeBookChanges,
   normalizeDerivativeTickers,
+  normalizeOptionsSummary,
   normalizeTrades,
   replay,
   replayNormalized
@@ -231,6 +232,68 @@ test('derivative tickers start again after a disconnect of their own symbol', as
     assert.deepStrictEqual(
       again.map((ticker) => ({ ...ticker, localTimestamp: ticker.localTimestamp.getUTCSeconds() })),
       first.map((ticker, index) => ({ ...ticker, localTimestamp: restartedAt + index })),
+      exchange
+    )
+  }
+})
+
+test('option summaries forget the values of a disconnected channel until it sends them again', async () => {
+  const okx = 'BTC-USD-261230-47500-P'
+  const okxData = (channel: string, data: object) => ({
+    arg: { channel, instId: okx },
+    data: [{ instId: okx, ts: '1782864000000', ...data }]
+  })
+  const binance = 'BTC-261230-90000-C'
+  const binanceData = (stream: string, data: object) => ({ stream, data })
+  const disconnect = (channel: string, symbol: string) => ({
+    tardisType: 'disconnect',
+    scope: [{ channels: [channel], symbols: [symbol] }]
+  })
+
+  for (const [exchange, sources, summary, disconnects, values, cleared] of [
+    [
+      'okex-options',
+      [
+        okxData('tickers', { last: '0.25', bidPx: '0.2', bidSz: '1', askPx: '0.3', askSz: '2' }),
+        okxData('open-interest', { oi: '77' }),
+        okxData('mark-price', { markPx: '0.22' }),
+        { arg: { channel: 'index-tickers', instId: 'BTC-USD' }, data: [{ instId: 'BTC-USD', idxPx: '65000' }] }
+      ],
+      okxData('opt-summary', { uly: 'BTC-USD', markVol: '0.55' }),
+      [disconnect('tickers', okx)],
+      { bestBidPrice: 0.2, lastPrice: 0.25, openInterest: 77, markPrice: 0.22, underlyingPrice: 65000 },
+      [{ bestBidPrice: undefined, lastPrice: undefined, openInterest: undefined, markPrice: undefined, underlyingPrice: 65000 }]
+    ],
+    [
+      'binance-european-options',
+      [
+        binanceData(`${binance.toLowerCase()}@optionTicker`, { s: binance, c: '120' }),
+        binanceData('btcusdt@optionOpenInterest@261230', [{ s: binance, o: '77' }])
+      ],
+      binanceData('btcusdt@optionMarkPrice', [{ s: binance, E: 1782864000000, mp: '121', i: '87000', bo: '119', bq: '1' }]),
+      [disconnect('optionTicker', binance.toLowerCase()), disconnect('optionOpenInterest', 'btcusdt')],
+      { bestBidPrice: 119, lastPrice: 120, openInterest: 77, markPrice: 121, underlyingPrice: 87000 },
+      [
+        { bestBidPrice: 119, lastPrice: undefined, openInterest: 77, markPrice: 121, underlyingPrice: 87000 },
+        { bestBidPrice: 119, lastPrice: undefined, openInterest: undefined, markPrice: 121, underlyingPrice: 87000 }
+      ]
+    ]
+  ] as const) {
+    const other = disconnect(disconnects[0].scope[0].channels[0], 'OTHER')
+    const disconnected = [other, ...disconnects].flatMap((message) => [message, summary])
+    feed = messageLines(...sources, summary, ...disconnected, ...sources, summary)
+    const summaries = (await Array.fromAsync(
+      replayNormalized({ ...normalizedOptions(), exchange }, normalizeOptionsSummary)
+    )) as OptionSummary[]
+    assert.deepStrictEqual(
+      summaries.map(({ bestBidPrice, lastPrice, openInterest, markPrice, underlyingPrice }) => ({
+        bestBidPrice,
+        lastPrice,
+        openInterest,
+        markPrice,
+        underlyingPrice
+      })),
+      [values, values, ...cleared, values],
       exchange
     )
   }

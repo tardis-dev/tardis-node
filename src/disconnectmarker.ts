@@ -23,7 +23,7 @@ export function isDisconnectMarker(line: Buffer, offset: number) {
 }
 
 // Reset one mapper at a time so consumers can stop before the next one runs.
-// A mapper without `reset` is created again in real time: otherwise an option summary would repeat old prices while the connection
+// A mapper without `reset` is created again in real time: otherwise it would repeat old values while the connection
 // that sends them is down. Its values from other connections are missing until they are sent again. Replay keeps the mapper and those values.
 export function* restartScopedStreams(
   exchange: Exchange,
