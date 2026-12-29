@@ -670,7 +670,7 @@ describe('mappers', () => {
     }
   })
 
-  test('Bitfinex reports a liquidation once, and positions the system takes over together', () => {
+  test('Bitfinex reports only the start of a liquidation, without positions taken over by the system', () => {
     const mapper = normalizeLiquidations('bitfinex-derivatives', new Date('2025-10-01T08:41:27.017Z'))
     const messages = [
       { event: 'subscribed', channel: 'status', chanId: 2461, key: 'liq:global' },
@@ -692,11 +692,7 @@ describe('mappers', () => {
     )
     assert.deepStrictEqual(
       liquidations.map(({ id, side, amount }) => ({ id, side, amount })),
-      [
-        { id: '185506460', side: 'buy', amount: 43.02311672 },
-        { id: '152619563', side: 'sell', amount: 634.17898228 },
-        { id: '154182668', side: 'buy', amount: 188.81267399 }
-      ]
+      [{ id: '185506460', side: 'buy', amount: 43.02311672 }]
     )
   })
 
