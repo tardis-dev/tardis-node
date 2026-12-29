@@ -6,7 +6,7 @@ import {
   upperCaseSymbols
 } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, OptionSummary, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 // https://www.cryptofacilities.com/resources/hc/en-us/categories/115000132213-API
@@ -120,13 +120,12 @@ function isFuturesTicker(message: CryptofacilitiesMessage): message is Cryptofac
   return isTicker(message) && !message.product_id.startsWith('OF_')
 }
 
-class CryptofacilitiesDerivativeTickerMapper implements Mapper<'cryptofacilities', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
+class CryptofacilitiesDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'cryptofacilities', DerivativeTicker> {
   readonly canHandle = isFuturesTicker
   readonly getFilters = tickerFilters;
 
   *map(ticker: CryptofacilitiesFuturesTicker, localTimestamp: Date): IterableIterator<DerivativeTicker> {
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(ticker.product_id, 'cryptofacilities')
+    const pendingTickerInfo = this.getTicker(ticker.product_id, 'cryptofacilities')
 
     // Post-only perpetuals can publish prices before funding starts. The relative fields are rates even in older recordings.
     // Kraken omits a funding field when its value is zero.

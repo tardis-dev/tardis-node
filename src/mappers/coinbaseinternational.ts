@@ -1,6 +1,6 @@
 import { nextUTCHour, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookPriceLevel, BookTicker, DerivativeTicker, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 export const coinbaseInternationalMappers = exchangeMappers({
@@ -163,9 +163,10 @@ const coinbaseInternationalBookTickerMapper: Mapper<'coinbase-international', Bo
   }
 }
 
-class CoinbaseInternationalDerivativeTickerMapper implements Mapper<'coinbase-international', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
+class CoinbaseInternationalDerivativeTickerMapper
+  extends DerivativeTickerMapper
+  implements Mapper<'coinbase-international', DerivativeTicker>
+{
   canHandle(message: CoinbaseInternationalTradeMessage | CoinbaseInternationalRiskMessage | CoinbaseInternationalFundingMessage) {
     if (message.channel === 'MATCH' && message.type === 'UPDATE') {
       return true
@@ -211,12 +212,12 @@ class CoinbaseInternationalDerivativeTickerMapper implements Mapper<'coinbase-in
     }
 
     if (message.channel === 'MATCH') {
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.product_id, 'coinbase-international')
+      const pendingTickerInfo = this.getTicker(message.product_id, 'coinbase-international')
       pendingTickerInfo.updateLastPrice(message.trade_price)
 
       return
     }
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.product_id, 'coinbase-international')
+    const pendingTickerInfo = this.getTicker(message.product_id, 'coinbase-international')
 
     if (message.channel === 'RISK') {
       pendingTickerInfo.updateIndexPrice(message.index_price)

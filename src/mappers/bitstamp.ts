@@ -1,6 +1,6 @@
 import { lowerCaseSymbols, resetSymbolState } from '../handy.ts'
 import { BookChange, DerivativeTicker, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 // https://www.bitstamp.net/websocket/v2/
@@ -54,9 +54,7 @@ const bitstampTradesMapper: Mapper<'bitstamp', Trade> = {
   }
 }
 
-class BitstampDerivativeTickerMapper implements Mapper<'bitstamp', DerivativeTicker> {
-  private readonly _pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
+class BitstampDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'bitstamp', DerivativeTicker> {
   canHandle(message: BitstampMessage) {
     if (message.data === undefined) {
       return false
@@ -81,7 +79,7 @@ class BitstampDerivativeTickerMapper implements Mapper<'bitstamp', DerivativeTic
 
   *map(message: BitstampTrade | BitstampFundingRate | BitstampTicker, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     const symbol = message.channel.slice(message.channel.lastIndexOf('_') + 1).toUpperCase()
-    const ticker = this._pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'bitstamp')
+    const ticker = this.getTicker(symbol, 'bitstamp')
     if (message.event === 'trade') {
       // Funding messages own emission and timestamps; trades only update lastPrice.
       ticker.updateLastPrice(message.data.price)

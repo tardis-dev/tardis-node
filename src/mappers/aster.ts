@@ -1,7 +1,7 @@
 import { debug } from '../debug.ts'
 import { asQuoteSideOrUndefined, CircularBuffer, lowerCaseSymbols, resetSymbolState } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers, isRealTime } from './registry.ts'
 
 export const asterMappers = exchangeMappers({
@@ -264,9 +264,7 @@ class AsterFuturesBookChangeMapper extends AsterBookChangeMapper {
   }
 }
 
-class AsterFuturesDerivativeTickerMapper implements Mapper<'aster-futures', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
+class AsterFuturesDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'aster-futures', DerivativeTicker> {
   canHandle(message: AsterMessage<any>) {
     return (
       message.stream?.includes('@markPrice') === true ||
@@ -289,7 +287,7 @@ class AsterFuturesDerivativeTickerMapper implements Mapper<'aster-futures', Deri
     { data }: AsterMessage<AsterFuturesMarkPriceData | AsterFuturesTickerData | AsterFuturesOpenInterestData>,
     localTimestamp: Date
   ): IterableIterator<DerivativeTicker> {
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo('s' in data ? data.s : data.symbol, 'aster-futures')
+    const pendingTickerInfo = this.getTicker('s' in data ? data.s : data.symbol, 'aster-futures')
 
     if ('e' in data) {
       if (data.e === 'markPriceUpdate') {

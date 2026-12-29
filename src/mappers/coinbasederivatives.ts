@@ -1,6 +1,6 @@
 import { asNumberOrUndefined, parseISODateWithMicroseconds, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 export const coinbaseDerivativesMappers = exchangeMappers({
@@ -124,9 +124,7 @@ class CoinbaseDerivativesBookTickerMapper implements Mapper<'coinbase-derivative
   }
 }
 
-class CoinbaseDerivativesTickerMapper implements Mapper<'coinbase-derivatives', DerivativeTicker> {
-  private readonly pending = new PendingTickerInfoHelper()
-
+class CoinbaseDerivativesTickerMapper extends DerivativeTickerMapper implements Mapper<'coinbase-derivatives', DerivativeTicker> {
   canHandle(message: CoinbaseDerivativesProducts | CoinbaseDerivativesTicker) {
     return message.channel === 'products' || message.channel === 'ticker'
   }
@@ -142,7 +140,7 @@ class CoinbaseDerivativesTickerMapper implements Mapper<'coinbase-derivatives', 
     if (message.channel === 'ticker') {
       for (const event of message.events)
         for (const ticker of event.tickers) {
-          const info = this.pending.getPendingTickerInfo(ticker.product_id, 'coinbase-derivatives')
+          const info = this.getTicker(ticker.product_id, 'coinbase-derivatives')
           info.updateLastPrice(ticker.price)
           info.updateTimestamp(parseISODateWithMicroseconds(message.timestamp))
           if (info.hasChanged()) {
@@ -153,7 +151,7 @@ class CoinbaseDerivativesTickerMapper implements Mapper<'coinbase-derivatives', 
     }
 
     for (const product of message.events) {
-      const info = this.pending.getPendingTickerInfo(product.product_id, 'coinbase-derivatives')
+      const info = this.getTicker(product.product_id, 'coinbase-derivatives')
 
       const details = product.future_product_details
       info.updateOpenInterest(details.open_interest)

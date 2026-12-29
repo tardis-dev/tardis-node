@@ -1,6 +1,6 @@
 import { upperCaseSymbols } from '../handy.ts'
 import { BookChange, DerivativeTicker, Exchange, Trade, BookTicker, Liquidation } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers, mapper } from './registry.ts'
 
 // https://www.gate.io/docs/futures/ws/index.html
@@ -184,13 +184,9 @@ class GateIOFuturesBookChangeMapper implements Mapper<'gate-io-futures', BookCha
   }
 }
 
-class GateIOFuturesDerivativeTickerMapper implements Mapper<'gate-io-futures', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
-  constructor(private readonly _hasPredictedFundingRate: boolean) {}
-
-  reset(symbols: readonly string[] | undefined) {
-    this.pendingTickerInfoHelper.reset(symbols)
+class GateIOFuturesDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'gate-io-futures', DerivativeTicker> {
+  constructor(private readonly _hasPredictedFundingRate: boolean) {
+    super()
   }
 
   canHandle(message: GateIOFuturesTicker) {
@@ -217,7 +213,7 @@ class GateIOFuturesDerivativeTickerMapper implements Mapper<'gate-io-futures', D
       }
       const timestamp = message.time_ms !== undefined ? new Date(message.time_ms) : new Date(message.time * 1000)
 
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(futuresTicker.contract, 'gate-io-futures')
+      const pendingTickerInfo = this.getTicker(futuresTicker.contract, 'gate-io-futures')
 
       pendingTickerInfo.updateFundingRate(futuresTicker.funding_rate)
       if (this._hasPredictedFundingRate) {

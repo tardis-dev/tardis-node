@@ -1,6 +1,6 @@
 import { asQuoteSideOrUndefined } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Liquidation, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 export const lighterMappers = exchangeMappers({
@@ -183,10 +183,10 @@ class LighterBookTickerMapper<T extends LighterExchange> implements Mapper<T, Bo
   }
 }
 
-class LighterDerivativeTickerMapper<T extends LighterExchange> implements Mapper<T, DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
-  constructor(private readonly exchange: T) {}
+class LighterDerivativeTickerMapper<T extends LighterExchange> extends DerivativeTickerMapper implements Mapper<T, DerivativeTicker> {
+  constructor(private readonly exchange: T) {
+    super()
+  }
 
   canHandle(message: LighterMarketStatsMessage) {
     return message.type === 'update/market_stats' || message.type === 'subscribed/market_stats'
@@ -218,7 +218,7 @@ class LighterDerivativeTickerMapper<T extends LighterExchange> implements Mapper
         continue
       }
 
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(entry.market_id.toString(), this.exchange)
+      const pendingTickerInfo = this.getTicker(entry.market_id.toString(), this.exchange)
 
       pendingTickerInfo.updateMarkPrice(entry.mark_price)
       pendingTickerInfo.updateIndexPrice(entry.index_price)

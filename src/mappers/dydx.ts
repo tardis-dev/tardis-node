@@ -1,6 +1,6 @@
 import { upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookPriceLevel, DerivativeTicker, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 export const dydxMappers = exchangeMappers({
@@ -148,9 +148,7 @@ class DydxBookChangeMapper implements Mapper<'dydx', BookChange> {
   }
 }
 
-class DydxDerivativeTickerMapper implements Mapper<'dydx', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
+class DydxDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'dydx', DerivativeTicker> {
   canHandle(message: DydxMarketsSnapshot | DyDxMarketsUpdate | DyDxTrade) {
     return message.channel === 'v3_markets' || (message.channel === 'v3_trades' && message.type === 'channel_data')
   }
@@ -172,7 +170,7 @@ class DydxDerivativeTickerMapper implements Mapper<'dydx', DerivativeTicker> {
 
   *map(message: DydxMarketsSnapshot | DyDxMarketsUpdate | DyDxTrade, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     if (message.channel === 'v3_trades') {
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.id, 'dydx')
+      const pendingTickerInfo = this.getTicker(message.id, 'dydx')
       pendingTickerInfo.updateLastPrice(message.contents.trades[message.contents.trades.length - 1].price)
 
       return
@@ -183,7 +181,7 @@ class DydxDerivativeTickerMapper implements Mapper<'dydx', DerivativeTicker> {
     for (const key in contents) {
       const marketInfo = contents[key]
 
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(key, 'dydx')
+      const pendingTickerInfo = this.getTicker(key, 'dydx')
 
       pendingTickerInfo.updateIndexPrice(marketInfo.indexPrice)
       pendingTickerInfo.updateMarkPrice(marketInfo.oraclePrice)

@@ -1,6 +1,6 @@
 import { asQuoteSideOrUndefined, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
 
 export const ascendexMappers = exchangeMappers({
@@ -87,9 +87,7 @@ class AscendexBookChangeMapper implements Mapper<'ascendex', BookChange> {
   }
 }
 
-class AscendexDerivativeTickerMapper implements Mapper<'ascendex', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
+class AscendexDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'ascendex', DerivativeTicker> {
   canHandle(message: AscendexFuturesData | AscendexTrade) {
     return message.m === 'futures-pricing-data' || message.m === 'trades'
   }
@@ -110,13 +108,13 @@ class AscendexDerivativeTickerMapper implements Mapper<'ascendex', DerivativeTic
 
   *map(message: AscendexFuturesData | AscendexTrade, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     if (message.m === 'trades') {
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.symbol, 'ascendex')
+      const pendingTickerInfo = this.getTicker(message.symbol, 'ascendex')
       pendingTickerInfo.updateLastPrice(message.data[message.data.length - 1].p)
       return
     }
 
     for (const futuresData of message.con) {
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(futuresData.s, 'ascendex')
+      const pendingTickerInfo = this.getTicker(futuresData.s, 'ascendex')
 
       pendingTickerInfo.updateIndexPrice(futuresData.ip)
       pendingTickerInfo.updateMarkPrice(futuresData.mp)

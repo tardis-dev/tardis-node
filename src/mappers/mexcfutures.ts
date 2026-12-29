@@ -1,7 +1,7 @@
 import { debug } from '../debug.ts'
 import { CircularBuffer, resetSymbolState, upperCaseSymbols } from '../handy.ts'
 import { BookChange, DerivativeTicker, Trade } from '../types.ts'
-import { Mapper, PendingTickerInfoHelper } from './mapper.ts'
+import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers, isRealTime, mapper } from './registry.ts'
 
 import {
@@ -222,9 +222,7 @@ export class MexcFuturesBookChangeMapper implements Mapper<'mexc-futures', BookC
   }
 }
 
-export class MexcFuturesDerivativeTickerMapper implements Mapper<'mexc-futures', DerivativeTicker> {
-  private readonly pendingTickerInfoHelper = new PendingTickerInfoHelper()
-
+export class MexcFuturesDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'mexc-futures', DerivativeTicker> {
   canHandle(message: MexcFuturesTickerMessage | MexcFuturesFundingRateMessage) {
     return message.channel === 'push.ticker' || message.channel === 'push.funding.rate'
   }
@@ -250,7 +248,7 @@ export class MexcFuturesDerivativeTickerMapper implements Mapper<'mexc-futures',
       return
     }
 
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.symbol, 'mexc-futures')
+    const pendingTickerInfo = this.getTicker(message.symbol, 'mexc-futures')
 
     if (message.channel === 'push.funding.rate') {
       pendingTickerInfo.updateFundingRate(message.data.rate)
