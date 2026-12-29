@@ -474,7 +474,7 @@ class PhemexDerivativeTickerMapper extends DerivativeTickerMapper implements Map
         return
       }
 
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(phemexTicker.symbol, 'phemex')
+      const pendingTickerInfo = this.getTicker(phemexTicker.symbol, 'phemex')
       pendingTickerInfo.updateFundingRate(phemexTicker.fundingRate, { scale: 100_000_000 })
       pendingTickerInfo.updatePredictedFundingRate(phemexTicker.predFundingRate, { scale: 100_000_000 })
       pendingTickerInfo.updateIndexPrice(phemexTicker.indexPrice, { scale: 10_000 })
@@ -506,7 +506,7 @@ class PhemexDerivativeTickerMapper extends DerivativeTickerMapper implements Map
           continue
         }
 
-        const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'phemex')
+        const pendingTickerInfo = this.getTicker(symbol, 'phemex')
 
         pendingTickerInfo.updateFundingRate(fundingRateRr)
         pendingTickerInfo.updatePredictedFundingRate(predFundingRateRr)

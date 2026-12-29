@@ -189,10 +189,6 @@ class GateIOFuturesDerivativeTickerMapper extends DerivativeTickerMapper impleme
     super()
   }
 
-  reset(symbols: readonly string[] | undefined) {
-    this.pendingTickerInfoHelper.reset(symbols)
-  }
-
   canHandle(message: GateIOFuturesTicker) {
     return message.channel === 'futures.tickers' && message.event === 'update'
   }
@@ -217,7 +213,7 @@ class GateIOFuturesDerivativeTickerMapper extends DerivativeTickerMapper impleme
       }
       const timestamp = message.time_ms !== undefined ? new Date(message.time_ms) : new Date(message.time * 1000)
 
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(futuresTicker.contract, 'gate-io-futures')
+      const pendingTickerInfo = this.getTicker(futuresTicker.contract, 'gate-io-futures')
 
       pendingTickerInfo.updateFundingRate(futuresTicker.funding_rate)
       if (this._hasPredictedFundingRate) {

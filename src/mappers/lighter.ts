@@ -218,7 +218,7 @@ class LighterDerivativeTickerMapper<T extends LighterExchange> extends Derivativ
         continue
       }
 
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(entry.market_id.toString(), this.exchange)
+      const pendingTickerInfo = this.getTicker(entry.market_id.toString(), this.exchange)
 
       pendingTickerInfo.updateMarkPrice(entry.mark_price)
       pendingTickerInfo.updateIndexPrice(entry.index_price)

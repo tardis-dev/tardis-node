@@ -286,7 +286,7 @@ class HyperliquidDerivativeTickerMapper extends DerivativeTickerMapper implement
   *map(message: HyperliquidContextMessage, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     const symbol = message.data.coin.toUpperCase()
 
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'hyperliquid')
+    const pendingTickerInfo = this.getTicker(symbol, 'hyperliquid')
 
     pendingTickerInfo.updateFundingRate(message.data.ctx.funding)
     pendingTickerInfo.updateMarkPrice(message.data.ctx.markPx)

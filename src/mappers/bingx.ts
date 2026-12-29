@@ -147,7 +147,7 @@ class BingxDerivativeTickerMapper extends DerivativeTickerMapper {
     localTimestamp: Date
   ) {
     const symbol = message.dataType.split('@')[0].toUpperCase()
-    const ticker = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'bingx-futures')
+    const ticker = this.getTicker(symbol, 'bingx-futures')
 
     if (message.dataType.endsWith('@ticker')) {
       const { data } = message as BingxFuturesTickerMessage

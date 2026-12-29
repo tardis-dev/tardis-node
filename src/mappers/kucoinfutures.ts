@@ -324,7 +324,7 @@ class KucoinFuturesDerivativeTickerMapper extends DerivativeTickerMapper impleme
   *map(message: KucoinFuturesInstrumentMessage | KucoinFuturesTradeMessage, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     const symbol = message.topic.split(':')[1]
 
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'kucoin-futures')
+    const pendingTickerInfo = this.getTicker(symbol, 'kucoin-futures')
 
     if (message.subject === 'match') {
       const price = asPositiveNumberOrUndefined(message.data.price)

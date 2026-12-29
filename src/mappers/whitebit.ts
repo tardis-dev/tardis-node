@@ -1,4 +1,4 @@
-import { asQuoteSideOrUndefined, fromMicroSecondsToDate, upperCaseSymbols } from '../handy.ts'
+import { asQuoteSideOrUndefined, fromMicroSecondsToDate, resetSymbolState, upperCaseSymbols } from '../handy.ts'
 import { BookChange, BookTicker, DerivativeTicker, Trade } from '../types.ts'
 import { DerivativeTickerMapper, Mapper } from './mapper.ts'
 import { exchangeMappers } from './registry.ts'
@@ -113,6 +113,11 @@ class WhiteBitBookTickerMapper implements Mapper<'whitebit', BookTicker> {
 class WhiteBitDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'whitebit', DerivativeTicker> {
   private readonly _symbolsWithTrades = new Set<string>()
 
+  reset(symbols: readonly string[] | undefined) {
+    super.reset(symbols)
+    resetSymbolState(this._symbolsWithTrades, symbols)
+  }
+
   canHandle(message: WhiteBitMessage) {
     return message.method === 'premiumIndex_update' || message.method === 'futures_update' || message.method === 'trades_update'
   }
@@ -129,7 +134,7 @@ class WhiteBitDerivativeTickerMapper extends DerivativeTickerMapper implements M
 
   *map({ method, params }: WhiteBitPremiumIndex | WhiteBitFutures | WhiteBitTrades, localTimestamp: Date) {
     const symbol = params[0].toUpperCase()
-    const ticker = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'whitebit')
+    const ticker = this.getTicker(symbol, 'whitebit')
 
     if (method === 'trades_update') {
       // Backfills can initialize the latest price, but never emit historical derivative ticker events.

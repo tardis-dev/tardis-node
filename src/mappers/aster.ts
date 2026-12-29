@@ -287,7 +287,7 @@ class AsterFuturesDerivativeTickerMapper extends DerivativeTickerMapper implemen
     { data }: AsterMessage<AsterFuturesMarkPriceData | AsterFuturesTickerData | AsterFuturesOpenInterestData>,
     localTimestamp: Date
   ): IterableIterator<DerivativeTicker> {
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo('s' in data ? data.s : data.symbol, 'aster-futures')
+    const pendingTickerInfo = this.getTicker('s' in data ? data.s : data.symbol, 'aster-futures')
 
     if ('e' in data) {
       if (data.e === 'markPriceUpdate') {

@@ -174,7 +174,7 @@ class BitgetDerivativeTickerMapper extends DerivativeTickerMapper implements Map
 
   *map(message: BitgetTickerMessage, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     for (const tickerMessage of message.data) {
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(tickerMessage.symbol, 'bitget-futures')
+      const pendingTickerInfo = this.getTicker(tickerMessage.symbol, 'bitget-futures')
 
       pendingTickerInfo.updateIndexPrice(tickerMessage.indexPrice)
       pendingTickerInfo.updateMarkPrice(tickerMessage.markPrice)
@@ -321,7 +321,7 @@ class BitgetV3DerivativeTickerMapper extends DerivativeTickerMapper implements M
 
   *map(message: BitgetV3TickerMessage, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     for (const tickerMessage of message.data) {
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.arg.symbol, 'bitget-futures')
+      const pendingTickerInfo = this.getTicker(message.arg.symbol, 'bitget-futures')
 
       pendingTickerInfo.updateIndexPrice(tickerMessage.indexPrice)
       pendingTickerInfo.updateMarkPrice(tickerMessage.markPrice)

@@ -108,13 +108,13 @@ class AscendexDerivativeTickerMapper extends DerivativeTickerMapper implements M
 
   *map(message: AscendexFuturesData | AscendexTrade, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     if (message.m === 'trades') {
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.symbol, 'ascendex')
+      const pendingTickerInfo = this.getTicker(message.symbol, 'ascendex')
       pendingTickerInfo.updateLastPrice(message.data[message.data.length - 1].p)
       return
     }
 
     for (const futuresData of message.con) {
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(futuresData.s, 'ascendex')
+      const pendingTickerInfo = this.getTicker(futuresData.s, 'ascendex')
 
       pendingTickerInfo.updateIndexPrice(futuresData.ip)
       pendingTickerInfo.updateMarkPrice(futuresData.mp)

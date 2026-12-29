@@ -118,7 +118,7 @@ export class MexcFuturesProtobufDerivativeTickerMapper extends DerivativeTickerM
       }
     }
 
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.symbol, 'mexc-futures')
+    const pendingTickerInfo = this.getTicker(message.symbol, 'mexc-futures')
     if (message.channel === 'push.funding.rate') {
       const fundingRate = message.fundingRate!
       pendingTickerInfo.updateFundingRate(fundingRate.rate)

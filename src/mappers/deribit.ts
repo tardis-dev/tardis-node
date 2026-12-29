@@ -113,7 +113,7 @@ class DeribitBookChangeMapper implements Mapper<'deribit', BookChange> {
 
 class DeribitDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'deribit', DerivativeTicker> {
   constructor() {
-    super({ allowNonPositivePrice: isCombo })
+    super(isCombo)
   }
 
   readonly getFilters = tickerChannel.getFilters
@@ -129,7 +129,7 @@ class DeribitDerivativeTickerMapper extends DerivativeTickerMapper implements Ma
 
   *map(message: DeribitTickerMessage, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     const deribitTicker = message.params.data
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(deribitTicker.instrument_name.toUpperCase(), 'deribit')
+    const pendingTickerInfo = this.getTicker(deribitTicker.instrument_name.toUpperCase(), 'deribit')
 
     pendingTickerInfo.updateFundingRate(deribitTicker.current_funding)
     pendingTickerInfo.updateIndexPrice(deribitTicker.index_price)

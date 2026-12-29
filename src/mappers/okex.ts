@@ -428,7 +428,7 @@ class OkexV5DerivativeTickerMapper extends DerivativeTickerMapper implements Map
     }
 
     for (const dataMessage of message.data) {
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(dataMessage.instId, this._exchange)
+      const pendingTickerInfo = this.getTicker(dataMessage.instId, this._exchange)
       const indexSymbol = this._getIndexSymbol(dataMessage.instId)
       const indexPrice = this._indexPrices.get(indexSymbol)
 
@@ -1010,7 +1010,7 @@ class OkexDerivativeTickerMapper extends DerivativeTickerMapper implements Mappe
     localTimestamp: Date
   ): IterableIterator<DerivativeTicker> {
     for (const okexMessage of message.data) {
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(okexMessage.instrument_id, this._exchange)
+      const pendingTickerInfo = this.getTicker(okexMessage.instrument_id, this._exchange)
       if ('funding_rate' in okexMessage) {
         pendingTickerInfo.updateFundingRate(okexMessage.funding_rate)
         pendingTickerInfo.updateFundingTimestamp(new Date(okexMessage.funding_time))

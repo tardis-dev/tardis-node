@@ -168,7 +168,7 @@ class BullishDerivativeTickerMapper extends DerivativeTickerMapper implements Ma
       return
     }
 
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.data.symbol, 'bullish')
+    const pendingTickerInfo = this.getTicker(message.data.symbol, 'bullish')
     const indexAsset = message.data.symbol.split('-')[0]
     const indexPrice = this.indexPrices.get(indexAsset)
 

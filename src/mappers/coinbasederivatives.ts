@@ -140,7 +140,7 @@ class CoinbaseDerivativesTickerMapper extends DerivativeTickerMapper implements 
     if (message.channel === 'ticker') {
       for (const event of message.events)
         for (const ticker of event.tickers) {
-          const info = this.pendingTickerInfoHelper.getPendingTickerInfo(ticker.product_id, 'coinbase-derivatives')
+          const info = this.getTicker(ticker.product_id, 'coinbase-derivatives')
           info.updateLastPrice(ticker.price)
           info.updateTimestamp(parseISODateWithMicroseconds(message.timestamp))
           if (info.hasChanged()) {
@@ -151,7 +151,7 @@ class CoinbaseDerivativesTickerMapper extends DerivativeTickerMapper implements 
     }
 
     for (const product of message.events) {
-      const info = this.pendingTickerInfoHelper.getPendingTickerInfo(product.product_id, 'coinbase-derivatives')
+      const info = this.getTicker(product.product_id, 'coinbase-derivatives')
 
       const details = product.future_product_details
       info.updateOpenInterest(details.open_interest)

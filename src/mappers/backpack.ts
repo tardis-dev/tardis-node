@@ -196,7 +196,7 @@ class BackpackDerivativeTickerMapper extends DerivativeTickerMapper implements M
     { stream, data }: BackpackTickerMessage | BackpackMarkPriceMessage | BackpackOpenInterestMessage,
     localTimestamp: Date
   ): IterableIterator<DerivativeTicker> {
-    const ticker = this.pendingTickerInfoHelper.getPendingTickerInfo(data.s.toUpperCase(), 'backpack')
+    const ticker = this.getTicker(data.s.toUpperCase(), 'backpack')
 
     // Ticker and open interest update cached state. markPrice owns output and its
     // microsecond event timestamp, avoiding regressions between independent channels.

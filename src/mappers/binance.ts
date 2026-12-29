@@ -391,7 +391,7 @@ class BinanceFuturesDerivativeTickerMapper
       }
     } else {
       const symbol = 's' in message.data ? message.data.s : message.data.symbol
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, this.exchange)
+      const pendingTickerInfo = this.getTicker(symbol, this.exchange)
 
       const lastIndexPrice = this._indexPrices.get(symbol.split('_')[0])
       pendingTickerInfo.updateIndexPrice(lastIndexPrice)

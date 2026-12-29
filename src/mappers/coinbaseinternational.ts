@@ -212,12 +212,12 @@ class CoinbaseInternationalDerivativeTickerMapper
     }
 
     if (message.channel === 'MATCH') {
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.product_id, 'coinbase-international')
+      const pendingTickerInfo = this.getTicker(message.product_id, 'coinbase-international')
       pendingTickerInfo.updateLastPrice(message.trade_price)
 
       return
     }
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.product_id, 'coinbase-international')
+    const pendingTickerInfo = this.getTicker(message.product_id, 'coinbase-international')
 
     if (message.channel === 'RISK') {
       pendingTickerInfo.updateIndexPrice(message.index_price)

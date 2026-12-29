@@ -222,7 +222,7 @@ class CryptoComDerivativeTickerMapper extends DerivativeTickerMapper implements 
       return
     }
 
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.result.instrument_name, this.exchange)
+    const pendingTickerInfo = this.getTicker(message.result.instrument_name, this.exchange)
 
     const lastIndexPrice = this._indexPrices.get(message.result.instrument_name.split('-')[0])
     pendingTickerInfo.updateIndexPrice(lastIndexPrice)

@@ -377,7 +377,7 @@ class WooxDerivativeTickerMapper extends DerivativeTickerMapper implements Mappe
       }
     } else {
       const symbol = message.data.symbol
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'woo-x')
+      const pendingTickerInfo = this.getTicker(symbol, 'woo-x')
 
       const lastIndexPrice = this._indexPrices.get(symbol)
       pendingTickerInfo.updateIndexPrice(lastIndexPrice)
@@ -464,7 +464,7 @@ class WooxV3DerivativeTickerMapper extends DerivativeTickerMapper implements Map
       }
     } else {
       const symbol = message.data.s
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'woo-x')
+      const pendingTickerInfo = this.getTicker(symbol, 'woo-x')
 
       const lastIndexPrice = this._indexPrices.get(symbol)
       pendingTickerInfo.updateIndexPrice(lastIndexPrice)

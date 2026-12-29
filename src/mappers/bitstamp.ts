@@ -79,7 +79,7 @@ class BitstampDerivativeTickerMapper extends DerivativeTickerMapper implements M
 
   *map(message: BitstampTrade | BitstampFundingRate | BitstampTicker, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     const symbol = message.channel.slice(message.channel.lastIndexOf('_') + 1).toUpperCase()
-    const ticker = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'bitstamp')
+    const ticker = this.getTicker(symbol, 'bitstamp')
     if (message.event === 'trade') {
       // Funding messages own emission and timestamps; trades only update lastPrice.
       ticker.updateLastPrice(message.data.price)

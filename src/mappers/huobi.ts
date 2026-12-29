@@ -339,7 +339,7 @@ class HuobiDerivativeTickerMapper
     if ('op' in message) {
       // handle funding_rate notification message
       const fundingInfo = message.data[0]
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(fundingInfo.contract_code, this._exchange)
+      const pendingTickerInfo = this.getTicker(fundingInfo.contract_code, this._exchange)
 
       pendingTickerInfo.updateFundingRate(fundingInfo.funding_rate)
       pendingTickerInfo.updateFundingTimestamp(new Date(Number(fundingInfo.settlement_time)))
@@ -351,7 +351,7 @@ class HuobiDerivativeTickerMapper
       }
     } else {
       const symbol = message.ch.split('.')[1]
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, this._exchange)
+      const pendingTickerInfo = this.getTicker(symbol, this._exchange)
 
       // basis message
       if ('tick' in message) {

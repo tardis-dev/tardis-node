@@ -240,7 +240,7 @@ class BitfinexDerivativeTickerMapper extends DerivativeTickerMapper implements M
     const openInterest = statusInfo[17]
     const nextFundingTimestamp = statusInfo[7]
 
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'bitfinex-derivatives')
+    const pendingTickerInfo = this.getTicker(symbol, 'bitfinex-derivatives')
 
     pendingTickerInfo.updateFundingRate(fundingRate)
     pendingTickerInfo.updateFundingTimestamp(nextFundingTimestamp !== undefined ? new Date(nextFundingTimestamp) : undefined)

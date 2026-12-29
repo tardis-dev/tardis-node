@@ -1,5 +1,5 @@
 import { toNormalizedSymbols, upperCaseSymbols } from './handy.ts'
-import { DerivativeTickerMapper, Mapper, MapperFactory } from './mappers/mapper.ts'
+import { Mapper, MapperFactory } from './mappers/mapper.ts'
 import { isExcludedFromNormalizedOutput as isExcludedPhemexSymbol } from './mappers/phemex.ts'
 import { Disconnect, Exchange, FilterForExchange } from './types.ts'
 
@@ -24,9 +24,8 @@ export function isDisconnectMarker(line: Buffer, offset: number) {
 }
 
 // Reset one mapper at a time so consumers can stop before the next one runs.
-// A mapper without `reset` is created again in real time: otherwise a ticker would repeat old prices while the connection that sends
-// them is down. Its values from other connections are missing until they are sent again. Replay keeps the mapper and those values, but
-// returns the next ticker of the restarted symbols even when nothing changed.
+// A mapper without `reset` is created again in real time: otherwise an option summary would repeat old prices while the connection that sends
+// them is down. Its values from other connections are missing until they are sent again. Replay keeps the mapper and those values.
 export function* restartScopedStreams(
   exchange: Exchange,
   symbols: string[] | undefined,
@@ -42,8 +41,6 @@ export function* restartScopedStreams(
         mapper.reset(restart.symbols)
       } else if (createMapper !== undefined) {
         mappers[mapperIndex] = createMapper(normalizers[mapperIndex])
-      } else if (mapper instanceof DerivativeTickerMapper) {
-        mapper.resendTickers(restart.symbols)
       }
       yield { symbols: restart.symbols && toNormalizedSymbols(exchange, restart.symbols), dataType: normalizers[mapperIndex].dataType }
     }

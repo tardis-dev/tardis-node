@@ -125,7 +125,7 @@ class CryptofacilitiesDerivativeTickerMapper extends DerivativeTickerMapper impl
   readonly getFilters = tickerFilters;
 
   *map(ticker: CryptofacilitiesFuturesTicker, localTimestamp: Date): IterableIterator<DerivativeTicker> {
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(ticker.product_id, 'cryptofacilities')
+    const pendingTickerInfo = this.getTicker(ticker.product_id, 'cryptofacilities')
 
     // Post-only perpetuals can publish prices before funding starts. The relative fields are rates even in older recordings.
     // Kraken omits a funding field when its value is zero.

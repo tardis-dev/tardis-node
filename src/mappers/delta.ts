@@ -189,7 +189,7 @@ class DeltaDerivativeTickerMapper extends DerivativeTickerMapper implements Mapp
           continue
         }
 
-        const pending = this.pendingTickerInfoHelper.getPendingTickerInfo(ticker.s, this.exchange)
+        const pending = this.getTicker(ticker.s, this.exchange)
         pending.updateLastPrice(ticker.ohlc[3])
         pending.updateOpenInterest(ticker.oi[0])
         pending.updateIndexPrice(message.sp)
@@ -207,7 +207,7 @@ class DeltaDerivativeTickerMapper extends DerivativeTickerMapper implements Mapp
       return
     }
 
-    const pending = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, this.exchange)
+    const pending = this.getTicker(symbol, this.exchange)
     if (message.type === 'mark_price') {
       pending.updateMarkPrice(message.p)
     }
@@ -438,7 +438,7 @@ class DeltaLegacyBookChangeMapper implements Mapper<'delta', BookChange> {
 
 class DeltaLegacyDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'delta', DerivativeTicker> {
   constructor(private readonly options: { tradeChannel: DeltaLegacyTrade['type']; hasPredictedFundingRate: boolean }) {
-    super({ allowNonPositivePrice: allowsNonPositivePrice })
+    super(allowsNonPositivePrice)
   }
 
   canHandle(message: DeltaLegacyTrade | DeltaLegacyMarkPrice | DeltaLegacyFundingRate) {
@@ -462,7 +462,7 @@ class DeltaLegacyDerivativeTickerMapper extends DerivativeTickerMapper implement
     if (isSpot(symbol)) {
       return
     }
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(symbol, 'delta')
+    const pendingTickerInfo = this.getTicker(symbol, 'delta')
 
     if (message.type === 'recent_trade' || message.type === 'all_trades') {
       pendingTickerInfo.updateLastPrice(message.price)

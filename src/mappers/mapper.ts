@@ -36,52 +36,27 @@ export type MapperFactory<T extends Exchange, U extends NormalizedData> = ((exch
   dataType?: U['type']
 }
 
-/** Every derivative ticker mapper extends this class. It keeps the last values of each ticker and returns it when one of them changes. */
+/** Every derivative ticker mapper extends this class. It keeps the last values of each ticker, which is returned only when one of them changes. */
 export abstract class DerivativeTickerMapper {
-  protected readonly pendingTickerInfoHelper: PendingTickerInfoHelper
+  private readonly _tickers = new Map<string, PendingDerivativeTickerInfo>()
 
-  constructor(options?: { allowNonPositivePrice: (symbol: string) => boolean }) {
-    this.pendingTickerInfoHelper = new PendingTickerInfoHelper(options)
+  constructor(private readonly _allowsNonPositivePrice: (symbol: string) => boolean = () => false) {}
+
+  reset(symbols: readonly string[] | undefined) {
+    resetSymbolState(this._tickers, symbols)
   }
 
-  /** Makes the mapper return the next ticker of these symbols even when nothing changed; `undefined` means every symbol. */
-  resendTickers(symbols: readonly string[] | undefined) {
-    this.pendingTickerInfoHelper.resend(symbols)
-  }
-}
-
-export class PendingTickerInfoHelper {
-  private readonly _pendingTickers: Map<string, PendingDerivativeTickerInfo> = new Map()
-
-  // The price rule is fixed when a symbol first enters this mapper's cache.
-  constructor(private readonly _options?: { allowNonPositivePrice: (symbol: string) => boolean }) {}
-
-  public getPendingTickerInfo(symbol: string, exchange: Exchange) {
-    let pendingTickerInfo = this._pendingTickers.get(symbol)
-    if (pendingTickerInfo === undefined) {
-      const allowNonPositivePrice = this._options?.allowNonPositivePrice(symbol) ?? false
-      pendingTickerInfo = new PendingDerivativeTickerInfo(symbol, exchange, allowNonPositivePrice)
-      this._pendingTickers.set(symbol, pendingTickerInfo)
+  protected getTicker(symbol: string, exchange: Exchange) {
+    let ticker = this._tickers.get(symbol)
+    if (ticker === undefined) {
+      ticker = new PendingDerivativeTickerInfo(symbol, exchange, this._allowsNonPositivePrice(symbol))
+      this._tickers.set(symbol, ticker)
     }
-
-    return pendingTickerInfo
+    return ticker
   }
 
-  public reset(symbols: readonly string[] | undefined) {
-    resetSymbolState(this._pendingTickers, symbols)
-  }
-
-  public resend(symbols: readonly string[] | undefined) {
-    const symbolsToResend = symbols && new Set(symbols.map((symbol) => symbol.toUpperCase()))
-    for (const [symbol, pendingTickerInfo] of this._pendingTickers) {
-      if (symbolsToResend === undefined || symbolsToResend.has(symbol.toUpperCase())) {
-        pendingTickerInfo.resend()
-      }
-    }
-  }
-
-  public hasPendingTickerInfo(symbol: string) {
-    return this._pendingTickers.has(symbol)
+  protected hasTicker(symbol: string) {
+    return this._tickers.has(symbol)
   }
 }
 
@@ -95,7 +70,6 @@ class PendingDerivativeTickerInfo {
   private _markPrice?: number
   private _timestamp?: Date
   private _hasChanged = false
-  private _wasReturned = false
   private readonly _asPrice: typeof asNumberOrUndefined
 
   constructor(
@@ -180,14 +154,8 @@ class PendingDerivativeTickerInfo {
     return this._hasChanged
   }
 
-  // A ticker that was never returned may not have any value yet.
-  public resend() {
-    this._hasChanged ||= this._wasReturned
-  }
-
   public getSnapshot(localTimestamp: Date): DerivativeTicker {
     this._hasChanged = false
-    this._wasReturned = true
     this._timestamp ??= localTimestamp
 
     return {

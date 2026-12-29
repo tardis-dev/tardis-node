@@ -214,10 +214,6 @@ class BybitV5BookTickerMapper implements Mapper<'bybit' | 'bybit-spot', BookTick
 }
 
 class BybitV5DerivativeTickerMapper extends DerivativeTickerMapper implements Mapper<'bybit', DerivativeTicker> {
-  reset(symbols: readonly string[] | undefined) {
-    this.pendingTickerInfoHelper.reset(symbols)
-  }
-
   canHandle(message: BybitV5DerivTickerMessage) {
     if (message.topic === undefined) {
       return false
@@ -240,7 +236,7 @@ class BybitV5DerivativeTickerMapper extends DerivativeTickerMapper implements Ma
   *map(message: BybitV5DerivTickerMessage, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     const instrumentInfo = message.data
 
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(instrumentInfo.symbol, 'bybit')
+    const pendingTickerInfo = this.getTicker(instrumentInfo.symbol, 'bybit')
 
     pendingTickerInfo.updateFundingRate(instrumentInfo.fundingRate)
 
@@ -558,7 +554,7 @@ class BybitDerivativeTickerMapper extends DerivativeTickerMapper implements Mapp
   *map(message: BybitInstrumentDataMessage, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     const instrumentInfo = 'symbol' in message.data ? message.data : message.data.update[0]
 
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(instrumentInfo.symbol, 'bybit')
+    const pendingTickerInfo = this.getTicker(instrumentInfo.symbol, 'bybit')
     const fundingRate = 'funding_rate_e6' in instrumentInfo ? instrumentInfo.funding_rate_e6 : instrumentInfo.fundingRateE6
 
     pendingTickerInfo.updateFundingRate(fundingRate, { scale: 1_000_000 })

@@ -21,10 +21,10 @@ Pass the price and amount to `asQuoteSideOrUndefined` exactly as they appear in 
 Keep one [pending ticker](../src/mappers/mapper.ts) per symbol.
 
 - Pass numbers and numeric strings directly to the setters. For percentages or fixed-point values, pass the divisor as the `scale` option. If another cache stores the field first, validate it before writing.
-- For instruments that can trade at zero or below, pass a symbol predicate as the `allowNonPositivePrice` option to the `DerivativeTickerMapper` constructor. It runs once per symbol and applies to last and mark prices. The index must be positive.
+- For instruments that can trade at zero or below, pass a symbol predicate to the `DerivativeTickerMapper` constructor. It runs once per symbol and applies to last and mark prices. The index must be positive.
 - Decode each timestamp in the mapper because units and formats can vary within a message. Convert millisecond strings to numbers before constructing a `Date`. Both `updateTimestamp` and `updateFundingTimestamp` ignore invalid dates and times at or before the Unix epoch.
 - Derive a settlement time only from a valid event time after the Unix epoch. Only skip the rate itself if the feed uses the missing time to signal that funding does not apply.
-- Numeric setters and `updateFundingTimestamp` return `true` for any valid input, including a repeat. Only a change in a number or funding time, or a disconnect in replay, sets `hasChanged()`. Taking a snapshot resets the flag and retains the values.
+- Numeric setters and `updateFundingTimestamp` return `true` for any valid input, including a repeat. Only a change in a number or funding time sets `hasChanged()`. Taking a snapshot resets the flag and retains the values.
 - If the first snapshot has no event time, subsequent rows keep its receipt time as `timestamp` until a later event advances it. Each row has its own `localTimestamp`.
 
 ## Precision Before Mapping

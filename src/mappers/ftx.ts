@@ -138,7 +138,7 @@ class FTXDerivativeTickerMapper extends DerivativeTickerMapper implements Mapper
   }
 
   *map(message: FTXInstrument, localTimestamp: Date): IterableIterator<DerivativeTicker> {
-    const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.market, this._exchange)
+    const pendingTickerInfo = this.getTicker(message.market, this._exchange)
     const { stats, info } = message.data
 
     const currentFundingTimestamp = pendingTickerInfo.getCurrentFundingTimestamp()

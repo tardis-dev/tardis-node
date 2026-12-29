@@ -192,10 +192,10 @@ class BitmexDerivativeTickerMapper extends DerivativeTickerMapper implements Map
       // - and instruments aren't settled or unlisted already
       const isOpen = bitmexInstrument.state === undefined || bitmexInstrument.state === 'Open' || bitmexInstrument.state === 'Closed'
       const isPartial = message.action === 'partial'
-      const hasPendingInfo = this.pendingTickerInfoHelper.hasPendingTickerInfo(bitmexInstrument.symbol)
+      const hasPendingInfo = this.hasTicker(bitmexInstrument.symbol)
 
       if ((isPartial || hasPendingInfo) && isOpen) {
-        const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(bitmexInstrument.symbol, 'bitmex')
+        const pendingTickerInfo = this.getTicker(bitmexInstrument.symbol, 'bitmex')
 
         pendingTickerInfo.updateFundingRate(bitmexInstrument.fundingRate)
         pendingTickerInfo.updatePredictedFundingRate(bitmexInstrument.indicativeFundingRate)

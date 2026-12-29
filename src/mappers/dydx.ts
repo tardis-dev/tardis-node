@@ -170,7 +170,7 @@ class DydxDerivativeTickerMapper extends DerivativeTickerMapper implements Mappe
 
   *map(message: DydxMarketsSnapshot | DyDxMarketsUpdate | DyDxTrade, localTimestamp: Date): IterableIterator<DerivativeTicker> {
     if (message.channel === 'v3_trades') {
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(message.id, 'dydx')
+      const pendingTickerInfo = this.getTicker(message.id, 'dydx')
       pendingTickerInfo.updateLastPrice(message.contents.trades[message.contents.trades.length - 1].price)
 
       return
@@ -181,7 +181,7 @@ class DydxDerivativeTickerMapper extends DerivativeTickerMapper implements Mappe
     for (const key in contents) {
       const marketInfo = contents[key]
 
-      const pendingTickerInfo = this.pendingTickerInfoHelper.getPendingTickerInfo(key, 'dydx')
+      const pendingTickerInfo = this.getTicker(key, 'dydx')
 
       pendingTickerInfo.updateIndexPrice(marketInfo.indexPrice)
       pendingTickerInfo.updateMarkPrice(marketInfo.oraclePrice)
