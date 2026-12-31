@@ -215,7 +215,7 @@ coinbase
 wss://ws-feed.exchange.coinbase.com
 {"type":"subscribe","channels":[{"name":"level2_batch","product_ids":["BTCUSDT","ETHUSDT"]},{"name":"matches","product_ids":["BTCUSDT","ETHUSDT"]},{"name":"ticker","product_ids":["BTCUSDT","ETHUSDT"]}]}
 wss://ws-feed.exchange.coinbase.com
-{"type":"subscribe","channels":[{"name":"full","product_ids":["BTCUSDT","ETHUSDT"]},{"name":"level2_batch","product_ids":["BTCUSDT","ETHUSDT"]},{"name":"ticker","product_ids":["BTCUSDT","ETHUSDT"]}]}
+{"type":"subscribe","channels":[{"name":"full","product_ids":["BTCUSDT","ETHUSDT"]},{"name":"level2_batch","product_ids":["BTCUSDT","ETHUSDT"]},{"name":"status","product_ids":[]},{"name":"ticker","product_ids":["BTCUSDT","ETHUSDT"]}]}
 
 coinbase-derivatives
 wss://advanced-trade-ws.coinbase.com

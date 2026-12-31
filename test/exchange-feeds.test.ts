@@ -54,7 +54,7 @@ const SYMBOLS: { [exchange in Exchange]?: string[] } = {
 // Channels with subscription rules of their own that no normalizer asks for.
 const MORE_CHANNELS: { [exchange in Exchange]?: string[] } = {
   bybit: ['orderbook.full'],
-  coinbase: ['full_snapshot', 'open', 'l2update', 'ticker']
+  coinbase: ['full_snapshot', 'open', 'l2update', 'ticker', 'status']
 }
 
 test('subscribes to the channels and symbols of every exchange', (t) => {
