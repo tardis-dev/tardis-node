@@ -161,7 +161,8 @@ const COINBASE_CHANNELS = [
   'snapshot',
   'last_match',
   'full_snapshot',
-  'rfq_matches'
+  'rfq_matches',
+  'status'
 ] as const
 
 const DERIBIT_CHANNELS = [

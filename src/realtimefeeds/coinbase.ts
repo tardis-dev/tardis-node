@@ -52,6 +52,11 @@ export class CoinbaseRealTimeFeed extends RealTimeFeedBase {
   protected mapToSubscribeMessages(filters: Filter<string>[]): any[] {
     const channelsToSubscribe = filters
       .map((filter) => {
+        // One status message lists all products, so it is subscribed to without symbols.
+        if (filter.channel === 'status') {
+          return { name: 'status', product_ids: [] as string[] }
+        }
+
         if (!filter.symbols || filter.symbols.length === 0) {
           throw new Error('CoinbaseRealTimeFeed requires explicitly specified symbols when subscribing to live feed')
         }
