@@ -174,7 +174,8 @@ class BullishDerivativeTickerMapper extends DerivativeTickerMapper implements Ma
 
     pendingTickerInfo.updateLastPrice(message.data.last)
     pendingTickerInfo.updateMarkPrice(message.data.markPrice)
-    pendingTickerInfo.updateFundingRate(message.data.fundingRate)
+    // Bullish publishes the hourly funding rate in percentage points; normalized rates are fractions.
+    pendingTickerInfo.updateFundingRate(message.data.fundingRate, { scale: 100 })
     pendingTickerInfo.updateOpenInterest(message.data.openInterest)
     pendingTickerInfo.updateIndexPrice(indexPrice?.price)
 

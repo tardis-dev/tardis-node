@@ -1296,7 +1296,7 @@ exports[`map bullish derivative ticker messages 3`] = `
     "exchange": "bullish",
     "lastPrice": 78029.65,
     "openInterest": 647.17244459,
-    "fundingRate": -0.001492,
+    "fundingRate": -0.000014920000000000001,
     "fundingTimestamp": undefined,
     "predictedFundingRate": undefined,
     "indexPrice": 78032.25,
